@@ -137,7 +137,7 @@ func _consider(m: Motorist, i: int, dt: float) -> void:
 
 
 func _honk(m: Motorist) -> void:
-	var now := Car.now()
+	var now := boss.time
 	if now - m.honked < HORN_EVERY: return
 	m.honked = now
 	Entities.event(m.car.entity_id, &"horn")
@@ -151,7 +151,7 @@ func _on_hit(impulse: float, other: Node, m: Motorist) -> void:
 	m.hits += 1
 	_honk(m)
 	if o.owner_peer == 0 or o.velocity().length() < 9.0 and m.car.linear_velocity.length() > 6.0: return
-	var now := Car.now()
+	var now := boss.time
 	if now - m.fined < 6.0: return
 	m.fined = now
 	boss.petty(0.1 if impulse < 16000.0 else 0.16, &"hit_and_run", m.car.global_position)
@@ -177,7 +177,7 @@ func add(id: StringName, b: Dictionary, nav: RoadNav, spot: Dictionary, pace: fl
 	var c: Car = Entities.spawn(&"car", {id = id, build = b, faction = Tuning.FACTION_CIVIL, ai = &"traffic", name = Db.CARS[id].name,
 		xform = GroundDirector.on_road(nav, spot.hop, spot.s, u)})
 	var m := Motorist.new()
-	m.car = c; m.pace = pace; m.skip = 2; m.born = Car.now()
+	m.car = c; m.pace = pace; m.skip = 2; m.born = boss.time
 	m.drive = RoadDriver.new(c, nav)
 	m.drive.lane = lane
 	m.drive.cruise = float(SPEED.get(nav.graph.edges[int(spot.hop) >> 1].kind, 13.0)) * pace

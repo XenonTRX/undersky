@@ -28,6 +28,7 @@ var skill := 0.42                   ## share of the tyres used in bends; 0.42 se
 var nerve := 0.5                    ## how hard it brakes and how small a gap it takes
 var lane := 0
 var offset := NAN                   ## metres right of the centre line instead of a lane
+var restless := 0.0                 ## wandering: 0 goes mostly straight on, 1 turns off whenever it can
 var polite := true                  ## waits at junctions and behind stopped cars
 var ignore: Car                     ## never avoided: the car being hunted
 var nitro := false
@@ -200,7 +201,7 @@ func _pick(h: int) -> int:
 		if o == h ^ 1: continue
 		var c := nav.way[o].dot(d)
 		var kind := nav.graph.edges[o >> 1].kind
-		var w := (1.0 if c > 0.7 else 0.4 if c > -0.45 else 0.03) * (0.15 if kind == &"alley" else 1.0)
+		var w := (lerpf(1.0, 0.35, restless) if c > 0.7 else lerpf(0.4, 1.0, restless) if c > -0.45 else 0.03) * (lerpf(0.15, 1.0, restless) if kind == &"alley" else 1.0)
 		if nav.exits[nav.end_node(o)].size() < 2: w *= 0.02     # dead ends are for people who live there
 		total += w
 		if _rng.randf() * total < w: best = o
@@ -241,7 +242,7 @@ func tick(dt: float) -> void:
 	var v := c.linear_velocity
 	var vf := v.dot(fwd)
 	if _reverse > 0.0:
-		_back_out(dt, pos, fwd)
+		_back_out(dt)
 		return
 	# --- progress along the line
 	var n := pts.size()
@@ -285,6 +286,9 @@ func tick(dt: float) -> void:
 
 ## Steer at a point and hold a speed, nothing else. For going at something instead of along the road.
 func steer_at(aim: Vector3, want: float, dt: float) -> void:
+	if _reverse > 0.0:
+		_back_out(dt)
+		return
 	var c := car
 	var bs := c.global_basis
 	var v := c.linear_velocity
@@ -342,7 +346,7 @@ func _start_reverse(x: float) -> void:
 	car.input.steer = -signf(x) if absf(x) > 1.0 else (1.0 if _tries & 1 else -1.0)
 
 
-func _back_out(dt: float, _pos: Vector3, _fwd: Vector3) -> void:
+func _back_out(dt: float) -> void:
 	_reverse -= dt
 	var inp := car.input
 	inp.throttle = 0.0; inp.brake = 1.0; inp.handbrake = false; inp.nitro = false

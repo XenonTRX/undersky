@@ -34,6 +34,9 @@ var viewers: Array[Viewer] = []
 var sirens: Array = []        ## [position, velocity] of every unit with its siren on
 var quiet := false
 var traffic: Traffic
+var pursuit: Pursuit
+var chatter: Chatter
+var time := 0.0               ## s of simulation, so everything here also works at other time scales
 var cost_ms := 0.0            ## smoothed cost of one tick of everything in here
 var _peers := {}              ## peer -> Viewer
 var _scan := 0.0
@@ -52,17 +55,21 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	_ray.collision_mask = Tuning.LAYER_WORLD
 	traffic = Traffic.new(self)
+	pursuit = Pursuit.new(self)
+	chatter = Chatter.new(self)
 
 
 func _physics_process(dt: float) -> void:
 	if not Net.is_host() or Entities._root == null: return
 	var t0 := Time.get_ticks_usec()
+	time += dt
 	_scan -= dt
 	if _scan <= 0.0:
 		_scan = 0.2
 		_find_viewers()
 	for v in viewers:
 		if is_instance_valid(v.body): _follow(v)
+	pursuit.tick(dt)
 	traffic.tick(dt)
 	cost_ms = lerpf(cost_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
@@ -105,7 +112,7 @@ func _find_viewers() -> void:
 		var isl := Db.island_at(v.pos, 60.0)
 		if v.car == null and isl != &"" and (v.pos.y > Db.ISLANDS[isl].pos.y + 170.0 or v.vel.length() > 120.0): isl = &""
 		if isl != v.island:
-			v.island = isl; v.since = Car.now()
+			v.island = isl; v.since = time
 			v.nav = RoadNav.of(Game.world.island(isl).roads) if isl != &"" else null
 		viewers.append(v)
 	for peer: int in _peers.keys():
@@ -161,7 +168,7 @@ func blocked(from: Vector3, to: Vector3) -> bool:
 ## Somewhere on the road between near and far metres from v that nobody can see: {hop, s, pos} or {}.
 ## ahead: 0 = anywhere, 1 = only in front of where v is going.
 func find_spot(v: Viewer, near: float, far: float, room: float, tries: int, ahead: float) -> Dictionary:
-	var fresh := Car.now() - v.since < 2.5      # nobody has had time to look around yet
+	var fresh := time - v.since < 2.5      # nobody has had time to look around yet
 	var best := {}; var best_score := -INF
 	var dir := v.vel.normalized() if v.vel.length() > 5.0 else v.fwd
 	for i in tries:
@@ -203,5 +210,18 @@ func set_lod(c: Car, d: float, full: float) -> void:
 
 
 # ------------------------------------------------------------------ messages from the host's director / to it
-func on_net(_what: StringName, _args: Array) -> void: pass
-func on_ask(_peer: int, _what: StringName, _args: Array) -> void: pass
+func on_net(what: StringName, args: Array) -> void:
+	match what:
+		&"dark": _on_dark(args)
+
+
+func on_ask(peer: int, what: StringName, _args: Array) -> void:
+	match what:
+		&"hide": pursuit.go_dark(peer)
+
+
+func _on_dark(args: Array) -> void:
+	if int(args[0]) != Net.my_id(): return
+	if args.size() > 2: Events.notify.emit("They're watching. Lose them first.", &"bad")
+	elif args[1]: Events.notify.emit("Lights off. Sit tight.", &"good")
+	else: Events.notify.emit("You're out in the open again", &"info")
