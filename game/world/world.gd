@@ -15,6 +15,7 @@ func build(world_seed: int) -> void:
 	sky = (load("res://game/world/sky.tscn") as PackedScene).instantiate()
 	add_child(sky)
 	var ids: Array = Db.ISLANDS.keys()
+	IslandBuilder.prepare(ids) # all of them at once, on worker threads
 	for i in ids.size():
 		Events.world_loading.emit(float(i) / ids.size(), "Raising %s" % Db.ISLANDS[ids[i]].name)
 		await get_tree().process_frame
