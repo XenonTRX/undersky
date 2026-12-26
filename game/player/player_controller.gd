@@ -64,7 +64,7 @@ func spawn_ship(at: LandingPad) -> void:
 
 
 func _on_spawned(e: Node3D) -> void:
-	if int(e.get("owner_peer")) != Net.my_id() or e.get_multiplayer_authority() != Net.my_id():
+	if not (e is Ship or e is Car) or e.get("owner_peer") != Net.my_id() or e.get_multiplayer_authority() != Net.my_id():
 		return
 	if e is Ship:
 		ship = e

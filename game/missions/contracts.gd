@@ -128,11 +128,11 @@ static func _steps(kind: StringName, from: StringName, to: StringName, cloud: St
 			var bags := []
 			for k in clampi(1 + tier / 2 + g.randi() % 2, 2, 4):
 				bags.append({island = to, place = "vault", i = place, offset = Vector3([-7, 7, 0, 0][k], 0, [-5, -5, -8, -3][k])})
-			out.append({do = "hold", at = bags, hold = 0.7, radius = 7.0, prompt = "Grab a bag", kind = "steal", loot = pay, text = "Grab the bags  {n}/{total}"})
+			out.append({do = "hold", at = bags, hold = 0.7, radius = 11.0, prompt = "Grab a bag", kind = "steal", loot = pay, text = "Grab the bags  {n}/{total}"})
 		&"truck":
 			out = [{do = "land", island = to, say = [talk.open]},
 				{do = "truck", island = to, from = place, to = place + 1, time = 420.0 - 20.0 * tier, late = "The truck made its delivery", name = who + "'s truck", text = "Ram the truck until it spills"},
-				{do = "hold", at = [{last = true, offset = Vector3(4, 0, 3)}, {last = true, offset = Vector3(-4, 0, -5)}, {last = true, offset = Vector3(1, 0, 11)}], hold = 0.5, radius = 9.0, prompt = "Load the bars", kind = "steal",
+				{do = "hold", at = [{last = true, offset = Vector3(4, 0, 3)}, {last = true, offset = Vector3(-4, 0, -5)}, {last = true, offset = Vector3(1, 0, 11)}], hold = 0.5, radius = 10.0, prompt = "Load the bars", kind = "steal",
 					loot = pay, heat = minf(0.8 + 0.5 * tier, 3.5), text = "Pick the bullion up  {n}/{total}", say = talk.alarm}]
 		&"cores":
 			var spots := []

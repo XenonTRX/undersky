@@ -74,7 +74,7 @@ static func _smash_and_grab() -> Dictionary:
 				half = [["sable", "Sable Quill. I am inside their alarm. It is very loud in here."],
 					["sable", "Stay near the drill. It gets shy."]]},
 			{do = "hold", at = [{island = &"halcyon", place = "vault", i = 0, offset = Vector3(-7, 0, -5)}, {island = &"halcyon", place = "vault", i = 0, offset = Vector3(0, 0, -8)},
-				{island = &"halcyon", place = "vault", i = 0, offset = Vector3(7, 0, -5)}], hold = 0.7, prompt = "Grab a bag", kind = "steal", loot = 4500, radius = 7.0,
+				{island = &"halcyon", place = "vault", i = 0, offset = Vector3(7, 0, -5)}], hold = 0.7, prompt = "Grab a bag", kind = "steal", loot = 4500, radius = 11.0,
 				text = "Grab the bags  {n}/{total}", say = [["sable", "Open. Three bags. You have time for three bags. Probably."]],
 				on = {2: [["pip", "There's a lot of blue coming down the hill. It's sort of pretty.", "worried"]]}},
 			{do = "extract", island = &"halcyon", say = [
@@ -105,7 +105,7 @@ static func _hot_metal() -> Dictionary:
 				beats = [[12.0, [["pip", "Is it meant to be THAT big?", "worried"], ["bram", "Get a run-up."]]]],
 				done = [["bram", "There goes my hinge. Proudest day of my life.", "happy"]]},
 			{do = "hold", at = [{last = true, offset = Vector3(4, 0, 3)}, {last = true, offset = Vector3(-4, 0, -4)}, {last = true, offset = Vector3(1, 0, -10)}, {last = true, offset = Vector3(-2, 0, 10)}],
-				hold = 0.5, prompt = "Load the bars", kind = "steal", loot = 6500, radius = 9.0, heat = 2.0, text = "Pick the bullion off the road  {n}/{total}",
+				hold = 0.5, prompt = "Load the bars", kind = "steal", loot = 6500, radius = 10.0, heat = 2.0, text = "Pick the bullion off the road  {n}/{total}",
 				on = {1: [["dispatch", "Bullion on Smelter Road. Repeat, it is ON the road."]], 3: [["juno", "Leave the dented one. No, take the dented one. Hurry."]]}},
 			{do = "extract", island = &"cinder", say = [
 				["thorne", "That truck weighs five tonnes. What did you hit it with?"],
