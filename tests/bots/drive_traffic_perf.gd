@@ -6,6 +6,7 @@ var t := 0.0
 var sum := 0.0
 var n := 0
 var base := 0.0
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	base = -1.0
@@ -16,7 +17,7 @@ func _physics_process(d: float) -> void:
 		base = _cost()
 		var isl := Game.world.island(&"halcyon")
 		var count := int(Dev.opt("cars", "60"))
-		var rng := RandomNumberGenerator.new(); rng.seed = 3
+		rng.seed = 3
 		for i in count:
 			var p := isl.roads.random_point(rng)
 			var c: Car = Entities.spawn(&"car", {id = [&"sedan", &"van", &"taxi"][i % 3], faction = Tuning.FACTION_CIVIL, ai = &"traffic",
@@ -26,7 +27,9 @@ func _physics_process(d: float) -> void:
 	for i in cars.size():
 		cars[i].input.throttle = 0.6
 		cars[i].input.steer = sin(t * 0.7 + i) * 0.4
-		if cars[i].global_position.y < -30.0: cars[i].place(Transform3D(Basis.IDENTITY, Vector3(i * 6.0 - 180.0, 0.2, 0)))
+		if cars[i].global_position.y < -120.0:
+			var p := Game.world.island(&"halcyon").roads.random_point(rng)
+			cars[i].place(Transform3D(Basis.looking_at(p.dir), p.pos + Vector3.UP * 0.3))
 	if t > 6.5:
 		sum += _cost(); n += 1
 	if t > 11.0:

@@ -213,7 +213,7 @@ static func _fit_neon(root: Node3D, build: Dictionary, frame: AABB) -> void:
 		node.add_child(pool)
 		var l := OmniLight3D.new(); l.name = "light"
 		l.position = Vector3(0, 0.32, frame.get_center().z)
-		l.omni_range = 4.4; l.omni_attenuation = 1.3; l.light_energy = 2.2; l.light_specular = 0.12
+		l.omni_range = 4.4; l.omni_attenuation = 1.3; l.light_energy = 2.2; l.light_specular = 0.0
 		l.light_cull_mask = 0xFFFFFFFF & ~BODY_LAYER   # lights the road, not the paint above it
 		l.distance_fade_enabled = true; l.distance_fade_begin = 55.0; l.distance_fade_length = 20.0
 		node.add_child(l)

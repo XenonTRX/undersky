@@ -1,7 +1,8 @@
 extends Node
 ## Drives set pieces the way a keyboard does (steering is only ever -1, 0 or 1) and says whether they felt right.
-##   --move=lap|slalom|circle|wall|jump|ram|gadgets|show   --car=stray|ronin|magnate|seraph   plus --decal --finish --rim
+##   --move=slalom|circle|wall|jump|ram|gadgets|show   --car=stray|ronin|magnate|seraph   plus --decal --finish --rim
 ## Takes its own screenshots at the interesting moments when run with a window.
+## Runs on its own slab high above Halcyon; drive_roads.gd is the one for real streets.
 ## A crash or a hit fails nothing by itself; each move states what it checks.
 
 var move := "circle"
@@ -16,9 +17,7 @@ var gadget := false
 var stage := 0
 var mark := {}
 var log_t := 0.0
-var home := Vector3(-300, 0.05, 300)
-var path: PackedVector3Array
-var at := 0
+var home := Vector3(-300, 340.05, 300)
 var others: Array[Car] = []
 var peak := {}
 
@@ -42,6 +41,7 @@ func _physics_process(d: float) -> void:
 		return
 	if c != Game.player.car:
 		c = Game.player.car
+		block(home + Vector3(0, -1.05, -200), Vector3(700, 2, 1400), Vector3.ZERO, Color(0.13, 0.13, 0.17))
 		c.place(Transform3D(Basis.IDENTITY, home))
 		Game.player.camera.follow(c)
 		t = 0.0
@@ -149,10 +149,11 @@ func begin_slalom() -> void:
 	for i in 9:
 		block(home + Vector3(0, 1.0, -60.0 - i * 42.0), Vector3(0.5, 2, 0.5), Vector3.ZERO, Color("ff3d9a"))
 func run_slalom() -> void:
-	var i := int((home.z - 60.0 + 21.0 - c.global_position.z) / 42.0) + (0 if c.global_position.z < home.z - 39.0 else 0)
+	# aim at the next post still in front of the bonnet
+	var i := maxi(ceili((home.z - 60.0 + 3.0 - c.global_position.z) / 42.0), 0)
 	gas = 1.0 if c.speed() < 27.0 else 0.0
 	var side := 4.2 if i % 2 == 0 else -4.2
-	steer = toward(Vector3(home.x + side, 0, home.z - 60.0 - i * 42.0 - 5.0))
+	steer = toward(Vector3(home.x + side, home.y, home.z - 60.0 - i * 42.0 - 5.0))
 	snap("slalom", t > 5.0)
 	if c.global_position.z < home.z - 420.0: done(peak.slip < 50.0 and c.armor >= c.stats.armor - 1.0, "%.1f s, peak slip %.0f, armour %.0f" % [t, peak.slip, c.armor])
 	elif t > 25.0: done(false, "never finished")
@@ -217,34 +218,3 @@ func run_gadgets() -> void:
 	if t > 3.6:
 		var ok: bool = {emp = others[0].disabled_until > Car.now(), ram = peak[others[0].name] > 10.0, oil = peak.spin > 1.5, jammer = c.jammer_until > Car.now()}[g]
 		done(ok and c.gadget_ready_at > Car.now(), "%s: target speed %.0f, spin %.1f, disabled %s" % [g, peak[others[0].name], peak.spin, others[0].disabled()])
-
-
-# ------------------------------------------------------------------ a lap of city blocks
-func begin_lap() -> void:
-	var g := Game.world.island(&"halcyon").roads
-	var o := Vector3(-200, 0, 200)
-	var corners := [o, o + Vector3(0, 0, -400), o + Vector3(400, 0, -400), o + Vector3(400, 0, 0), o]
-	for i in corners.size() - 1:
-		for p in g.find_path(corners[i], corners[i + 1]):
-			if path.is_empty() or path[-1].distance_to(p) > 1.0: path.append(p)
-	c.place(Transform3D(Basis.IDENTITY, o + Vector3.UP * 0.05))
-func run_lap() -> void:
-	var flat := func(p: Vector3) -> float: return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length()
-	for i in range(at, mini(at + 12, path.size())):
-		if flat.call(path[i]) < flat.call(path[at]): at = i
-	var off: float = flat.call(path[at])
-	var aim := mini(at + 1 + int(c.speed() * 0.045), path.size() - 1)
-	var turn := 0.0
-	for i in range(at, mini(at + 9, path.size() - 2)):
-		turn = maxf(turn, (path[i + 1] - path[i]).angle_to(path[i + 2] - path[i + 1]))
-	var local := c.global_transform.affine_inverse() * path[aim]
-	var err := atan2(local.x, -local.z)
-	steer = 0.0 if absf(err) < 0.05 else signf(err)
-	var want := 20.0 if turn > 0.5 or absf(err) > 0.5 else 58.0
-	gas = 1.0 if c.speed() < want or c.drifting else 0.0
-	brake = 1.0 if c.speed() > want + 4.0 and not c.drifting else 0.0
-	hand = absf(err) > 0.45 and c.speed() > 13.0 and absf(c.slip_angle) < 0.2
-	peak.off = maxf(peak.get("off", 0.0), off)
-	snap("lap", c.drifting and rad_to_deg(absf(c.slip_angle)) > 22.0)
-	if at >= path.size() - 3: done(peak.off < 14.0, "lap %.1f s, widest %.1f m off line, peak %.0f m/s, drift points %d" % [t, peak.off, peak.speed, c.stunts.total])
-	elif t > 70.0: done(false, "gave up at point %d/%d" % [at, path.size()])
