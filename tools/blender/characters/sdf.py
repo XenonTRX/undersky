@@ -171,12 +171,13 @@ def mesh(f, lo, hi, h, refine=1):
         q[flip] = q[flip][:, ::-1]
         quads.append(q)
     Q = np.concatenate(quads); Q = Q[(Q >= 0).all(1)]
-    for _ in range(refine): V, Q = split(V, Q)
-    for _ in range(2):
+    def slide(V):
         g = grad(f, V, h * 0.25); m = np.maximum((g * g).sum(0), 0.2)
-        V = V - clamp(f(V), -h, h) * g / m
-    g = grad(f, V, h * 0.35)
-    return V, Q, g / norm(g)
+        return V - clamp(f(V), -h, h) * g / m, g / norm(g)
+    V, N = slide(V)
+    for _ in range(refine):
+        V, Q = split(V, Q); V, N = slide(V)
+    return V, Q, N
 
 
 def split(V, Q):

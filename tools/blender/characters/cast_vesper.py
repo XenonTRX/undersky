@@ -41,12 +41,6 @@ def head(m):
         for z0, z1, l, w in ((-0.18, -0.28, 0.96, 0.22), (-0.34, -0.56, 0.98, 0.24), (-0.48, -0.80, 0.80, 0.21)):
             d = smin(d, spike(Q, (0.42, -0.05, z0), (0.78, -0.12, (z0 + z1) / 2 + 0.06), (l, 0.04, z1), w, 0.03), 0.07)
         return d
-    def hair(P):        # a white crest, combed back and to the far side
-        out = []
-        for i in range(6):
-            x = -0.36 + 0.13 * i
-            out.append(spike(P, (x, -0.16 - 0.04 * np.sin(i), 0.78), (x + 0.02, -0.22, 1.30 - 0.03 * i), (x + 0.44, 0.02 + 0.06 * i, 1.30 - 0.09 * i), 0.16, 0.012, 7))
-        return union(0.025, *out)
     eyes = [Eye(s, (0.35, -0.60, 0.11), 0.27, yaw=15, slant=0.24, up=0.68, low=0.48, line=0.05, liner="0d0f1a") for s in (1, -1)]
     mood_eyes(eyes, m["eye"])
     mouth = cat_mouth(-0.44, corner, 0.36, -0.50, drop, 0.045, -0.04)
@@ -75,7 +69,6 @@ def head(m):
         mouth.paint(p, solid)
         return p.mix(step(0.016, 0.006, x) * step(-0.20, -0.23, P[2]) * step(-0.48, -0.43, P[2]) * (P[1] < -0.7), "1a0a12", fur=0.0)
     sculpt("Skin", lambda P: smin(skin(P), ell(P, (0, -1.15, -0.13), (0.14, 0.085, 0.07)), 0.03), (-1.3, -1.4, -1.15), (1.3, 1.05, 1.05), paint)
-    sculpt("Hair", hair, (-0.9, -0.8, 0.45), (1.2, 0.8, 1.5), lambda P, N: Paint(P, N, "eef3ff", 0.4, fur=0.5).mix(step(1.0, 0.7, P[2]) * 0.6, "8ea2c8").mix(step(0.55, 0.9, P[0]) * 0.8, "7fc4ff"), 0.016)
     for s in (1, -1):
         e = Ear((0.60 * s, 0.12, 0.62), rotm(20 * s, 2 - m["ear"] * 0.6, 28 * s - m["ear"] * 0.7 * s), 0.46, 0.31, "round", 0.55, 0.075)
         def tufts(q, d): return smin(d, fluff(q, [(-0.14, 0.02, -0.10, 0.28), (0.0, 0.0, 0.0, 0.32), (0.14, 0.02, 0.10, 0.28)], 0.06), 0.03)
@@ -91,13 +84,13 @@ def head(m):
 
 def visor(base):
     """Racing shades pushed up onto the forehead: one curved smoked lens and a thin strap."""
-    c = (0, 0.02, 0.60)
-    half = lambda x: 0.125 - 0.10 * step(0.25, 0.75, x) + 0.035 * np.exp(-((x - 0.26) / 0.16) ** 2) - 0.03 * np.exp(-(x / 0.07) ** 2)
-    def lens(P): return wrap(base, P, c, -24, 0.075, half, -0.12, 0.024)[0]
+    c = (0, 0.02, 0.56)
+    half = lambda x: 0.185 - 0.13 * step(0.30, 0.80, x) - 0.055 * np.exp(-(x / 0.09) ** 2)
+    def lens(P): return wrap(base, P, c, -26, 0.10, half, -0.12, 0.024)[0]
     def paint(P, N):
-        q = wrap(base, P, c, -24, 0.075, half)[1]; p = Paint(P, N, "0d1a38", 0.05)
+        q = wrap(base, P, c, -26, 0.10, half)[1]; p = Paint(P, N, "0d1a38", 0.05)
         p.mix(step(-0.10, 0.14, q[2] + 0.25 * q[0]) * 0.75, "3f7df0", emit=0.15)
         p.mix(step(0.026, 0.010, np.abs(q[2] + 0.7 * q[0] + 0.10)) + step(0.012, 0.004, np.abs(q[2] + 0.7 * q[0] + 0.045)), "e6f5ff", emit=0.8)
         return p.mix(step(-0.030, -0.018, np.abs(q[2]) - half(np.abs(q[0]))), "dfe6f2", rough=0.25)
     sculpt("Shades", lens, (-1.05, -1.1, 0.2), (1.05, 0.2, 1.15), paint, 0.012)
-    sculpt("Strap", lambda P: wrap(base, P, c, -24, 0.03, 0.035, 9.0, 0.02)[0], (-1.1, -1.0, 0.0), (1.1, 1.2, 1.15), matte("11141f", 0.7), 0.014)
+    sculpt("Strap", lambda P: wrap(base, P, c, -26, 0.03, 0.045, 9.0, 0.02)[0], (-1.1, -1.0, 0.0), (1.1, 1.2, 1.15), matte("11141f", 0.7), 0.014)

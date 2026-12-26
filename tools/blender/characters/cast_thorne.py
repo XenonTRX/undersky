@@ -57,8 +57,9 @@ def head(m):
         return d
     eyes = [Eye(s, (0.36, -0.66, 0.15), 0.215, yaw=14, slant=-0.12, up=0.72, low=0.62, line=0.036, liner="140d0f", thick=0.16) for s in (1, -1)]
     mood_eyes(eyes, m["eye"])
-    line = lambda P: -0.50 + 0.10 * np.exp(-(P[0] / 0.09) ** 2) - 0.20 * step(0.10, 0.42, np.abs(P[0])) + corner * clamp(np.abs(P[0]) / 0.4)
-    mouth = Mouth(line, lambda P: np.maximum(np.abs(P[0]) - 0.42 * (1 - 0.25 * talk), P[1] + 0.62), drop, lambda P: drop * np.sqrt(clamp(1 - (P[0] / 0.33) ** 2)), ink="0d0608")
+    o = 0.45 if talk else 1.0        # the jowls swing apart when he speaks
+    line = lambda P: -0.50 + o * (0.10 * np.exp(-(P[0] / 0.09) ** 2) - 0.20 * step(0.10, 0.42, np.abs(P[0]))) + corner * clamp(np.abs(P[0]) / 0.4)
+    mouth = Mouth(line, lambda P: np.maximum(np.abs(P[0]) - 0.42 * (1 - 0.12 * talk), P[1] + 0.58), drop, lambda P: drop * np.sqrt(clamp(1 - (P[0] / 0.33) ** 2)), ink="0d0608")
     brow = brows(base, ((0.14, 0.38), (0.34, 0.45), (0.60, 0.34)), [0.075, 0.09, 0.09, 0.08, 0.06, 0.03], m, 0.02)
     solid, skin = assemble(base, eyes, mouth, brow, 0.10)
     def paint(P, N):
