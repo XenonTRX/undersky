@@ -38,7 +38,7 @@ static func build(pts: PackedVector3Array, halves: PackedFloat32Array, is_loop: 
 	return t
 
 
-func wrap(i: int) -> int: return posmod(i, n) if closed else clampi(i, 0, n - 1)
+func ix(i: int) -> int: return posmod(i, n) if closed else clampi(i, 0, n - 1)
 
 
 func _sample(pts: PackedVector3Array, halves: PackedFloat32Array, gaps: PackedByteArray) -> void:
@@ -81,7 +81,7 @@ func _round_corners() -> void:
 		if worst < 1.06: break
 	for pass_ in 2:
 		var y := PackedFloat32Array(); y.resize(n)
-		for i in n: y[i] = (p[wrap(i - 1)].y + p[i].y * 2.0 + p[wrap(i + 1)].y) * 0.25
+		for i in n: y[i] = (p[ix(i - 1)].y + p[i].y * 2.0 + p[ix(i + 1)].y) * 0.25
 		for i in n: p[i].y = y[i]
 	centre = p
 
@@ -89,7 +89,7 @@ func _round_corners() -> void:
 func _frame() -> void:
 	side.resize(n)
 	for i in n:
-		var d := centre[wrap(i + 1)] - centre[wrap(i - 1)]
+		var d := centre[ix(i + 1)] - centre[ix(i - 1)]
 		side[i] = Vector3(-d.z, 0.0, d.x).normalized()
 
 
@@ -106,7 +106,7 @@ func _limits(raw: PackedVector3Array) -> void:
 				var q := centre[i] + side[i] * sgn * (reach + 0.7)
 				var best := 1e9
 				for k in range(-7, 7):
-					var a := raw[wrap(i + k)]; var b := raw[wrap(i + k + 1)]
+					var a := raw[ix(i + k)]; var b := raw[ix(i + k + 1)]
 					best = minf(best, Geometry2D.get_closest_point_to_segment(Vector2(q.x, q.z), Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_squared_to(Vector2(q.x, q.z)))
 				if best > w * w: break
 				reach += 0.7
@@ -166,13 +166,13 @@ func _measure() -> void:
 	for i in n: line[i] = centre[i] + side[i] * offset[i]
 	var k := PackedFloat32Array(); k.resize(n)
 	for i in n:
-		var a := line[wrap(i - 2)]; var b := line[i]; var c := line[wrap(i + 2)]
+		var a := line[ix(i - 2)]; var b := line[i]; var c := line[ix(i + 2)]
 		var ab := Vector2(b.x - a.x, b.z - a.z); var bc := Vector2(c.x - b.x, c.z - b.z); var ac := ab + bc
 		var area := ab.x * bc.y - ab.y * bc.x
 		k[i] = -2.0 * area / maxf(ab.length() * bc.length() * ac.length(), 0.01)
-		var h := centre[wrap(i - 3)].y - centre[i].y * 2.0 + centre[wrap(i + 3)].y
+		var h := centre[ix(i - 3)].y - centre[i].y * 2.0 + centre[ix(i + 3)].y
 		crest[i] = -h / (9.0 * step * step)
-	for i in n: bend[i] = (k[wrap(i - 1)] + k[i] * 2.0 + k[wrap(i + 1)]) * 0.25
+	for i in n: bend[i] = (k[ix(i - 1)] + k[i] * 2.0 + k[ix(i + 1)]) * 0.25
 	_find_corners()
 
 
@@ -180,7 +180,7 @@ func _measure() -> void:
 func _find_corners() -> void:
 	corners.clear()
 	var turn := PackedFloat32Array(); turn.resize(n)
-	for i in n: turn[i] = side[wrap(i - 1)].signed_angle_to(side[wrap(i + 1)], Vector3.UP) / (2.0 * step)
+	for i in n: turn[i] = side[ix(i - 1)].signed_angle_to(side[ix(i + 1)], Vector3.UP) / (2.0 * step)
 	var i := 0
 	while i < n:
 		if absf(turn[i]) < 1.0 / 95.0:
