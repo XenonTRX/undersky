@@ -38,9 +38,9 @@ func tick(delta: float) -> void:
 
 
 func paint() -> void:
-	HudInk.plate(self, Rect2(20, 0, 236, 34), UiKit.GOLD, 0.8, true, 9.0)
-	HudInk.icon(self, &"coin", Vector2(44, 17), 8.0, UiKit.GOLD, 0.0, true)
-	HudInk.text(self, Vector2(246, 24), UiKit.money(roundi(_shown)), 20, UiKit.TEXT, &"mono", 1, 0)
+	HudInk.plate(self, Rect2(56, 0, 200, 34), UiKit.GOLD, 0.8, true, 9.0)
+	var w := HudInk.text(self, Vector2(246, 24), UiKit.money(roundi(_shown)), 20, UiKit.TEXT, &"mono", 1, 0)
+	HudInk.icon(self, &"coin", Vector2(230 - w, 17), 8.0, UiKit.GOLD, 0.0, true)
 	if _t > 0.0 and _delta != 0:
 		var c := UiKit.GOOD if _delta > 0 else UiKit.BAD
 		HudInk.text(self, Vector2(244, 56), ("+" if _delta > 0 else "") + UiKit.money(_delta), 17, Color(c, minf(_t, 1.0)), &"mono", 1)

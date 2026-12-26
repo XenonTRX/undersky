@@ -8,10 +8,14 @@ const CLOUD_SHOW := 4500.0
 const ARROWS := 6
 
 var _used: Array[Rect2] = []
+## Brackets of one frame, drawn together: with a dozen ships about, one call each was most of the HUD's cost.
+var _lines := PackedVector2Array()
+var _tints := PackedColorArray()
+var _shades := PackedColorArray()
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func tick(_delta: float) -> void: queue_redraw()
@@ -22,6 +26,7 @@ func paint() -> void:
 	if v == null:
 		return
 	_used.clear()
+	_lines.clear(); _tints.clear(); _shades.clear()
 	_objective(v)
 	if hud.flying:
 		_contacts(v)
@@ -30,6 +35,9 @@ func paint() -> void:
 	elif hud.driving:
 		_street(v)
 	_crew(v)
+	if not _lines.is_empty():
+		draw_multiline_colors(_lines, _shades, 5.4)
+		draw_multiline_colors(_lines, _tints, 2.0)
 
 
 # ------------------------------------------------------------------ objective
@@ -42,7 +50,8 @@ func _objective(v: Node3D) -> void:
 	var isle_says_it: bool = not far_isle.is_empty() and v.global_position.distance_to(far_isle.pos) - float(far_isle.radius) > ISLAND_HIDE
 	if hud.driving: pos.y += 4.0
 	var c := UiKit.GOLD
-	var words := HudInk.metres(d)
+	var mine := hud.driving and is_instance_valid(hud.player().ship) and pos.distance_squared_to(hud.player().ship.global_position) < 900.0
+	var words := ("SHIP  ·  " if mine else "") + HudInk.metres(d)
 	if isle_says_it and hud.eye.on_screen(far_isle.pos + Vector3(0, 150, 0), 60.0):
 		return # the island's own label turns gold instead
 	if hud.eye.on_screen(pos, 50.0):
@@ -56,47 +65,63 @@ func _objective(v: Node3D) -> void:
 	else:
 		var p := hud.eye.rim(pos, 26.0)
 		_arrow(p, hud.eye.bearing(pos), 15.0, c)
-		var q := p - hud.eye.bearing(pos) * 40.0
-		HudInk.icon(self, &"diamond", q, 8.0, c)
-		HudInk.text(self, q + Vector2(0, 26), words, 16, c, &"mono", 0)
+		HudInk.text(self, p - hud.eye.bearing(pos) * 46.0 + Vector2(0, 6), words, 16, c, &"mono", 0, 6)
 
 
 # ------------------------------------------------------------------ ships
 func _contacts(v: Node3D) -> void:
+	var here := v.global_position
+	var aim := hud.target()
 	var arrows := 0
 	for c: HudRadar.Contact in hud.radar.contacts:
-		if not HudRadar.alive(c.node):
-			continue
-		var pos := c.node.get_global_transform_interpolated().origin
-		var col := HudRadar.side_color(c.side)
-		var locked := c.node == hud.target()
-		var d := pos.distance_to(v.global_position)
-		if hud.eye.on_screen(pos, 16.0):
-			var p := hud.eye.at(pos)
-			var length := 6.0 if c.side == HudRadar.Stance.LOOT else float(c.node.stats.get("length", 12.0))
-			var r := clampf(length * hud.eye.focal / maxf(d, 1.0) * 0.5, 15.0, 120.0)
-			if locked:
-				_lock(p, r + 9.0, col, c, d)
-			elif c.side == HudRadar.Stance.FRIEND:
-				pass # _crew names them
-			else:
-				_corners(p, r + 3.0, Color(col, 0.75 if c.side == HudRadar.Stance.HOSTILE else 0.45), 7.0, 1.8)
-				HudInk.badge(self, HudRadar.side_icon(c.side), p + Vector2(0, -r - 13), 5.0, col)
-				if c.side != HudRadar.Stance.NEUTRAL or d < 900.0:
-					HudInk.text(self, p + Vector2(0, r + 20), HudInk.metres(d), 14, Color(col, 0.9), &"mono", 0, 4)
-		elif locked or (c.side == HudRadar.Stance.HOSTILE and arrows < ARROWS):
-			arrows += 1
-			var p := hud.eye.rim(pos)
-			var dir := hud.eye.bearing(pos)
-			_arrow(p, dir, 14.0 if locked else 9.0, col, not locked)
-			if locked:
-				HudInk.badge(self, HudRadar.side_icon(c.side), p - dir * 24.0, 6.0, col)
-				HudInk.text(self, p - dir * 48.0 + Vector2(0, 5), HudInk.metres(d), 15, col, &"mono", 0)
+		if c.node == aim and HudRadar.alive(c.node): # first, so its label gets the room
+			_contact(c, here, true)
+			break
+	for c: HudRadar.Contact in hud.radar.contacts:
+		if c.node != aim and HudRadar.alive(c.node):
+			if _contact(c, here, false, arrows < ARROWS): arrows += 1
+
+
+## True if it was off screen and got an arrow.
+func _contact(c: HudRadar.Contact, here: Vector3, locked: bool, may_point: bool = true) -> bool:
+	var pos := c.node.get_global_transform_interpolated().origin
+	var col := HudRadar.side_color(c.side)
+	var d := pos.distance_to(here)
+	if hud.eye.on_screen(pos, 16.0):
+		if c.side == HudRadar.Stance.FRIEND and not locked:
+			return false # _crew names them
+		var p := hud.eye.at(pos)
+		var length := 6.0 if c.side == HudRadar.Stance.LOOT else float(c.node.stats.get("length", 12.0))
+		var r := clampf(length * hud.eye.focal / maxf(d, 1.0) * 0.5, 15.0, 120.0)
+		if locked:
+			_lock(p, r + 9.0, col, c, d)
+			return false
+		_corners(p, r + 3.0, Color(col, 0.95 if c.side == HudRadar.Stance.HOSTILE else 0.6), 7.0)
+		HudInk.badge(self, HudRadar.side_icon(c.side), p + Vector2(0, -r - 13), 5.0, col)
+		var tag := Rect2(p.x - 26.0, p.y + r + 6.0, 52.0, 18.0)
+		if (c.side != HudRadar.Stance.NEUTRAL or d < 900.0) and _free(tag):
+			_used.append(tag)
+			HudInk.text(self, p + Vector2(0, r + 21), HudInk.metres(d), 15, HudRadar.sky_color(c.side), &"mono", 0, 6)
+		return false
+	if not locked and (c.side != HudRadar.Stance.HOSTILE or not may_point):
+		return false
+	var p := hud.eye.rim(pos)
+	var dir := hud.eye.bearing(pos)
+	_arrow(p, dir, 14.0 if locked else 9.0, col, not locked)
+	if locked:
+		HudInk.badge(self, HudRadar.side_icon(c.side), p - dir * 24.0, 6.0, col)
+		HudInk.text(self, p - dir * 48.0 + Vector2(0, 5), HudInk.metres(d), 15, HudRadar.sky_color(c.side), &"mono", 0, 6)
+	return true
+
+
+func _free(r: Rect2) -> bool:
+	for u in _used:
+		if u.intersects(r): return false
+	return true
 
 
 func _lock(p: Vector2, r: float, col: Color, c: HudRadar.Contact, d: float) -> void:
-	_corners(p, r, Color(UiKit.INK, 0.55), 15.0, 6.0)
-	_corners(p, r, col, 15.0, 2.6)
+	_corners(p, r, col, 15.0)
 	_used.append(Rect2(p - Vector2(r, r + 26.0), Vector2(r * 2.0, r * 2.0 + 52.0)))
 	var hull: float = c.node.hull_ratio() if c.node.has_method(&"hull_ratio") else 1.0
 	var shield: float = c.node.shield_ratio() if c.node.has_method(&"shield_ratio") else 0.0
@@ -105,15 +130,20 @@ func _lock(p: Vector2, r: float, col: Color, c: HudRadar.Contact, d: float) -> v
 	HudInk.bar(self, Rect2(p.x - w * 0.5, y, w, 5), hull, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - hull))
 	if float(c.node.stats.get("shield", 0.0)) > 0.0:
 		HudInk.bar(self, Rect2(p.x - w * 0.5 + 1.0, y - 9.0, w, 5), shield, UiKit.COLD)
-	HudInk.text(self, Vector2(p.x, p.y + r + 22), HudInk.metres(d), 16, col, &"mono", 0)
+	HudInk.text(self, Vector2(p.x, p.y + r + 22), HudInk.metres(d), 17, HudRadar.sky_color(c.side), &"mono", 0, 7)
 
 
-func _corners(p: Vector2, r: float, c: Color, length: float, w: float) -> void:
+func _corners(p: Vector2, r: float, c: Color, length: float) -> void:
 	length = minf(length, r * 0.8)
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var q := p + Vector2(sx * r, sy * r)
-			draw_polyline([q - Vector2(sx * length, 0), q, q - Vector2(0, sy * length)], c, w, true)
+	p = p.round()
+	var x := Vector2(r, 0); var y := Vector2(0, r)
+	var dx := Vector2(length, 0); var dy := Vector2(0, length)
+	var e := Vector2(1, 0) # overlap, so the corner has no notch
+	var a := p - x - y; var b := p + x - y; var g := p + x + y; var h := p - x + y
+	_lines.append_array([a - e, a + dx, a, a + dy, b + e, b - dx, b, b + dy, g + e, g - dx, g, g - dy, h - e, h + dx, h, h - dy])
+	var shade := Color(UiKit.INK, 0.6 * c.a)
+	for i in 8:
+		_tints.append(c); _shades.append(shade)
 
 
 func _arrow(p: Vector2, d: Vector2, r: float, c: Color, hollow: bool = false) -> void:
@@ -181,8 +211,8 @@ func _street(v: Node3D) -> void:
 	if p.ship and is_instance_valid(p.ship):
 		var pos := p.ship.global_position + Vector3.UP * 7.0
 		var d := pos.distance_to(v.global_position)
-		var going_home: bool = hud.objective_kind in ["escape", "land", "deliver"]
-		if d > 45.0 and (going_home or d < 350.0) and hud.eye.on_screen(pos, 50.0):
+		var aimed: bool = hud.objective_at != null and pos.distance_squared_to(hud.objective_at) < 900.0 # then that marker says it
+		if d > 45.0 and d < 350.0 and not aimed and not hud.racing and hud.eye.on_screen(pos, 50.0):
 			var q := hud.eye.at(pos)
 			HudInk.badge(self, &"ship", q, 10.0, UiKit.COLD)
 			_label(q + Vector2(0, -18), "", "SHIP  ·  " + HudInk.metres(d), UiKit.COLD, 15)
@@ -204,7 +234,7 @@ func _street(v: Node3D) -> void:
 				var r := clampf(5.0 * hud.eye.focal / maxf(d, 1.0) * 0.5, 15.0, 110.0)
 				var q := hud.eye.at(pos)
 				var col := HudRadar.side_color(c.side)
-				_corners(q, r, col, 13.0, 2.4)
+				_corners(q, r, col, 13.0)
 				if c.node.has_method(&"armor_ratio"):
 					var k: float = c.node.armor_ratio()
 					HudInk.bar(self, Rect2(q.x - 34, q.y - r - 14, 68, 5), k, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - k))
@@ -213,10 +243,10 @@ func _street(v: Node3D) -> void:
 
 func _crew(v: Node3D) -> void:
 	for m: Dictionary in hud.crew:
-		var n: Node3D = m.node
-		if n == null or not is_instance_valid(n) or not n.visible:
+		var n: Variant = m.node # may have been freed since the last look round
+		if not is_instance_valid(n) or not n.visible:
 			continue
-		var pos := n.get_global_transform_interpolated().origin + Vector3.UP * (3.0 if n is Car else 5.0)
+		var pos: Vector3 = n.get_global_transform_interpolated().origin + Vector3.UP * (3.0 if n is Car else 5.0)
 		var d := pos.distance_to(v.global_position)
 		var c: Color = (m.color as Color).lerp(Color.WHITE, 0.35)
 		if hud.eye.on_screen(pos, 30.0):

@@ -57,5 +57,7 @@ func paint() -> void:
 		HudInk.text(self, Vector2(W - 12 - i * 2.4, y + 14), str(_n[i]), 19, UiKit.TEXT if _v[i] > 0.3 else c, &"mono", 1, 0)
 	if _v[0] <= 0.001:
 		HudInk.text(self, Vector2(216, 20), "SHIELD DOWN", 14, UiKit.TEXT, &"mono", 0, 4)
+	if low:
+		HudInk.text(self, Vector2(376, 48), "HULL CRITICAL", 14, HudInk.ALARM.lerp(Color.WHITE, 0.3), &"mono", 1, 5)
 	if _note != "":
 		HudInk.text(self, Vector2(376, 75), _note, 15, _note_col.lerp(Color.WHITE, 0.25), &"mono", 1, 6)

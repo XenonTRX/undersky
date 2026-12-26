@@ -2,7 +2,7 @@ class_name HudCrew
 extends HudWidget
 ## Co-op only: who is with you, what they are in, how they are doing and how far off they are.
 
-const ROW := 34.0
+const ROW := 41.0
 var _rows: Array = []
 
 
@@ -34,8 +34,8 @@ func paint() -> void:
 		var r: Array = _rows[i]
 		var y := ROW * i
 		var c := (r[1] as Color).lerp(Color.WHITE, 0.25)
-		HudInk.plate(self, Rect2(0, y, 266, ROW - 5), c, 0.8, false, 8.0)
+		HudInk.plate(self, Rect2(0, y, 266, ROW - 5), c, 1.0, false, 8.0)
 		HudInk.icon(self, r[2], Vector2(21, y + 14), 8.0, c)
 		HudInk.text(self, Vector2(38, y + 19), HudInk.fit(r[0], 16, 118), 16, UiKit.TEXT, &"body", -1, 0)
 		HudInk.text(self, Vector2(254, y + 19), r[4], 14, UiKit.TEXT if r[3] > 0.0 else UiKit.BAD, &"mono", 1, 0)
-		HudInk.bar(self, Rect2(38, y + 23, 214, 3), r[3], UiKit.GOOD.lerp(UiKit.BAD, 1.0 - float(r[3])))
+		HudInk.bar(self, Rect2(38, y + 26, 212, 4), r[3], UiKit.GOOD.lerp(UiKit.BAD, 1.0 - float(r[3])))

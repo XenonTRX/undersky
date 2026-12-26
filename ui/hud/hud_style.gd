@@ -93,7 +93,7 @@ func paint() -> void:
 		var p: Array = _pops[i]
 		var k: float = p[1] / POP_LIFE
 		var x := mid + 245.0 + (1.0 - smoothstep(0.0, 0.10, k)) * 60.0
-		var y := 250.0 - k * 46.0 - (_pops.size() - 1 - i) * 34.0
+		var y := 250.0 - k * 46.0 - (_pops.size() - 1 - i) * 52.0
 		var c := Color(p[2], 1.0 - smoothstep(0.65, 1.0, k))
 		var words: String = p[0] + ("  ×%d" % p[3] if p[3] > 1 else "")
 		HudInk.text(self, Vector2(x, y), words, 26, c.lerp(Color(1, 1, 1, c.a), 0.25), &"title", -1, 7)

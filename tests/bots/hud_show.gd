@@ -25,6 +25,7 @@ func _ready() -> void:
 
 
 func reset() -> void:
+	(hud._groups[&"cards"].widgets[0] as HudCards)._card = HudCards.Card.NONE
 	Missions.reset(); Races.reset(); Heat.reset(); Radio.clear()
 	hud.fake_missiles = []
 	for id: int in Entities.by_id.keys():
@@ -274,12 +275,14 @@ func hiding() -> void:
 
 
 func boxed() -> void:
-	hot(4, Heat.State.PURSUIT, {bust = 0.65})
+	hot(4, Heat.State.PURSUIT)
+	(hud.find_children("*", "HudHeat", true, false)[0] as HudHeat).fake_bust = 0.65
 	unit(&"cruiser", Vector3(4, 0, 6)); unit(&"bastion", Vector3(-3, 0, -8))
 	c.armor = c.stats.armor * 0.22
 	await wait(0.8)
 	await Dev.shot("boxed")
 	c.armor = c.stats.armor
+	(hud.find_children("*", "HudHeat", true, false)[0] as HudHeat).fake_bust = -1.0
 
 
 func race() -> void:
@@ -309,7 +312,7 @@ func finish() -> void:
 
 
 func heist() -> void:
-	job("Hold the vault while Sable talks to it", "hack", {pos = c.global_position + Vector3(20, 0, -8), progress = 0.45, time_left = 11.0})
+	job("Hold the vault while Sable talks to it", "hack", {pos = c.global_position + Vector3(20, 0, -8), progress = 0.45, time_left = 11.0, count = 1, total = 3})
 	Missions.active.title = "Smash and Grab"
 	Events.notify.emit("Silent alarm tripped", &"bad")
 	Events.notify.emit("Bullion  +4200 cr", &"money")
@@ -326,8 +329,6 @@ func done() -> void:
 
 
 func blown() -> void:
-	Events.mission_failed.emit({title = "Hot Metal"}, "The truck got away")
-	hud._groups[&"cards"].widgets[0]._card = HudCards.Card.NONE
 	Events.mission_failed.emit({title = "Hot Metal"}, "The truck got away")
 	await wait(1.0)
 	await Dev.shot("blown")

@@ -4,6 +4,8 @@ class_name HudInk
 
 const LEAN := 0.10                ## sideways per unit of height, same angle as the comm window
 const SHADE := Color(0.035, 0.024, 0.075, 0.80)
+## Alarm red for words and arrows over the open sky, which is itself pink and orange.
+const ALARM := Color("ff8a90")
 const TRACK := Color(0.72, 0.66, 0.95, 0.20)
 
 ## Icons in a -1..1 box. Each entry is a list of polygons; "line" ones are stroked instead of filled.
@@ -29,6 +31,7 @@ const ICONS := {
 	&"coin": [[0, -0.95, 0.67, -0.67, 0.95, 0, 0.67, 0.67, 0, 0.95, -0.67, 0.67, -0.95, 0, -0.67, -0.67]],
 }
 static var _icons := {}
+static var _solid := {}            ## id -> ArrayMesh, so icons are not triangulated again on every repaint
 
 
 # ------------------------------------------------------------------ text
@@ -43,7 +46,7 @@ static func text(ci: CanvasItem, at: Vector2, s: String, size: int, color: Color
 	at.x = roundf(at.x - w * (align + 1) * 0.5)
 	at.y = roundf(at.y)
 	if halo > 0:
-		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, halo, Color(UiKit.INK, 0.72 * color.a))
+		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, halo, Color(UiKit.INK, 0.85 * color.a))
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	return w
 
@@ -62,7 +65,7 @@ static func fit(s: String, size: int, room: float, style: StringName = &"body") 
 static func plate(ci: CanvasItem, r: Rect2, accent: Color, alpha: float = 1.0, flip: bool = false, cut: float = 14.0) -> void:
 	var p := r.position; var w := r.size.x; var h := r.size.y; var k := h * LEAN
 	cut = minf(cut, h * 0.5)
-	var dense := Color(SHADE, SHADE.a * alpha); var thin := Color(SHADE, SHADE.a * 0.62 * alpha)
+	var dense := Color(SHADE, SHADE.a * alpha); var thin := Color(SHADE, SHADE.a * 0.86 * alpha)
 	var poly: PackedVector2Array; var cols: PackedColorArray
 	if flip:
 		poly = [p + Vector2(k, 0), p + Vector2(w + k, 0), p + Vector2(w, h), p + Vector2(cut, h), p + Vector2(cut * LEAN, h - cut)]
@@ -106,6 +109,12 @@ static func bar(ci: CanvasItem, r: Rect2, v: float, c: Color, ghost: float = 0.0
 		ci.draw_line(Vector2(x + r.size.y * LEAN * 2.6, r.position.y), Vector2(x, r.end.y), Color(UiKit.INK, 0.6 * c.a), 1.5)
 
 
+## Lines with a dark twin underneath, for anything drawn straight onto the world.
+static func stroke(ci: CanvasItem, pts: PackedVector2Array, c: Color, w: float) -> void:
+	ci.draw_polyline(pts, Color(UiKit.INK, 0.62 * c.a), w + 3.4, true)
+	ci.draw_polyline(pts, c, w, true)
+
+
 ## Diagonal warning hatch inside r.
 static func hatch(ci: CanvasItem, r: Rect2, c: Color, step: float = 9.0, w: float = 2.0) -> void:
 	var lines := PackedVector2Array()
@@ -125,20 +134,35 @@ static func hatch(ci: CanvasItem, r: Rect2, c: Color, step: float = 9.0, w: floa
 # ------------------------------------------------------------------ small things
 static func icon(ci: CanvasItem, id: StringName, at: Vector2, r: float, c: Color, angle: float = 0.0, outline: bool = false) -> void:
 	if not _icons.has(id):
-		var polys: Array[PackedVector2Array] = []
-		for flat: Array in ICONS[id]:
-			var p := PackedVector2Array()
-			for i in range(0, flat.size(), 2): p.append(Vector2(flat[i], flat[i + 1]))
-			polys.append(p)
-		_icons[id] = polys
+		_bake(id)
 	var t := Transform2D(angle, Vector2(r, r), 0.0, at)
+	if not outline:
+		ci.draw_mesh(_solid[id], null, t, c)
+		return
 	for p: PackedVector2Array in _icons[id]:
 		var q := t * p
-		if outline:
-			q.append(q[0])
-			ci.draw_polyline(q, c, 1.6, true)
-		else:
-			ci.draw_colored_polygon(q, c)
+		q.append(q[0])
+		ci.draw_polyline(q, c, 1.6, true)
+
+
+static func _bake(id: StringName) -> void:
+	var polys: Array[PackedVector2Array] = []
+	var verts := PackedVector2Array()
+	var index := PackedInt32Array()
+	for flat: Array in ICONS[id]:
+		var p := PackedVector2Array()
+		for i in range(0, flat.size(), 2): p.append(Vector2(flat[i], flat[i + 1]))
+		polys.append(p)
+		for i in Geometry2D.triangulate_polygon(p): index.append(verts.size() + i)
+		verts.append_array(p)
+	var parts := []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = verts
+	parts[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	_icons[id] = polys
+	_solid[id] = mesh
 
 
 ## Icon on a dark twin of itself, for use over the open world.

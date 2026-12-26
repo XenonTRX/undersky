@@ -17,7 +17,7 @@ var _dead_from := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Events.island_entered.connect(func(id: StringName) -> void:
 		if hud.radar.hostiles == 0 and Heat.state == Heat.State.CLEAR: show_card(Card.ISLAND, Db.ISLANDS[id]))
 	Events.mission_completed.connect(func(m: Dictionary, payout: int) -> void:
@@ -30,6 +30,10 @@ func _ready() -> void:
 	Events.busted.connect(func() -> void:
 		_busted_at = _now()
 		show_card(Card.BUSTED, {}))
+
+
+## True while a card has the middle of the screen.
+func busy() -> bool: return _card != Card.NONE and _t < float(LIFE[_card]) - 0.4
 
 
 func show_card(c: Card, data: Dictionary) -> void:
@@ -47,7 +51,7 @@ func tick(delta: float) -> void:
 	if dead and not _was_dead:
 		_dead_from = _now()
 		if _now() - _busted_at > 1.0 and _card != Card.BUSTED:
-			show_card(Card.DEAD, {car = p.vehicle is Car})
+			show_card(Card.DEAD, {car = is_instance_valid(p.vehicle) and p.vehicle is Car})
 	elif not dead and _was_dead and _card in [Card.DEAD, Card.BUSTED]:
 		_t = maxf(_t, float(LIFE[_card]) - 0.4)
 	_was_dead = dead
@@ -88,7 +92,7 @@ func _rule(y: float, half: float, c: Color) -> void:
 
 
 func _island(k: float) -> void:
-	var y := size.y * 0.255
+	var y := size.y * 0.285
 	var c := (_d.key as Color).lerp(Color.WHITE, 0.2)
 	var slide := (1.0 - smoothstep(0.0, 0.5, _t)) * 40.0
 	_band(y - 14, 122, UiKit.INK, k * 0.8, 0.36)
@@ -105,7 +109,7 @@ func _island(k: float) -> void:
 
 
 func _relic(k: float) -> void:
-	var y := size.y * 0.26
+	var y := size.y * 0.285
 	_band(y - 14, 116, UiKit.INK, k, 0.4)
 	HudInk.icon(self, &"diamond", Vector2(size.x * 0.5, y - 14), 17.0 + 4.0 * sin(_t * 2.0), Color(UiKit.GOLD, k))
 	HudInk.text(self, Vector2(size.x * 0.5, y + 46), String(_d.get("name", "Relic")).to_upper(), 40, Color(UiKit.GOLD, k), &"title", 0, 8)
@@ -113,7 +117,7 @@ func _relic(k: float) -> void:
 
 
 func _done(k: float) -> void:
-	var y := size.y * 0.25
+	var y := size.y * 0.29
 	_band(y - 20, 186, UiKit.INK, k, 0.42)
 	_rule(y - 20, 380, Color(UiKit.GOLD, k)); _rule(y + 166, 380, Color(UiKit.GOLD, k))
 	var slam := lerpf(1.6, 1.0, smoothstep(0.0, 0.2, _t))
@@ -124,16 +128,16 @@ func _done(k: float) -> void:
 
 
 func _failed(k: float) -> void:
-	var y := size.y * 0.27
+	var y := size.y * 0.285
 	_band(y - 16, 128, UiKit.INK, k, 0.4)
 	_rule(y - 16, 340, Color(UiKit.BAD, k)); _rule(y + 112, 340, Color(UiKit.BAD, k))
-	HudInk.text(self, Vector2(size.x * 0.5, y + 40), "JOB BLOWN", 44, Color(UiKit.BAD, k), &"title", 0, 9)
+	HudInk.text(self, Vector2(size.x * 0.5, y + 40), "JOB BLOWN", 44, Color(HudInk.ALARM, k), &"title", 0, 9)
 	HudInk.text(self, Vector2(size.x * 0.5, y + 72), String(_d.title), 20, Color(UiKit.TEXT, k), &"body", 0, 5)
 	HudInk.text(self, Vector2(size.x * 0.5, y + 98), String(_d.reason), 18, Color(UiKit.TEXT, 0.85 * k), &"body", 0, 5)
 
 
 func _result(k: float) -> void:
-	var y := size.y * 0.22
+	var y := size.y * 0.29
 	var place_ := int(_d.get("position", _d.get("place", 0)))
 	var c := UiKit.GOLD if place_ <= 1 else (UiKit.TEXT if place_ <= 3 else UiKit.DIM.lerp(Color.WHITE, 0.3))
 	var lines: Array = []

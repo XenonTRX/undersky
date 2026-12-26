@@ -4,6 +4,7 @@ extends HudWidget
 ## or getting caught. Nothing at all while they have not noticed.
 
 const GAP := 34.0
+var fake_bust := -1.0             ## bots
 var _a := 0.0
 var _level := 0
 var _progress := 0.0
@@ -15,7 +16,7 @@ var _beat := 0.0
 
 
 func place(safe: Rect2) -> void:
-	size = Vector2(420, 82)
+	size = Vector2(420, 92)
 	position = Vector2(safe.get_center().x - 210.0, safe.position.y - 6.0)
 
 
@@ -26,7 +27,7 @@ func tick(delta: float) -> void:
 	_progress = Heat.progress
 	_evade = lerpf(_evade, Heat.evade, 1.0 - exp(-8.0 * delta))
 	var b: Variant = Heat.get(&"bust")
-	_bust = float(b) if b != null else 0.0
+	_bust = fake_bust if fake_bust >= 0.0 else (float(b) if b != null else 0.0)
 	_pop = maxf(_pop - delta * 1.6, 0.0)
 	_a = move_toward(_a, 1.0 if _level > 0 or _progress > 0.02 or _state != Heat.State.CLEAR else 0.0, delta * 3.0)
 	visible = _a > 0.0
@@ -37,7 +38,6 @@ func tick(delta: float) -> void:
 
 func paint() -> void:
 	var mid := size.x * 0.5
-	var c := UiKit.BAD if _state == Heat.State.PURSUIT else (UiKit.GOLD if _state == Heat.State.COOLDOWN else UiKit.TEXT)
 	draw_colored_polygon(HudInk.slant(Rect2(mid - 104, 4, 200, 38)), HudInk.SHADE)
 	for i in 5:
 		var at := Vector2(mid - GAP * 2.0 + GAP * i, 24)
@@ -62,9 +62,16 @@ func paint() -> void:
 	if _bust > 0.03:
 		var hot := UiKit.BAD.lerp(Color.WHITE, 0.25 * swing)
 		HudInk.bar(self, Rect2(mid - 150, 50, 300, 13), _bust, hot, 0.0, 6)
-		HudInk.text(self, Vector2(mid, 80), "BOXED IN: BREAK OUT", 17, hot, &"title", 0, 6)
+		_say("BOXED IN: BREAK OUT", 84, HudInk.ALARM.lerp(Color.WHITE, 0.35 * swing))
 	elif _state == Heat.State.COOLDOWN:
 		HudInk.bar(self, Rect2(mid - 110, 50, 220, 9), _evade, UiKit.GOOD)
-		HudInk.text(self, Vector2(mid, 78), "STAY OUT OF SIGHT", 15, UiKit.GOOD, &"mono", 0, 5)
+		_say("STAY OUT OF SIGHT", 80, UiKit.GOOD)
 	else:
-		HudInk.text(self, Vector2(mid, 62), "PURSUIT", 16, c.lerp(Color.WHITE, 0.2), &"title", 0, 6)
+		_say("PURSUIT", 64, HudInk.ALARM)
+
+
+## Words over city lights need glass behind them.
+func _say(words: String, y: float, c: Color) -> void:
+	var w := HudInk.width(words, 16, &"title") + 34.0
+	draw_colored_polygon(HudInk.slant(Rect2(size.x * 0.5 - w * 0.5 - 3.0, y - 17.0, w, 23.0)), HudInk.SHADE)
+	HudInk.text(self, Vector2(size.x * 0.5, y), words, 16, c, &"title", 0, 0)

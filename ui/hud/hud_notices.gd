@@ -1,6 +1,7 @@
 class_name HudNotices
 extends HudWidget
 ## News, top centre: one line each, at most three at once, the rest wait their turn. Repeats are counted, not repeated.
+## A card in the middle of the screen has the floor: news steps aside and keeps for afterwards.
 
 const LIFE := 3.4
 const MAX := 3
@@ -19,7 +20,7 @@ func _ready() -> void:
 
 func place(safe: Rect2) -> void:
 	size = Vector2(640, ROW * MAX)
-	position = Vector2(safe.get_center().x - 320.0, safe.position.y + 84.0)
+	position = Vector2(safe.get_center().x - 320.0, safe.position.y + 92.0)
 
 
 func push(text: String, kind: StringName) -> void:
@@ -33,6 +34,10 @@ func push(text: String, kind: StringName) -> void:
 
 
 func tick(delta: float) -> void:
+	modulate.a = move_toward(modulate.a, 0.0 if hud.cards.busy() else 1.0, delta * 6.0)
+	visible = modulate.a > 0.0
+	if hud.cards.busy():
+		return
 	while _live.size() < MAX and not _queue.is_empty():
 		var n: Dictionary = _queue.pop_front()
 		n.y = float(_live.size())

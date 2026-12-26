@@ -39,7 +39,7 @@ func _ready() -> void:
 	env.background_color = Color(0, 0, 0, 0)
 	cam.environment = env
 	_view.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.4, 3.0), Vector3.ZERO)
+	cam.look_at_from_position(Vector3(0, 1.7, 3.0), Vector3.ZERO)
 	_pivot = Node3D.new()
 	_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_view.add_child(_pivot)
@@ -118,7 +118,7 @@ func _adopt(t: Node3D) -> void:
 		var b := x * mi.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	var k := 1.5 / maxf(Vector2(box.size.x, box.size.z).length(), 0.1)
+	var k := 1.62 / maxf(Vector2(box.size.x, box.size.z).length(), 0.1)
 	m.scale = Vector3.ONE * k
 	m.position = -box.get_center() * k
 	_pivot.add_child(m)

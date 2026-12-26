@@ -3,6 +3,7 @@ extends Control
 ## One instrument. The Hud calls tick() every frame it is on show; it repaints only when its signature changes.
 
 var hud: Hud
+var paint_usec := 0               ## its share of Hud.paint_usec, for tests/bots/hud_perf.gd
 var _sig := 0
 
 
@@ -28,5 +29,7 @@ func changed(sig: Array) -> void:
 func _draw() -> void:
 	var t := Time.get_ticks_usec()
 	paint()
-	Hud.paint_usec += Time.get_ticks_usec() - t
+	t = Time.get_ticks_usec() - t
+	paint_usec += t
+	Hud.paint_usec += t
 	Hud.paints += 1

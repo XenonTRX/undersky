@@ -1,7 +1,8 @@
 class_name HudSight
 extends HudWidget
 ## Everything round the middle of the screen: cursor, nose marker, the steering line between them, cruise ring,
-## lead pip, hit markers, incoming missiles and where the last hit came from. Repaints every frame while flying.
+## lead pip, hit markers, incoming missiles and where the last hit came from. Repaints every frame while flying,
+## apart from the cursor and the nose marker, which only move.
 
 const HIT_TIME := 0.22
 const KILL_TIME := 0.7
@@ -17,14 +18,21 @@ var _ring := 0.0                  ## 0..1 cruise ring presence
 var _warn := 0.0
 var _phase := 0.0
 var _beep: AudioStreamPlayer
+var _cursor_mark: CursorMark
+var _nose_mark: NoseMark
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_beep = AudioStreamPlayer.new()
 	_beep.bus = &"SFX"
 	_beep.stream = Sfx.stream(&"lock_warning")
 	add_child(_beep)
+	_nose_mark = NoseMark.new()
+	_cursor_mark = CursorMark.new()
+	for m: HudWidget in [_nose_mark, _cursor_mark]:
+		m.visible = false
+		add_child(m)
 
 
 func hit() -> void: _hit = HIT_TIME
@@ -69,6 +77,9 @@ static func urgency(eta: float) -> float: return 1.0 - clampf((eta - 0.6) / 6.4,
 
 func paint() -> void:
 	var s := hud.ship()
+	var aiming := hud.flying and s != null and s.state == Ship.State.FLYING
+	_nose_mark.visible = aiming
+	_cursor_mark.visible = aiming
 	if hud.flying and s:
 		var at := hud.cursor()
 		var nose := s.get_global_transform_interpolated()
@@ -89,40 +100,30 @@ func paint() -> void:
 # ------------------------------------------------------------------ aiming
 func _steering(from: Vector2, to: Vector2) -> void:
 	var d := from.distance_to(to)
-	# gull-wing nose marker: this is where the ship points right now
-	var c := Color(UiKit.TEXT, 0.95)
-	for pass_: Array in [[Color(UiKit.INK, 0.6), 5.0], [c, 2.0]]:
-		draw_polyline([from + Vector2(-17, 0), from + Vector2(-7, 0), from + Vector2(0, 7), from + Vector2(7, 0), from + Vector2(17, 0)], pass_[0], pass_[1], true)
+	_nose_mark.position = from
 	if d < 34.0:
 		return
 	var dir := (to - from) / d
 	var a := clampf(d / 260.0, 0.25, 1.0)
 	var x := 22.0
+	var pts := PackedVector2Array()
+	var tints := PackedColorArray(); var shades := PackedColorArray()
+	var side := dir.orthogonal() * 4.5
 	while x < d - 20.0: # chevrons, closer together the harder it is turning
 		var p := from + dir * x
-		var side := dir.orthogonal() * 4.5
 		var k := a * lerpf(0.35, 0.95, x / d)
-		draw_polyline([p - side - dir * 4.0, p, p + side - dir * 4.0], Color(UiKit.INK, 0.45 * k), 4.0, true)
-		draw_polyline([p - side - dir * 4.0, p, p + side - dir * 4.0], Color(UiKit.COLD, k), 1.8, true)
+		pts.append_array([p - side - dir * 4.0, p, p, p + side - dir * 4.0])
+		for i in 2:
+			tints.append(Color(UiKit.COLD, k)); shades.append(Color(UiKit.INK, 0.45 * k))
 		x += lerpf(26.0, 15.0, a)
+	if not pts.is_empty():
+		draw_multiline_colors(pts, shades, 4.0)
+		draw_multiline_colors(pts, tints, 1.8, true)
 
 
 func _cursor(s: Ship, at: Vector2, on_target: bool) -> void:
-	var armed := s.cruise == Ship.Cruise.OFF and not s.stalled and not s.is_disabled()
-	var c := UiKit.HOT if on_target else (UiKit.COLD if armed else UiKit.DIM)
-	var r := 13.0 if on_target else 16.0
-	for k in 4:
-		var a0 := TAU * k / 4.0 + 0.32
-		HudInk.arc(self, at, r, a0, a0 + TAU / 4.0 - 0.64, Color(UiKit.INK, 0.6), 5.0)
-		HudInk.arc(self, at, r, a0, a0 + TAU / 4.0 - 0.64, c, 2.2)
-		if armed:
-			var d := Vector2.from_angle(TAU * k / 4.0)
-			draw_line(at + d * (r - 2.0), at + d * (r + (9.0 if on_target else 5.0)), Color(UiKit.INK, 0.6), 5.0)
-			draw_line(at + d * (r - 2.0), at + d * (r + (9.0 if on_target else 5.0)), c, 2.2, true)
-	draw_circle(at, 3.4, Color(UiKit.INK, 0.6))
-	draw_circle(at, 2.0, c)
-	if not PilotInput.mouse_steer:
-		HudInk.text(self, at + Vector2(0, 40), "FREE LOOK", 14, UiKit.TEXT, &"mono", 0)
+	_cursor_mark.position = at
+	_cursor_mark.show_state(on_target, s.cruise == Ship.Cruise.OFF and not s.stalled and not s.is_disabled(), not PilotInput.mouse_steer)
 
 
 ## Where to shoot so it arrives. Fills in when the cursor is on it.
@@ -165,8 +166,9 @@ func _cruise(s: Ship, at: Vector2) -> void:
 		var left := s.cruise_locked_until - Ship.now()
 		for k in 6: # a broken ring, slowly knitting itself together
 			var f := TAU * k / 6.0
+			HudInk.arc(self, at, r, f + 0.16, f + 0.24 + 0.8, Color(UiKit.INK, 0.45 * a), 7.0)
 			HudInk.arc(self, at, r, f + 0.2, f + 0.2 + lerpf(0.8, 0.25, clampf(left / ShipFlight.DISRUPT_TIME, 0.0, 1.0)), Color(UiKit.BAD, a), 3.0)
-		HudInk.text(self, at + Vector2(0, r + 24), "CRUISE JAMMED  %.0f s" % ceilf(maxf(left, 0.0)), 15, Color(UiKit.BAD, a), &"mono", 0)
+		HudInk.text(self, at + Vector2(0, r + 24), "CRUISE JAMMED  %.0f s" % ceilf(maxf(left, 0.0)), 16, Color(HudInk.ALARM, a), &"mono", 0, 7)
 	elif s.cruise == Ship.Cruise.CHARGING:
 		HudInk.arc(self, at, r, 0.0, TAU, Color(UiKit.INK, 0.55 * a), 8.0)
 		HudInk.arc(self, at, r, 0.0, TAU, Color(UiKit.GOLD, 0.22 * a), 3.0)
@@ -226,7 +228,7 @@ func _incoming() -> void:
 			var p := eye.at(m.pos)
 			HudInk.icon(self, &"diamond", p, size_ + 6.0, c, 0.0, true)
 			HudInk.badge(self, &"warn", p, size_ * 0.55, c)
-			HudInk.text(self, p + Vector2(0, size_ + 24), HudInk.metres(m.distance), 15, c, &"mono", 0)
+			HudInk.text(self, p + Vector2(0, size_ + 24), HudInk.metres(m.distance), 17, c.lerp(Color.WHITE, 0.4), &"mono", 0, 7)
 		else:
 			var p := eye.rim(m.pos, -34.0)
 			var d := eye.bearing(m.pos)
@@ -234,8 +236,10 @@ func _incoming() -> void:
 			for k in 1 + int(u * 2.6): # more chevrons the closer it is
 				var q := p - d * (k * size_ * 0.95)
 				var arrow := PackedVector2Array([q + side, q + d * size_, q - side, q + d * size_ * 0.35])
-				draw_colored_polygon(arrow, Color(c, 1.0 - k * 0.25))
-			HudInk.text(self, p - d * (size_ * 3.4 + 16.0) + Vector2(0, 5), HudInk.metres(m.distance), 15, c, &"mono", 0)
+				var rim := arrow.duplicate(); rim.append(rim[0])
+				draw_polyline(rim, Color(UiKit.INK, 0.75), 5.0, true)
+				draw_colored_polygon(arrow, Color(c, 1.0 - k * 0.2))
+			HudInk.text(self, p - d * (size_ * 3.4 + 18.0) + Vector2(0, 6), HudInk.metres(m.distance), 17, c.lerp(Color.WHITE, 0.4), &"mono", 0, 7)
 	var first: Dictionary = _missiles[0]
 	var u := urgency(first.eta)
 	var c := UiKit.GOLD.lerp(UiKit.BAD, smoothstep(0.25, 0.7, u))
@@ -258,3 +262,38 @@ func _incoming() -> void:
 		HudInk.text(self, at + Vector2(-w * 0.5 + kw + 10, 34), "FLARE", 16, UiKit.TEXT, &"mono")
 	else:
 		HudInk.text(self, at + Vector2(0, 32), "FLARE IN %.0f s: TURN HARD" % ceilf(wait), 16, UiKit.TEXT, &"mono", 0)
+
+
+## Gull wings: where the ship points right now.
+class NoseMark extends HudWidget:
+	func paint() -> void:
+		HudInk.stroke(self, [Vector2(-17, 0), Vector2(-7, 0), Vector2(0, 7), Vector2(7, 0), Vector2(17, 0)], Color(UiKit.TEXT, 0.95), 2.0)
+
+
+## The mouse: where the ship is being asked to point, and where the guns fire.
+class CursorMark extends HudWidget:
+	var _on := false
+	var _armed := true
+	var _free_look := false
+
+	func show_state(on_target: bool, armed: bool, free_look: bool) -> void:
+		_on = on_target; _armed = armed; _free_look = free_look
+		changed([_on, _armed, _free_look])
+
+	func paint() -> void:
+		var c := UiKit.HOT if _on else (UiKit.COLD if _armed else UiKit.DIM)
+		var r := 13.0 if _on else 16.0
+		var ink := Color(UiKit.INK, 0.6)
+		for k in 4:
+			var a0 := TAU * k / 4.0 + 0.32
+			HudInk.arc(self, Vector2.ZERO, r, a0, a0 + TAU / 4.0 - 0.64, ink, 5.0)
+			HudInk.arc(self, Vector2.ZERO, r, a0, a0 + TAU / 4.0 - 0.64, c, 2.2)
+			if _armed:
+				var d := Vector2.from_angle(TAU * k / 4.0)
+				var tip := d * (r + (9.0 if _on else 5.0))
+				draw_line(d * (r - 2.0), tip, ink, 5.0)
+				draw_line(d * (r - 2.0), tip, c, 2.2, true)
+		draw_circle(Vector2.ZERO, 3.4, ink)
+		draw_circle(Vector2.ZERO, 2.0, c)
+		if _free_look:
+			HudInk.text(self, Vector2(0, 40), "FREE LOOK", 14, UiKit.TEXT, &"mono", 0)

@@ -33,10 +33,12 @@ var radio: RadioPanel
 var sight: HudSight
 var notices: HudNotices
 var vignette: HudVignette
+var cards: HudCards
 var _groups: Dictionary = {}      ## name -> {node: Control, widgets: Array, a: float}
 var _static_mat: ShaderMaterial
 var _static := 0.0
 var _slow := 0.0
+var _quarry := 0                  ## objective entity already offered as a target
 var _size := Vector2.ZERO
 
 
@@ -45,7 +47,7 @@ func _ready() -> void:
 	process_priority = 500        # after the camera has settled, so markers sit on what they mark
 	root = Control.new()
 	root.name = "Root"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_static_mat = ShaderMaterial.new()
@@ -73,7 +75,7 @@ func _ready() -> void:
 func _group(id: StringName, scripts: Array) -> void:
 	var g := Control.new()
 	g.name = String(id).capitalize()
-	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.use_parent_material = true
 	root.add_child(g)
@@ -86,6 +88,7 @@ func _group(id: StringName, scripts: Array) -> void:
 		if w is HudSight: sight = w
 		elif w is HudNotices: notices = w
 		elif w is HudVignette: vignette = w
+		elif w is HudCards: cards = w
 	_groups[id] = {node = g, widgets = made, a = 0.0}
 
 
@@ -188,6 +191,9 @@ func _find_objective() -> void:
 	var e := Entities.get_entity(int(o.get("entity", 0) if o.get("entity") else 0))
 	if e:
 		objective_at = e.global_position
+		if e.entity_id != _quarry and HudRadar.alive(e) and target() == null and (e is Car) == driving:
+			_quarry = e.entity_id # once, so letting go of it stays let go
+			Game.player.set_target(e)
 	elif o.get("pos") is Vector3:
 		objective_at = o.pos
 	elif objective_kind in ["escape", "land"] and driving and is_instance_valid(Game.player.ship):

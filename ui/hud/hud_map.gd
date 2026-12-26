@@ -230,7 +230,7 @@ class Blips extends HudWidget:
 		for o: Variant in map._law:
 			if HudRadar.alive(o): _arrowhead(o, UiKit.LAW.lerp(Color.WHITE, 0.25) if not hot else UiKit.BAD, 6.5)
 		for m: Dictionary in hud.crew:
-			if m.node is Node3D and is_instance_valid(m.node): _arrowhead(m.node, (m.color as Color).lerp(Color.WHITE, 0.3), 7.0, true)
+			if is_instance_valid(m.node): _arrowhead(m.node, (m.color as Color).lerp(Color.WHITE, 0.3), 7.0, true)
 		if hud.target() is Car: # what we are after, ringed
 			draw_arc(map.to_map(hud.target().global_position).limit_length(HudMap.R - 10.0), 10.0, 0, TAU, 20, UiKit.GOLD, 2.0, true)
 		var goal: Variant = Races.state.get("next_pos") if hud.racing else hud.objective_at

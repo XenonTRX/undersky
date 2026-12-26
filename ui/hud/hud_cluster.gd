@@ -107,8 +107,7 @@ func paint() -> void:
 	# armour, then the gadget
 	var y := _mid.y + 102.0
 	var low := UiKit.GOOD.lerp(UiKit.GOLD, smoothstep(0.8, 0.45, _armor)).lerp(UiKit.BAD, smoothstep(0.45, 0.25, _armor))
-	HudInk.icon(self, &"car", Vector2(right - 196, y + 6), 9.0, UiKit.INK)
-	HudInk.icon(self, &"car", Vector2(right - 196, y + 6), 8.0, low)
+	HudInk.badge(self, &"shield", Vector2(right - 194, y + 6), 7.0, low)
 	HudInk.bar(self, Rect2(right - 180, y, 182, 11), _armor, low, _ghost, 4)
 	if not _gadget.is_empty():
 		var ready: bool = _gadget[2] <= 0

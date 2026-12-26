@@ -98,6 +98,11 @@ static func side_color(s: Stance) -> Color:
 	return [UiKit.BAD, UiKit.TEXT, UiKit.GOOD, UiKit.GOLD][s]
 
 
+## The same for text and lines over the world, where plain red drowns in the dusk.
+static func sky_color(s: Stance) -> Color:
+	return HudInk.ALARM if s == Stance.HOSTILE else side_color(s)
+
+
 ## Side is told by shape as well as colour.
 static func side_icon(s: Stance) -> StringName:
 	return [&"diamond", &"square", &"up", &"crate"][s]

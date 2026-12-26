@@ -23,7 +23,7 @@ func _ready() -> void:
 
 func place(safe: Rect2) -> void:
 	size = Vector2(900, 60)
-	position = Vector2(safe.get_center().x - 450.0, safe.end.y - 168.0)
+	position = Vector2(safe.get_center().x - 450.0, safe.end.y - 160.0)
 
 
 static func parse(text: String) -> Array:

@@ -283,8 +283,8 @@ func _draw() -> void:
 		return
 	var dark := Color(0.035, 0.024, 0.075, 0.82 * a)
 	var line := Color(_color, 0.9 * a)
-	if _words.visible:
-		var w := PLATE.size.x * smoothstep(0.35, 1.0, _open)
+	var w := PLATE.size.x * smoothstep(0.35, 1.0, _open)
+	if _words.visible and w > CUT * 2.0: # any narrower and the outline crosses itself
 		var p := PLATE.position; var h := PLATE.size.y
 		var lean := SKEW * h / TILE.size.y     # the same angle as the tile
 		var poly := PackedVector2Array([p + Vector2(lean, 0), p + Vector2(w, 0), p + Vector2(w, h - CUT), p + Vector2(w - CUT, h), p + Vector2(0, h)])

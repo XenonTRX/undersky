@@ -36,10 +36,10 @@ func paint() -> void:
 	var h := size.y - top
 	var hot := hud.radar.hostiles > 0
 	var c := UiKit.BAD if hot else UiKit.COLD
-	HudInk.plate(self, Rect2(0, top, W - h * HudInk.LEAN, h), c, 0.82)
+	HudInk.plate(self, Rect2(0, top, W - h * HudInk.LEAN, h), c, 0.95)
 	var lean := func(y: float) -> float: return (size.y - y) * HudInk.LEAN
 	var x: float = lean.call(top + 14.0) + 14.0
-	HudInk.text(self, Vector2(x, top + 20), "%d HOSTILE" % hud.radar.hostiles if hot else "SCANNER", 14, c, &"mono", -1, 0)
+	HudInk.text(self, Vector2(x, top + 20), "%d HOSTILE" % hud.radar.hostiles if hot else "SCANNER", 14, c.lerp(Color.WHITE, 0.3), &"mono", -1, 0)
 	if _more > 0:
 		HudInk.text(self, Vector2(W - 22, top + 20), "+%d" % _more, 14, UiKit.DIM, &"mono", 1, 0)
 	for i in _rows.size():
@@ -52,4 +52,4 @@ func paint() -> void:
 			draw_line(Vector2(x - 6, y + 2), Vector2(x - 8, y + ROW - 3), col, 3.0)
 		HudInk.icon(self, HudRadar.side_icon(r[1]), Vector2(x + 7, y + 13), 6.5, col, 0.0, r[1] != HudRadar.Stance.HOSTILE)
 		HudInk.text(self, Vector2(x + 23, y + 19), HudInk.fit(r[0], 16, 178.0), 16, UiKit.TEXT if r[1] != HudRadar.Stance.NEUTRAL else UiKit.TEXT.darkened(0.2), &"body", -1, 0)
-		HudInk.text(self, Vector2(x + W - 56, y + 19), r[2], 15, col, &"mono", 1, 0)
+		HudInk.text(self, Vector2(x + W - 56, y + 19), r[2], 15, col.lerp(Color.WHITE, 0.45), &"mono", 1, 0)
