@@ -28,7 +28,7 @@ var _zoom := 1.0
 var _drag := false
 var _idle := 0.0
 var _picture: TextureRect
-var _root_was_off := false
+static var _open := 0                    ## stages on screen; the island outside is not drawn while there are any
 
 
 func _init(p_room: RoomSet) -> void:
@@ -85,11 +85,21 @@ func _viewport() -> SubViewport:
 
 ## The world outside is hidden behind an opaque picture; do not pay for drawing it.
 func _enter_tree() -> void:
-	_root_was_off = get_tree().root.disable_3d
+	_open += 1
 	get_tree().root.disable_3d = true
 
 
-func _exit_tree() -> void: get_tree().root.disable_3d = _root_was_off
+func _exit_tree() -> void:
+	_open -= 1
+	if _open == 0: get_tree().root.disable_3d = false
+
+
+## Another screen on top of this one: stop drawing, keep everything.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and view:
+		for v: SubViewport in [view, mirror]:
+			v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+		set_process(is_visible_in_tree())
 
 
 func _fit() -> void:

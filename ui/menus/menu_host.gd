@@ -9,9 +9,11 @@ extends CanvasLayer
 const CLOSED_TO_THE_WANTED := [&"garage_car", &"jobs"]
 var stack: MenuStack
 var menu: StringName = &""                 ## the menu that was opened, empty when none is
+var _tick := 0
 
 
 func _ready() -> void:
+	MapMenu.clear_waypoint(false)          # they belong to a session
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"menu_host")
@@ -45,6 +47,9 @@ static func make_screen(id: StringName, ctx: Dictionary) -> MenuScreen:
 		&"settings": return SettingsScreen.new()
 		&"controls": return ControlsScreen.new()
 		&"garage_car": return GarageScreen.new()
+		&"garage_ship", &"hangar": return HangarScreen.new()
+		&"jobs": return JobsScreen.new()
+		&"map": return MapMenu.new()
 	return null
 
 
@@ -81,6 +86,17 @@ func _on_emptied() -> void:
 	var flying := Game.player != null and Game.player.mode == PlayerController.Mode.FLYING
 	_mouse(Input.MOUSE_MODE_CONFINED_HIDDEN if flying else Input.MOUSE_MODE_HIDDEN)
 	Events.menu_closed.emit(was)
+
+
+## A waypoint has done its job once you are there.
+func _physics_process(_d: float) -> void:
+	_tick = (_tick + 1) % 15
+	if _tick != 0 or not MapMenu.has_waypoint() or Game.vehicle() == null:
+		return
+	var near := 26.0 if Game.player.mode == PlayerController.Mode.DRIVING else 420.0
+	if Game.vehicle().global_position.distance_to(MapMenu.waypoint) < near:
+		Events.notify.emit("You are there: %s" % MapMenu.waypoint_name, &"good")
+		MapMenu.clear_waypoint(false)
 
 
 ## Automated runs leave the real pointer alone.

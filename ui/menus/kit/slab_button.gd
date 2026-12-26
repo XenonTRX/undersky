@@ -151,9 +151,9 @@ func _draw_row(f: float) -> void:
 	var right := size.x - 18.0
 	if pips.x >= 0:
 		for i in pips.y:
-			var pr := Rect2(right - 24.0 * (pips.y - i) + 2.0, h * 0.5 - 8, 24, 16)
+			var pr := Rect2(right - 20.0 * (pips.y - i) + 2.0, h * 0.5 - 7, 21, 14)
 			MenuKit.slab(self, pr, UiKit.COLD if i < pips.x else Color(1, 1, 1, 0.13))
-		right -= 24.0 * pips.y + 10.0
+		right -= 20.0 * pips.y + 8.0
 	if locked:
 		MenuKit.padlock(self, Vector2(right - 8, h * 0.5), UiKit.TEXT if f > 0.5 else UiKit.DIM)
 		right -= 26.0

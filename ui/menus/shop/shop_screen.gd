@@ -11,6 +11,7 @@ var items: Array[ShopItem] = []
 var current: ShopItem
 var mixer: ColorMixer
 var shown_build: Dictionary = {}         ## what is on the stage right now
+var drill: ShopItem                      ## the item whose own list is open, if any
 var _mix_item: ShopItem
 var _mix_wait := 0.0
 var _mix_dirty := false
@@ -75,8 +76,14 @@ func build() -> void:
 
 func fill(id: StringName) -> void:
 	_mix_item = null
+	deck.mixing = false
 	mixer = null
-	items = items_for(id)
+	drill = null
+	_list(items_for(id), id)
+
+
+func _list(what: Array[ShopItem], shot: StringName) -> void:
+	items = what
 	var at_rest: ShopItem = null
 	for i in items:
 		if i.title.begins_with("#"):
@@ -91,11 +98,11 @@ func fill(id: StringName) -> void:
 			highlight(i)
 			act())
 		rows.add_child(b)
-		if at_rest == null or i.state() == ShopItem.State.FITTED and at_rest.state() != ShopItem.State.FITTED: at_rest = i
+		if at_rest == null or i.opens.is_null() and i.state() == ShopItem.State.FITTED and at_rest.state() != ShopItem.State.FITTED: at_rest = i
 	refresh()
 	current = at_rest
 	_present(active_build())
-	show_room.go(shot_for(id))
+	show_room.go(shot_for(shot))
 	_tell_deck()
 
 
@@ -122,6 +129,7 @@ func _present(b: Dictionary) -> void:
 func _tell_deck() -> void:
 	if current == null: return
 	deck.show_item(current, stats_for(active_build(), current.preview(active_build())) if current.show_stats else [])
+	deck.offset_left = DECK.position.x if current.show_stats else DECK.position.x + 470.0
 
 
 func refresh() -> void:
@@ -138,6 +146,9 @@ func refresh() -> void:
 			b.swatch = active_build().get(i.paint_field, Color.WHITE)
 			b.tag = UiKit.money(i.price); b.tag_color = UiKit.GOLD if Profile.credits() >= i.price else UiKit.BAD
 			b.marked = false
+		if i.opens.is_valid():
+			b.marked = false; b.locked = false
+			b.tag = i.verbs[0]; b.tag_color = UiKit.COLD
 
 
 ## Enter, a click on the row, or a click on the deck.
@@ -149,6 +160,10 @@ func act() -> void:
 	if current.paint_field != &"":
 		Sfx.play(&"ui_accept", -4.0)
 		_start_mixing(current)
+		return
+	if current.opens.is_valid():
+		Sfx.play(&"ui_accept", -4.0)
+		_open_drill(current)
 		return
 	var s := current.use()
 	match s:
@@ -168,7 +183,7 @@ func act() -> void:
 
 ## Something was bought or fitted. Items that follow from the build (next upgrade stage) are rebuilt in place.
 func after_change() -> void:
-	var fresh := items_for(section)
+	var fresh: Array[ShopItem] = drill.opens.call() if drill else items_for(section)
 	var k := 0
 	for c in rows.get_children():
 		while k < fresh.size() and fresh[k].title.begins_with("#"): k += 1
@@ -184,6 +199,21 @@ func after_change() -> void:
 	_tell_deck()
 
 
+func _open_drill(i: ShopItem) -> void:
+	drill = i
+	clear_rows()
+	section_label(i.title)
+	_list(i.opens.call(), i.shot)
+	_link()
+	enter_rows()
+
+
+func _reopen(at: String) -> void:
+	open(section, true)
+	for c in rows.get_children():
+		if c.has_meta(&"item") and (c.get_meta(&"item") as ShopItem).title == at: (c as Control).grab_focus()
+
+
 # ------------------------------------------------------------------ colour
 func _start_mixing(i: ShopItem) -> void:
 	_mix_item = i
@@ -197,6 +227,8 @@ func _start_mixing(i: ShopItem) -> void:
 	b.pressed.connect(_spray)
 	rows.add_child(b)
 	mixer.tray.grab_focus()
+	deck.mixing = true
+	deck.queue_redraw()
 	show_room.go(shot_for(i.shot if i.shot != &"" else section))
 	refresh_hints()
 
@@ -229,15 +261,15 @@ func _spray() -> void:
 
 
 func _stop_mixing() -> void:
-	var title_was := _mix_item.title
-	open(section, true)
-	for c in rows.get_children():
-		if c.has_meta(&"item") and (c.get_meta(&"item") as ShopItem).title == title_was: (c as Control).grab_focus()
+	_reopen(_mix_item.title)
 
 
 func back() -> bool:
 	if _mix_item:
 		_stop_mixing()
+		return true
+	if drill:
+		_reopen(drill.title)
 		return true
 	return super()
 

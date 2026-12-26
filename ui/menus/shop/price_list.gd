@@ -10,18 +10,18 @@ const SPRAY := {&"paint": 150, &"paint2": 100, &"rim_color": 80, &"neon": 100}
 const SHIP_SPRAY := {&"paint": 300, &"paint2": 200, &"glow": 150}
 
 const KIT := {
-	&"front": [["Factory lip", 0], ["Splitter", 400], ["Wide mouth", 900]],
-	&"rear": [["Factory bumper", 0], ["Diffuser", 400], ["Twin tunnel", 900]],
-	&"skirt": [["Factory sills", 0], ["Low sills", 300], ["Winged sills", 700]],
-	&"hood": [["Factory bonnet", 0], ["Vented bonnet", 450], ["Full scoop", 1000]],
-	&"spoiler": [["No wing", 0], ["Ducktail", 300], ["Street wing", 650], ["Big wing", 1200]],
+	&"front": [["Factory bumper", 0], ["Deep mouth", 400], ["Splitter and blades", 900]],
+	&"rear": [["Factory bumper", 0], ["Diffuser", 400], ["Big bores", 900]],
+	&"skirt": [["Factory sills", 0], ["Flared sills", 300], ["Side blades", 700]],
+	&"hood": [["Factory bonnet", 0], ["Louvres", 450], ["Scoop", 1000]],
+	&"spoiler": [["No wing", 0], ["Roof lip", 300], ["Street wing", 650], ["Big wing", 1200]],
 }
 const SHIP_KIT := {
 	&"nose": [["Factory nose", 0], ["Hooked nose", 1200]],
 	&"wing": [["Factory wings", 0], ["Swept wings", 1500], ["Forked wings", 2600]],
 	&"tail": [["Factory tail", 0], ["Tall tail", 1100]],
 }
-const RIMS := [["Rim 1", 0], ["Rim 2", 350], ["Rim 3", 500], ["Rim 4", 700], ["Rim 5", 950], ["Rim 6", 1400]]
+const RIMS := [["Fivestar", 0], ["Lacework", 350], ["Deepdish", 500], ["Turbine", 700], ["Splitspoke", 950], ["Halo", 1400]]
 const FINISH := {&"gloss": 0, &"metallic": 300, &"matte": 500, &"pearl": 900, &"chrome": 2500}
 const DECAL := {&"none": 0, &"stripes": 250, &"tribal": 400, &"circuit": 550, &"splatter": 450, &"scales": 600, &"flame": 750}
 const TINT := [[0.0, "Clear", 60], [0.35, "Light smoke", 90], [0.6, "Smoke", 120], [0.85, "Limousine", 160], [1.0, "Blackout", 220]]

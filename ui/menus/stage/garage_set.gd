@@ -88,11 +88,11 @@ func _back_wall(root: Node3D) -> void:
 	box(root, Vector3(4.6, 3.98, -7.3), Vector3(5.1, 0.3, 0.34), frame)
 	box(root, Vector3(4.6, 0.13, -7.5), Vector3(4.5, 0.26, 0.05), lit(Color("ff7a3d"), 5.0))
 	omni(root, Vector3(4.6, 0.25, -6.6), Color("ff7a3d"), 2.2, 4.0, 1.4)
-	sign_text(root, "BAY 3", Vector3(4.6, 2.35, -7.28), 0.72, matte(Color(0.55, 0.50, 0.62), 0.6))
+	sign_text(root, "BAY 3", Vector3(4.6, 2.75, -7.28), 0.72, matte(Color(0.55, 0.50, 0.62), 0.6))
 	# the sign
 	var pink := lit(UiKit.HOT, 5.5)
-	sign_text(root, "ODUYA", Vector3(-0.6, 2.98, -7.2), 0.62, pink)
-	sign_text(root, "TUNING & REGRETS", Vector3(-0.55, 2.56, -7.2), 0.19, lit(UiKit.COLD, 4.0))
+	sign_text(root, "ODUYA", Vector3(-0.6, 2.98, -7.0), 0.62, pink)
+	sign_text(root, "TUNING & REGRETS", Vector3(-0.55, 2.56, -7.0), 0.19, lit(UiKit.COLD, 4.0))
 	omni(root, Vector3(-0.6, 2.8, -6.4), UiKit.HOT, 2.6, 5.5, 2.2)
 	# every rim he sells, on the wall
 	for i in Db.RIM_COUNT:

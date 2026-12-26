@@ -19,8 +19,10 @@ var swap := Callable()                   ## () -> Dictionary, when previewing me
 var shot: StringName = &""
 var show_stats := false
 var paint_field: StringName = &""        ## opens the colour mixer for this field instead
+var opens := Callable()                  ## () -> Array[ShopItem], a list of its own (what to put on this mount)
 var pips := Vector2i(-1, 0)
 var verbs := ["Fitted", "Fit", "Buy and fit"]
+var owned_word := "Owned"
 
 
 static func make(p_title: String, p_blurb: String = "", p_price: int = 0) -> ShopItem:
@@ -74,7 +76,7 @@ func use() -> State:
 func tag() -> String:
 	match state():
 		State.FITTED: return String(verbs[0])
-		State.OWNED: return "Owned"
+		State.OWNED: return owned_word
 		State.LOCKED: return ""
 	return UiKit.money(price)
 

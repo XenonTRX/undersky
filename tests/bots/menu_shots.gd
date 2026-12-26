@@ -69,11 +69,20 @@ func _shops(root: Node) -> void:
 			if Dev.has("sections") and not String(id) in Dev.opt("sections").split(","): continue
 			s.open(id)
 			s.rail[s._ids.find(id)].grab_focus()
+			if Dev.has("each"):          # one picture per row
+				var all := s.rows.get_children().filter(func(c: Node) -> bool: return c is SlabButton)
+				for k in all.size():
+					all[k].grab_focus()
+					await _snap("%s_%s_%d" % [pair[0], id, k], float(Dev.opt("settle", "0.9")))
+				continue
 			if Dev.has("row"):
 				var n := int(Dev.opt("row"))
 				var f := s.rows.get_children().filter(func(c: Node) -> bool: return c is SlabButton)
 				if n < f.size(): f[n].grab_focus()
 				if Dev.has("press"): f[n].press()
+				if Dev.has("then"):
+					f = s.rows.get_children().filter(func(c: Node) -> bool: return c is SlabButton)
+					f[int(Dev.opt("then"))].grab_focus()
 			await _snap("%s_%s" % [pair[0], id], float(Dev.opt("settle", "1.1")))
 		stack.clear()
 		await _wait(0.2)

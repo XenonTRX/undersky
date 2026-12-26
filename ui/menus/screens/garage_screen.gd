@@ -7,7 +7,7 @@ const SHOTS := {
 	&"front": {yaw = 158.0, pitch = 5.0, dist = 5.0, look = Vector3(0, 0.45, -1.2), spin = false},
 	&"rear": {yaw = 24.0, pitch = 6.0, dist = 5.0, look = Vector3(0, 0.52, 1.2), spin = false},
 	&"skirt": {yaw = 112.0, pitch = 3.0, dist = 5.6, look = Vector3(0, 0.40, 0), spin = false},
-	&"hood": {yaw = 156.0, pitch = 25.0, dist = 5.2, look = Vector3(0, 0.70, -0.9), spin = false},
+	&"hood": {yaw = 156.0, pitch = 23.0, dist = 5.9, look = Vector3(0, 0.70, -0.9), spin = false},
 	&"spoiler": {yaw = 32.0, pitch = 13.0, dist = 5.2, look = Vector3(0, 0.85, 1.3), spin = false},
 	&"rims": {yaw = 118.0, pitch = 4.0, dist = 3.3, look = Vector3(-0.75, 0.38, -1.25), spin = false},
 	&"paint": {yaw = 140.0, pitch = 9.0, dist = 7.0, look = Vector3(0, 0.55, 0), spin = true},
@@ -22,8 +22,8 @@ const SLOT_BLURB := {
 	&"front": "The first thing a roadblock sees.", &"rear": "The last thing a patrol car sees.", &"skirt": "Lower looks faster. Kerbs disagree.",
 	&"hood": "Lets the heat out and the noise with it.", &"spoiler": "Mostly for the argument it starts.",
 }
-const RIM_BLURB := ["Came with the car. So did the kerb marks.", "Light, simple, easy to clean. You will not clean it.", "More metal, more shine.",
-	"Reads well sideways.", "Expensive enough to park carefully.", "Lit from inside. Bram fitted the wiring and denies it."]
+const RIM_BLURB := ["Came with the car. So did the kerb marks.", "Forty spokes to clean. You will not clean them.", "Deep enough to lose a wheel nut in.",
+	"Looks like it is moving when it is not.", "Expensive enough to park carefully.", "Lit from inside. Bram fitted the wiring and denies it."]
 const FINISH_BLURB := {&"gloss": "Straight colour under deep lacquer.", &"metallic": "Flake in the paint. Comes alive under street light.",
 	&"matte": "Swallows neon whole.", &"pearl": "Changes its mind as you walk past.", &"chrome": "A mirror with number plates."}
 const TUNE_SHOT := {&"engine": &"hood", &"nitro": &"exhaust", &"tires": &"rims", &"weight": &"skirt", &"armor": &"front"}
@@ -91,7 +91,8 @@ func items_for(id: StringName) -> Array[ShopItem]:
 			for on: bool in [true, false]:
 				out.append(ShopItem.make("Tubes on" if on else "Tubes off", "Under the sills. The police can see it too." if on else "For people who enjoy not being followed.").cosmetic(&"neon",
 					func() -> bool: return bool(active_build().neon_on) == on, func(x: Dictionary) -> void: x.neon_on = on, Profile.edit_car))
-				out[-1].verbs = ["That is how it is", "Switch", "Switch"]
+				out[-1].verbs = ["Now", "Switch", "Switch"]
+				out[-1].owned_word = ""
 			var c := _colour("Tube colour", "Glows under the sills and in the rims that take it.", &"neon")
 			var was := c.patch
 			c.patch = func(x: Dictionary) -> void: was.call(x); x.neon_on = true
