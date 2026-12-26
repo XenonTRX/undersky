@@ -5,15 +5,27 @@ from shipkit import *
 RND = random.Random(5)
 
 
-def patch(m, w, l, mat="Metal", h=0.05):
-    """Welded plate with bolts, laid on a surface."""
+def patch(m, w, l, mat="Metal", h=0.05, skin=None):
+    """Welded plate with bolts, laid on a surface. Pass skin to bend it over a round one."""
     a, b = w / 2, l / 2
     j = lambda: RND.uniform(-0.12, 0.12) * min(w, l)
     pts = [(a + j(), b + j()), (a + j(), -b + j()), (-a + j(), -b + j()), (-a + j(), b + j())]
-    out = [prism(pts, h, (0, 0, h * 0.2), mat, 0.012, "Z")]
+    if skin:
+        rings = []
+        for i in range(8):   # strips across the curve, or the skin pokes through the middle
+            t = i / 7
+            lo, hi = Vector(pts[2]).lerp(Vector(pts[1]), t), Vector(pts[3]).lerp(Vector(pts[0]), t)
+            rings.append([Vector((q.x, q.y, z)) for q, z in ((lo, -h * 0.3), (hi, -h * 0.3), (hi, h * 0.7), (lo, h * 0.7))])
+        out = [loft(rings, mat)]
+    else:
+        out = [prism(pts, h, (0, 0, h * 0.2), mat, 0.012, "Z")]
     for x, y in pts:
         out.append(lathe([(0.035, 0), (0.03, 0.03)], 5, "Trim", (x * 0.78, y * 0.78, h * 0.65), axis="Z"))
-    return on(m, out)
+    if not skin:
+        return on(m, out)
+    if not all([wrap(skin, m, p) for p in out]):   # wrap leaves the pieces in ship space
+        print("OVERHANG patch at", tuple(round(v, 2) for v in m.translation))
+    return out
 
 
 def build():
@@ -104,8 +116,8 @@ def build():
     body.add([p.move(1.85, 3.5, -0.45) for p in gun(3.0, 0.11, 1, 0.46, "Trim")])
     body.add(box((0.7, 0.8, 0.26), (1.55, 1.2, -0.42), "Metal", 0.03))
     m.empty("gun_1", (1.85, 3.5, -0.45))
-    body.add(patch(br.surface((EX + 0.3, 1.5, 5), (-0.1, 0, -1)), 0.8, 1.0, "Metal"))
-    body.add(patch(br.surface((5, -1.6, 0.3), (-1, 0, 0)), 0.8, 1.0, "Paint2"))
+    body.add(patch(br.surface((EX + 0.3, 1.5, 5), (-0.1, 0, -1)), 0.8, 1.0, "Metal", skin=br))
+    body.add(patch(br.surface((5, -1.6, 0.3), (-1, 0, 0)), 0.8, 1.0, "Paint2", skin=br))
     body.add([p.move(CX - 0.2, -0.3, 0.5) for p in antenna(1.3, 0.4, 0.03)])
     body.add([p.move(CX + 0.15, -0.5, 0.45) for p in antenna(0.8, 0.9, 0.025)])
     m.empty("ramp", (0, -2.0, -1.0))

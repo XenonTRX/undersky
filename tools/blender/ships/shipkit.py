@@ -327,8 +327,9 @@ def wing(secs, mats=None, bevel=0.0, profile=None, flaps=None, edge="Paint2", sk
         rings.append([le.lerp(te, c) + up * h * th * 0.5 for c, h in prof])
     default = {0: edge, 6: edge, 7: edge, 3: "Trim"}
     p = loft(rings, mats or (lambda s, k: default.get(k, skin)))
-    if flaps:
-        p.panel(lambda s, k, f: k in (2, 4) and s in flaps, 0.04, -0.03)
+    for i in flaps or ():   # never sink a flap past the middle of a thin trailing edge
+        thin = min(secs[i][2], secs[i + 1][2]) * min(abs(h) for _, h in prof[2:6]) * 0.5
+        p.panel(lambda s, k, f: k in (2, 4) and s == i, 0.04, -min(0.03, thin * 0.5))
     if bevel:
         p.bevel(bevel)
     return p
@@ -584,7 +585,7 @@ def _band(piece, secs, seg, t, w, c0, c1, mat, side, n):
     for i in range(n + 1):
         c = c0 + (c1 - c0) * i / n
         ring = []
-        for tt, lift in ((t - k, 0.034), (t, 0.034), (t + k, 0.034), (t + k, -0.03), (t - k, -0.03)):
+        for tt, lift in ((t - k, 0.02), (t, 0.02), (t + k, 0.02), (t + k, -0.03), (t - k, -0.03)):
             q = Vector(a[0]).lerp(Vector(b[0]), tt).lerp(Vector(a[1]).lerp(Vector(b[1]), tt), c)
             hit = tree.ray_cast(q + up * 1.0, -up, 2.0)
             ring.append((hit[0] if hit[0] else q) + up * lift)

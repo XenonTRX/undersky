@@ -43,7 +43,7 @@ def build():
         body.add(on(h.surface((14, y, -2.15), (-1, 0, 0)), pane(1.0, 1.25)), True)
     for i in range(20):
         y = -24.5 + i * 2.2
-        body.add(on(h.surface((14, y, -4.05), (-1, 0, 0.12)), slab(0.8, 0.8, 0.22, "Windows", 0.1, 0.06, bed=0.12)), True)
+        body.add(on(h.surface((14, y, -4.3), (-1, 0, 0)), slab(0.8, 0.8, 0.22, "Windows", 0.1, 0.06, bed=0.12)), True)
     seam = [h.surface((14, y, -3.12), (-1, 0, 0)).translation for y in range(-26, 24, 5)]
     body.add(tube(seam, 0.1, 4, "Glow"), True)
 

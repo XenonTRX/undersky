@@ -132,10 +132,14 @@ def build():
     # fins: a stolen one and half of another
     f = [((-3.0, -4.6, -0.9), (-3.0, -8.6, -0.9), 0.5), ((-5.6, -6.6, -1.7), (-5.6, -9.2, -1.7), 0.32), ((-6.8, -8.4, -2.1), (-6.8, -10.0, -2.1), 0.12)]
     body.add([wing(f, lambda s, k: "Paint2" if s and k in (1, 5, 0, 6, 7) else ("Trim" if k == 3 else "Paint"), flaps=(0,)), edge_glow(f, r=0.07)])
-    for z in (0.5, -0.7):
-        body.add(tube([(2.2, -5.0, z * 0.6), (4.7, -5.9, z)], 0.12, 6))
-    body.add(tube([(2.4, -6.8, 0.1), (4.68, -6.8, 0.48), (4.75, -6.8, -0.74)], 0.1, 6))
-    crate = box((1.1, 3.4, 1.3), (5.0, -6.2, -0.1), "CargoB", 0.0)
+    # someone else's container, clamped to the flank
+    hx = min(h.surface((9, y, -0.1), (-1, 0, 0)).translation.x for y in (-7.4, -6.2, -5.0))
+    cx = hx + 0.8
+    body.add(box((1.9, 3.0, 0.22), (hx + 0.55, -6.2, -0.9), "Trim", 0.04))
+    for y in (-7.1, -5.3):
+        body.add([box((1.7, 0.3, 0.2), (hx + 0.55, y, 0.66), "Paint2", 0.04), box((0.2, 0.3, 1.76), (cx + 0.66, y, -0.12), "Paint2", 0.04),
+                  prism([(hx - 0.2, -1.0), (hx + 1.3, -1.0), (hx - 0.2, -1.8)], 0.2, (0, y, 0), "Metal", 0.03, "Y")])
+    crate = box((1.1, 3.4, 1.3), (cx, -6.2, -0.16), "CargoB", 0.0)
     crate.panel(None, 0.1, -0.05, "CargoB", each=True)
     body.add(crate)
     f = [((1.9, -7.0, 1.0), (1.9, -9.4, 1.0), 0.3, (1, 0, 0)), ((2.4, -9.8, 3.6), (2.4, -11.4, 3.3), 0.16, (1, 0, 0)), ((2.45, -11.4, 4.2), (2.45, -13.0, 4.4), 0.06, (1, 0, 0))]
