@@ -10,7 +10,7 @@ const LOOK := {
 	&"rust_veil": {shade = Vector3(0.022, 0.004, 0.012), lit = Vector3(1.05, 0.185, 0.030), thickness = 0.85,
 		inside = Color(0.40, 0.115, 0.035), visibility = 165.0, light = 0.95, flash = Color(1.0, 0.55, 0.25), flash_every = 11.0, flash_power = 0.5},
 	&"pale_maw": {shade = Vector3(0.002, 0.010, 0.020), lit = Vector3(0.46, 0.45, 0.37), thickness = 1.0,
-		inside = Color(0.050, 0.165, 0.160), visibility = 125.0, light = 0.50, flash = Color(0.62, 1.0, 0.92), flash_every = 9.0, flash_power = 0.55},
+		inside = Color(0.018, 0.072, 0.078), visibility = 125.0, light = 0.50, flash = Color(0.62, 1.0, 0.92), flash_every = 9.0, flash_power = 0.55},
 	&"blackglass": {shade = Vector3(0.0015, 0.001, 0.006), lit = Vector3(0.115, 0.012, 0.050), thickness = 1.35,
 		inside = Color(0.030, 0.006, 0.024), visibility = 100.0, light = 0.40, flash = Color(1.0, 0.20, 0.42), flash_every = 4.5, flash_power = 0.8},
 }
@@ -76,7 +76,7 @@ func flash_at(pos: Vector3, strength: float, length: float = 0.7) -> void:
 func update(delta: float, cam_pos: Vector3, quality: int) -> void:
 	var dist := cam_pos.distance_to(position) / float(def.radius)
 	var many: float = [18.0, 26.0, 34.0, 46.0][quality]
-	var few: float = [9.0, 12.0, 15.0, 20.0][quality] # in the thick of it rays end early
+	var few: float = [8.0, 10.0, 12.0, 18.0][quality] # in the thick of it rays end early
 	mat.set_shader_parameter(&"steps", int(lerpf(many, few, DangerClouds.density_in(id, cam_pos)) if dist < BOUND else many))
 	_next_flash -= delta
 	if _next_flash <= 0.0:

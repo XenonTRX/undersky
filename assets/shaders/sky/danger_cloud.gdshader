@@ -26,7 +26,7 @@ global uniform float sky_time;
 const float BOUND = 1.22;
 
 // Density before clamping. gap is the distance to the bare silhouette, for skipping empty air.
-float field(vec3 q, float lod, out vec4 n, out float gap) {
+float field(vec3 q, float lod, bool fine, out vec4 n, out float gap) {
 	float d = cloud_sdf(q);
 	gap = d;
 	if (d > 0.24) {
@@ -69,10 +69,10 @@ float field(vec3 q, float lod, out vec4 n, out float gap) {
 #endif
 #if SHAPE == 2
 	n = textureLod(noise3, m / 1500.0, lod);
-	vec4 n2 = textureLod(noise3, m.yzx / 520.0 + 0.37, lod);
+	vec4 n2 = fine ? textureLod(noise3, m.yzx / 520.0 + 0.37, lod) : vec4(0.5);
 #else
 	n = textureLod(noise3, m / 1050.0, lod);
-	vec4 n2 = textureLod(noise3, m.yzx / 305.0 + 0.37, lod);
+	vec4 n2 = fine ? textureLod(noise3, m.yzx / 305.0 + 0.37, lod) : vec4(0.5);
 #endif
 	n.b = n2.r;
 	n.a = n2.g;
@@ -124,26 +124,30 @@ void fragment() {
 		}
 		vec3 q = ro + rd * t;
 		// Steps grow with distance, so near wisps are crisp and far ones cheap.
-		float st = within ? clamp(t * 0.27, 0.012, max_step) : min(base_step, max_step);
+		float st = within ? clamp(t * 0.34, 0.013, max_step) : min(base_step, max_step);
 		vec4 n;
 		float lod = clamp(log2(st * radius / 24.0), 0.0, 4.0);
 		float gap;
-		float f = field(q, lod, n, gap);
-		if (gap > 0.24) {
+		float f = field(q, lod, true, n, gap);
+#if SHAPE == 2
+		// The open mouth is not empty: dark air, thin enough to see that something glows at the back.
+		float zz = dot(q, MAW_AXIS);
+		float rz = length(q - MAW_AXIS * zz);
+		float gullet = smoothstep(0.44, 0.26, rz) * smoothstep(-0.20, 0.05, zz) * smoothstep(0.62, 0.34, zz);
+#else
+		const float gullet = 0.0;
+#endif
+		if (gap > 0.24 && gullet < 0.01) {
 			t += max((gap - 0.20) * 0.9, st);
 			continue;
 		}
-		if (f < -0.6) {
+		if (f < -0.6 && gullet < 0.01) {
 			t += max(st, gap * 0.5);
 			continue;
 		}
 		float eye = smoothstep(0.05, 0.17, length(q));
 		float dens = clamp(f, 0.0, 1.0) * mix(0.10, 1.0, eye);
 #if SHAPE == 2
-		// The open mouth is not empty: dark air, thin enough to see that something glows at the back.
-		float zz = dot(q, MAW_AXIS);
-		float rz = length(q - MAW_AXIS * zz);
-		float gullet = smoothstep(0.42, 0.26, rz) * smoothstep(-0.20, 0.05, zz) * smoothstep(0.62, 0.34, zz);
 		dens = max(dens, gullet * 0.26);
 #endif
 		float wisp = 0.0;
@@ -164,10 +168,10 @@ void fragment() {
 			}
 			vec4 nn;
 			float ng;
-			float f2 = field(q + sun * (within ? 0.045 : 0.075), lod + 0.7, nn, ng);
+			float f2 = field(q + sun * (within ? 0.045 : 0.075), lod + 0.7, !within, nn, ng);
 			float relief = clamp(0.42 + (f - f2) * 0.42, 0.0, 1.0);             // puffs lit on the sunward side
 			float deep = clamp(-cloud_sdf(q + sun * 0.24) + 0.03, 0.0, 0.5);    // bulk between here and the sun
-			float sky_open = clamp(0.40 + cloud_sdf(q + vec3(0.0, 0.17, 0.0)) * 3.4, 0.0, 1.0);
+			float sky_open = within ? 0.5 : clamp(0.40 + cloud_sdf(q + vec3(0.0, 0.17, 0.0)) * 3.4, 0.0, 1.0);
 			float lit = exp(-clamp(f2, 0.0, 1.6) * 1.7 - deep * 15.0);
 			float crease = smoothstep(0.18, 0.86, n.b * 0.62 + n.a * 0.46);
 			vec3 cc = shade_col * (0.55 + crease);
