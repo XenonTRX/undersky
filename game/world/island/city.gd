@@ -77,8 +77,7 @@ func _chunk(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / CHUNK), floori
 ## A Blender model. White means "as painted"; its neon takes the island's key colour unless told otherwise.
 func prop(n: StringName, t: Transform3D, tint: Color = Color.WHITE, solid: bool = false, neon: Color = plan.key) -> void:
 	var rg: float = RANGE.get(n, 900.0)
-	var key: Variant = n if rg <= 0.0 else [n, _chunk(t.origin)]
-	put(key, {piece = n, mat = &"model", range = rg, at = _chunk(t.origin)}, t, IslandKit.pieces[n].tint if tint == Color.WHITE else tint, Color(rng.randf(), neon.r, neon.g, neon.b))
+	put([n, _chunk(t.origin)], {piece = n, mat = &"model", range = rg, at = _chunk(t.origin)}, t, IslandKit.pieces[n].tint if tint == Color.WHITE else tint, Color(rng.randf(), neon.r, neon.g, neon.b))
 	if solid: solid_piece(n, t)
 
 
@@ -259,7 +258,11 @@ func erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: fl
 		var neon := plan.key if rng.randf() < 0.6 else plan.accent
 		var m := Transform3D(Basis(t.basis.x * pk.scale, t.basis.y * pk.tall, t.basis.z * pk.scale), t * (-(p.offset as Vector3) * pk.scale))
 		var tint: Color = (st.tints as Array)[rng.randi() % st.tints.size()]; tint = tint * rng.randf_range(0.85, 1.3); tint.a = 1.0
-		put([pk.model, _chunk(t.origin)], {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}, m, tint, Color(_seed, neon.r, neon.g, neon.b))
+		var info := {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}; var stepped: bool = pk.model in [&"tower_a", &"tower_b", &"factory_a"]
+		if not stepped: # box-like: a slightly thinner box throws its shadow, for 10 triangles instead of 1800 per cascade
+			info.proxy = true
+			put([&"shade", _chunk(t.origin)], {shape = &"box", mat = &"building", range = MODEL_RANGE, shadow = true, at = _chunk(t.origin)}, t * Transform3D(Basis.from_scale(Vector3(pk.w * 0.84, pk.h * 0.95, pk.d * 0.84)), Vector3.ZERO), Color.WHITE, Color(0, 0, 0, 0))
+		put([pk.model, _chunk(t.origin)], info, m, tint, Color(_seed, neon.r, neon.g, neon.b))
 		part(&"box", t, Vector3.ZERO, Vector3(pk.w * 0.94, pk.h * 0.94, pk.d * 0.94), tint, st.win, st.lit, CROWN | (ALT if neon == plan.accent else 0) if pk.h > 30.0 else 0, found, true)
 		part(&"box", t, Vector3(0, -0.02, 0), Vector3(pk.w * 0.98, 0.02, pk.d * 0.98), tint * 0.8, BLANK, 0.0, 0, found)
 		if front: glow(t * Vector3(0, 0, -pk.d * 0.5 - 4.0), neon.lerp(Color(1, 0.75, 0.5), 0.5), clampf(pk.w * 0.6, 8.0, 16.0))

@@ -68,6 +68,14 @@ void fragment() {
 	wc = mix(wc, neon, step(0.93, fract(r3 * 7.0)));
 	wc = mix(wc, mix(warm, cool, cold_share), soft);
 	float bright = mix(0.35 + 1.1 * r1 * r3, 0.62, soft);
+	// Farther off, whole groups of windows are lit or dark together, sized to stay about two pixels wide: a tower
+	// at 3 km still sparkles instead of averaging out to beige.
+	float lv = clamp(log2(max(max(fw.x, fw.y) * 2.2, 1.0)), 0.0, 5.0); float l0 = floor(lv); float far_on = 0.0;
+	for (int q = 0; q < 2; q++) {
+		float l = l0 + float(q); float rr = hash12(floor(cell / exp2(l)) + s + l * 17.0);
+		far_on += (q == 0 ? 1.0 - (lv - l0) : lv - l0) * step(1.0 - lit * 0.62, rr) * (0.6 + 1.5 * fract(rr * 37.0));
+	}
+	on = mix(on, far_on, soft);
 	float detail = near_fade(dist * 1.4) * (1.0 - soft);
 	if (detail > 0.01) { // a room behind the pane: ceiling light, back wall, blinds, furniture along the floor
 		vec2 q = clamp((f - 0.5) / g.zw + 0.5, 0.0, 1.0);
