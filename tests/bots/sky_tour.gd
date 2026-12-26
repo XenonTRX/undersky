@@ -23,6 +23,9 @@ const VIEWS := {
 	"glass_5k": [Vector3(1800, 420, 300), Vector3(6600, 330, -900), 1.0],
 	"glass_2k": [Vector3(4600, 420, -300), Vector3(6600, 330, -900), 1.0],
 	"glass_in": [Vector3(6600, 330, -1150), Vector3(6600, 330, -900), 1.0],
+	"lane": [Vector3(-520, 145, -780), Vector3(-3600, 340, -5400), 1.0],
+	"lane_side": [Vector3(-1500, 260, -1500), Vector3(-900, 170, -1700), 1.0],
+	"rubble": [Vector3(300, -120, 1500), Vector3(0, -260, 0), 1.0],
 	"tumble6k": [Vector3(300, -150, 700), Vector3(-900, -470, 6700), 1.0],
 }
 var cam: Camera3D
@@ -40,4 +43,23 @@ func _ready() -> void:
 			cam.reset_physics_interpolation()
 			await get_tree().create_timer(VIEWS[v][2]).timeout
 			await Dev.shot(v)
+	if "cruise" in want:
+		await _run("cruise", 300.0)
+	if "throttle" in want:
+		await _run("throttle", 80.0)
 	Dev.finish(true, "tour done")
+
+
+## Moving shots: down the Mirrorlake lane at ship speeds.
+func _run(shot_name: String, speed: float) -> void:
+	var e := SkyLanes.ends(2)
+	var dir := e[0].direction_to(e[1])
+	var p := e[0] + Vector3(0, 12, 0)
+	var t := 0.0
+	while t < 1.6:
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		t += d
+		p += dir * speed * d
+		cam.look_at_from_position(p, p + dir * 100.0)
+	await Dev.shot(shot_name)
