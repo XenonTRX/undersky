@@ -118,6 +118,9 @@ func set_murk(amount: float, color: Color, visibility: float, light: float) -> v
 	_murk = amount; _murk_color = color; _murk_visibility = visibility; _murk_light = light
 
 
+func murk_amount() -> float: return _murk
+
+
 ## A lightning flash seen by everything around the camera; decays on its own.
 func flash(color: Color, strength: float) -> void:
 	if strength > _flash:

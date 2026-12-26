@@ -12,6 +12,7 @@ var clouds: Dictionary = {}         ## id -> DangerCloud
 var inside: StringName = &""        ## cloud the local vehicle is in
 var _quality := 2
 var _shown := true
+var _wind: AudioStreamPlayer
 
 
 ## Cloud containing pos, or &"".
@@ -53,6 +54,19 @@ func _ready() -> void:
 		c.setup(id)
 		add_child(c)
 		clouds[id] = c
+		var r := Relic.new()
+		r.setup(c.def.relic, c)
+		add_child(r)
+		r.position = c.def.pos
+	var hazards := CloudHazards.new()
+	hazards.name = "Hazards" # RPCs find it by path
+	add_child(hazards)
+	add_child(StaticVeil.new())
+	_wind = AudioStreamPlayer.new()
+	_wind.bus = &"SFX"
+	_wind.stream = Sfx.stream(&"cloud_wind")
+	_wind.volume_db = -60.0
+	add_child(_wind)
 	_quality = int(Settings.get_v(&"quality"))
 	Settings.changed.connect(func(key: StringName) -> void:
 		if key == &"quality": _quality = int(Settings.get_v(&"quality")))
@@ -77,6 +91,10 @@ func _process(delta: float) -> void:
 			where = c
 	for c: DangerCloud in clouds.values():
 		c.visible = _shown and (best < 0.85 or c == where) # the others are lost in the murk
+	if _wind.stream:
+		_wind.volume_db = linear_to_db(maxf(best * 0.7, 0.001))
+		if best > 0.01 and not _wind.playing: _wind.play()
+		elif best <= 0.01 and _wind.playing: _wind.stop()
 	if SkyRig.current:
 		if where:
 			SkyRig.current.set_murk(best, where.look.inside, where.look.visibility, where.look.light)
