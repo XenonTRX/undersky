@@ -1,6 +1,6 @@
 extends Node
 ## Drives set pieces the way a keyboard does (steering is only ever -1, 0 or 1) and says whether they felt right.
-##   --move=slalom|circle|wall|jump|ram|gadgets|show   --car=stray|ronin|magnate|seraph   plus --decal --finish --rim
+##   --move=slalom|circle|wall|jump|ram|gadgets|camera|show   --car=stray|ronin|magnate|seraph   plus --decal --finish --rim
 ## Takes its own screenshots at the interesting moments when run with a window.
 ## Runs on its own slab high above Halcyon; drive_roads.gd is the one for real streets.
 ## A crash or a hit fails nothing by itself; each move states what it checks.
@@ -218,3 +218,27 @@ func run_gadgets() -> void:
 	if t > 3.6:
 		var ok: bool = {emp = others[0].disabled_until > Car.now(), ram = peak[others[0].name] > 10.0, oil = peak.spin > 1.5, jammer = c.jammer_until > Car.now()}[g]
 		done(ok and c.gadget_ready_at > Car.now(), "%s: target speed %.0f, spin %.1f, disabled %s" % [g, peak[others[0].name], peak.spin, others[0].disabled()])
+
+
+# ------------------------------------------------------------------ every view inside a tight yard: the camera must stay in it
+func begin_camera() -> void:
+	for i in 4:
+		var a := i * PI * 0.5
+		block(home + Vector3(sin(a) * 9.0, 2.0, cos(a) * 9.0), Vector3(20, 6, 1), Vector3(0, a, 0), Color(0.42, 0.24, 0.5))
+	Game.player.camera.subject = null
+func run_camera() -> void:
+	gas = 0.6 if c.speed() < 7.0 else 0.0
+	steer = -1.0
+	var leg := int(t / 2.5)          # chase, chase looking back, far, bonnet
+	CarCameraRig.view = [CarCameraRig.View.CHASE, CarCameraRig.View.CHASE, CarCameraRig.View.FAR, CarCameraRig.View.BONNET, CarCameraRig.View.CHASE][mini(leg, 4)]
+	if t > 0.2:
+		var q := PhysicsRayQueryParameters3D.create(c.global_position + Vector3.UP * 1.05, Game.player.camera.global_position, Tuning.LAYER_WORLD)
+		mark.frames = mark.get("frames", 0) + 1
+		if not c.get_world_3d().direct_space_state.intersect_ray(q).is_empty(): mark.bad = mark.get("bad", 0) + 1
+	snap(["chase", "back", "far", "bonnet", "end"][mini(leg, 4)], fmod(t, 2.5) > 1.4)
+	if t > 10.0:
+		CarCameraRig.view = CarCameraRig.View.CHASE
+		done(mark.get("bad", 0) == 0, "behind a wall in %d of %d ticks" % [mark.get("bad", 0), mark.frames])
+func _process(d: float) -> void:
+	if move == "camera" and c and Game.player.camera.subject == null:
+		CarCameraRig.follow(Game.player.camera, c, d, int(t / 2.5) == 1)
