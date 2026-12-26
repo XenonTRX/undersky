@@ -503,7 +503,7 @@ func view() -> Dictionary:
 
 
 func _objective() -> Dictionary:
-	var o := {text = _text(), kind = &"goto", island = StringName(step.get("island", def.island)), aim = &"targets", entity = focus, group = group.duplicate(),
+	var o := {text = _text(), kind = &"goto", island = _where(), aim = &"targets", entity = focus, group = group.duplicate(),
 		progress = progress, time_left = time_left(), count = 0, total = 0, pos = null, air = false}
 	if _dead_t > 0.0:
 		o.text = _why; o.aim = &"none"; o.time_left = -1.0
@@ -525,6 +525,14 @@ func _objective() -> Dictionary:
 		"escape": o.kind = &"escape"; o.aim = &"none"
 		"extract": o.kind = &"escape"; o.aim = &"extract"
 	return o
+
+
+## The island this step sends people to: what it says, else where its targets are, else the job's own.
+func _where() -> StringName:
+	if step.has("island"): return step.island
+	var at: Variant = step.get("at")
+	if at is Array: at = at[0]
+	return StringName(at.get("island", def.island)) if at is Dictionary else StringName(def.island)
 
 
 func _text() -> String:

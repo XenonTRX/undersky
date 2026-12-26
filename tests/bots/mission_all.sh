@@ -17,6 +17,7 @@ for g in "$@"; do case "$g" in
     play drop_story --mission=hot_metal --story=2 --fault=abandon
     play bust_job --contract=vault --story=4 --fault=bust; play die_job --contract=cores --story=4 --fault=die
     play time_job --contract=courier --story=4 --fault=time; play drop_job --contract=raid --story=4 --fault=abandon ;;
+  courier) play job_courier --contract=courier --story=4; play late_courier --contract=courier --story=10 --board=900; play time_job --contract=courier --story=4 --fault=time ;;
   coop) play coop_glass "coop --mission=glass_ceiling --story=7"; play coop_keystone "coop --mission=keystone --story=9"; play coop_vault "coop --contract=vault --story=4" ;;
   *) play "$g" --mission=$g --story=$(printf '%s\n' "${STORY[@]}" | grep -n "^$g$" | cut -d: -f1 | awk '{print $1-1}') ;;
 esac; done
