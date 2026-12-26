@@ -24,7 +24,7 @@ static func font(style: StringName = &"body") -> Font:
 		match style:
 			&"title":
 				f.variation_embolden = 1.1
-				f.variation_transform = Transform2D(Vector2(1.06, 0.0), Vector2(0.22, 1.0), Vector2.ZERO)
+				f.variation_transform = Transform2D(Vector2(1.06, 0.22), Vector2(0.0, 1.0), Vector2.ZERO) # FreeType order: shear sits in x.y
 				f.spacing_glyph = 2
 			&"mono":
 				f.variation_embolden = 0.7
