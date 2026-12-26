@@ -28,7 +28,9 @@ class Way:
 
 
 var graph: RoadGraph
-var isl: Island
+var def: Dictionary
+var origin := Vector3.ZERO
+var poi: Dictionary
 var ways: Array[Way] = []
 var from_node: Dictionary = {}
 var rng := RandomNumberGenerator.new()
@@ -37,8 +39,16 @@ var tried := 0
 var kept := 0
 
 
-func _init(island: Island) -> void:
-	isl = island; graph = island.roads
+## Copies what it needs from the island on the main thread; choose() may then run anywhere.
+func _init(isl: Island) -> void:
+	graph = isl.roads; def = isl.def; origin = isl.position; poi = isl.poi.duplicate(true)
+	for kind: StringName in poi:
+		if kind in [&"race_start", &"stash", &"terminal"]: continue
+		for t: Transform3D in poi[kind]: spots.append([t.origin, kind])
+	for p in isl.pads: spots.append([origin + p.position, &"pad"])
+
+
+func _survey() -> void:
 	for e in graph.edges:
 		if e.points.size() < 2 or e.length < 8.0: continue
 		var a := _way(e.a, e.b, e.points, e.width, e.kind)
@@ -52,10 +62,6 @@ func _init(island: Island) -> void:
 			var a := w.tail.angle_to(o.head)
 			if absf(a) > 2.1: continue
 			w.next.append(o); w.angle.append(-a) # Vector2 is x,z: clockwise seen from above is positive there
-	for kind: StringName in isl.poi:
-		if kind in [&"race_start", &"stash", &"terminal"]: continue
-		for t: Transform3D in isl.poi[kind]: spots.append([t.origin, kind])
-	for p in isl.pads: spots.append([isl.position + p.position, &"pad"])
 
 
 func _way(a: int, b: int, pts: PackedVector3Array, width: float, kind: StringName) -> Way:
@@ -80,7 +86,7 @@ static func _flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
 
 ## Jumps are left out of the road graph. When one points at another piece of road, racers may use it.
 func _add_jumps() -> void:
-	for t: Transform3D in isl.poi.get(&"jump", []):
+	for t: Transform3D in poi.get(&"jump", []):
 		var dir := _flat(-t.basis.z).normalized(); var at := _flat(t.origin)
 		var start := -1; var ds := 1e9; var land := -1; var dl := JUMP_REACH
 		for i in graph.nodes.size():
@@ -224,7 +230,7 @@ func _judge(path: Array[Way], s0: float, spec: Dictionary, used: Dictionary) -> 
 	for i in path.size():
 		var w := path[i]
 		var l := w.length - (s0 if i == 0 and not loop else 0.0)
-		climb += ((w.pts[0].y + w.pts[-1].y) * 0.5 - isl.position.y) * l
+		climb += ((w.pts[0].y + w.pts[-1].y) * 0.5 - origin.y) * l
 		run += l; wide += w.width * l; bends += w.turn; tight += w.tight
 		kinds[w.kind] = float(kinds.get(w.kind, 0.0)) + l
 		again += l * float(used.get(mini(w.id, w.back) if w.back >= 0 else w.id, 0.0))
@@ -282,17 +288,18 @@ func _judge(path: Array[Way], s0: float, spec: Dictionary, used: Dictionary) -> 
 
 ## 0 in the middle of the island .. 1 along its rim.
 func _outer(path: Array[Way]) -> float:
-	var o := _flat(isl.position); var sum := 0.0; var l := 0.0
+	var o := _flat(origin); var sum := 0.0; var l := 0.0
 	for w in path:
 		sum += (_flat(w.pts[w.pts.size() / 2]) - o).length() * w.length; l += w.length
-	return clampf(sum / l / float(isl.def.radius), 0.0, 1.0)
+	return clampf(sum / l / float(def.radius), 0.0, 1.0)
 
 
 # ------------------------------------------------------------------ choosing
 ## Gives every spec a place to start and a route: [{spec, start: Transform3D or null, path, s0, score}]
 func choose(specs: Array) -> Array[Dictionary]:
-	rng.seed = int(isl.def.seed) * 7919 + 5
-	var starts: Array = isl.poi.get(&"race_start", []).duplicate()
+	_survey()
+	rng.seed = int(def.seed) * 7919 + 5
+	var starts: Array = poi.get(&"race_start", []).duplicate()
 	var out: Array[Dictionary] = []
 	var used := {}
 	# An island short of start lots still gets all its races: they begin at some other bit of road.
