@@ -128,7 +128,7 @@ func can_load_up() -> bool:
 
 
 func landing_candidate() -> LandingPad:
-	if mode != Mode.FLYING or ship.speed() > LandingPad.CAPTURE_SPEED:
+	if mode != Mode.FLYING or ship.state != Ship.State.FLYING or ship.speed() > LandingPad.CAPTURE_SPEED:
 		return null
 	var best: LandingPad = null
 	var best_d := LandingPad.CAPTURE_RADIUS

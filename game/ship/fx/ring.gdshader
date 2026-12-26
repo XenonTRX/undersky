@@ -10,11 +10,11 @@ void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float front = mix(0.18, 0.92, 1.0 - pow(1.0 - age, 2.5));
-	float inside = smoothstep(front - 0.42 * (1.0 - age * 0.6), front, r);
+	float inside = smoothstep(front - 0.28 * (1.0 - age * 0.7), front, r);
 	float outside = 1.0 - smoothstep(front, front + 0.05, r);
 	float a = atan(p.y, p.x);
 	float ragged = 0.75 + 0.25 * sin(a * 9.0 + age * 3.0) * sin(a * 5.0 - 1.7);
-	float k = pow(inside, 2.2) * outside * pow(1.0 - age, 1.6) * ragged;
-	ALBEDO = mix(tint, vec3(1.0), 0.45 * k) * k * strength;
+	float k = pow(inside, 5.0) * outside * pow(1.0 - age, 1.6) * ragged;
+	ALBEDO = mix(tint, vec3(1.0), 0.3 * k) * k * strength * 0.4;
 	ALPHA = 1.0;
 }

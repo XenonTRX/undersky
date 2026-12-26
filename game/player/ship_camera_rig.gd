@@ -62,6 +62,8 @@ static func _heading(s: Ship, xf: Transform3D, r: Rig) -> Quaternion:
 		var f := -b.z
 		var yaw := atan2(-f.x, -f.z) + 0.62 + sin(r.t * 0.13) * 0.12
 		return Quaternion.from_euler(Vector3(-0.2, yaw, 0.0))
+	if s.state == Ship.State.LANDING: # ignore the body's leaning about; look down at where it is going
+		return Quaternion.from_euler(Vector3(-0.16, atan2(b.z.x, b.z.z), 0.0))
 	var bank := clampf(atan2(-b.x.y, b.y.y), -ShipFlight.BANK_BODY, ShipFlight.BANK_BODY)
 	return (Basis(-b.z, -bank * 0.5) * b).get_rotation_quaternion()
 

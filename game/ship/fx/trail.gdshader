@@ -33,8 +33,10 @@ void vertex() {
 	float l = length(across);
 	across = l > 0.0001 ? across / l : vec3(0.0);
 	float age = float(i) / float(STEPS);
-	float w = max(width * (0.35 + age), length(to_eye) * 0.0008);
-	fade = here.w * pow(1.0 - age, 1.5);
+	float eye = length(to_eye);
+	float px = 2.0 * eye / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float w = clamp(width * (0.35 + age), px * 0.6, px * 1.8); // a thread, whether it is far off or in your face
+	fade = here.w * pow(1.0 - age, 1.5) * smoothstep(2.0, 22.0, eye);
 	edge = VERTEX.z;
 	VERTEX = (VIEW_MATRIX * vec4(here.xyz + across * VERTEX.z * w, 1.0)).xyz;
 }

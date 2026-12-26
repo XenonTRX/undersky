@@ -30,6 +30,10 @@ var _glow_mat: ShaderMaterial
 var _plumes: Array[MeshInstance3D] = []
 var _shard_mat: StandardMaterial3D
 var _shard_light: OmniLight3D
+var _shard_halo: ShaderMaterial
+var _bow: MeshInstance3D
+var _bow_mat: ShaderMaterial
+var _bow_k := 0.0
 var _trail: MeshInstance3D
 var _trail_mat: ShaderMaterial
 var _left := PackedVector4Array()
@@ -199,11 +203,11 @@ func _build_engines() -> void:
 		_nozzles = [Transform3D(Basis.IDENTITY, Vector3(0, bounds.get_center().y, bounds.end.z))]
 	_plume_mat = _material("plume")
 	_glow_mat = _material("glow")
-	var r := _length * (0.052 if _nozzles.size() <= 2 else 0.038)
+	var r := _length * (0.044 if _nozzles.size() <= 2 else 0.034)
 	r = minf(r, 1.7)
 	_plume_mat.set_shader_parameter(&"tint", tint)
 	_plume_mat.set_shader_parameter(&"radius", r)
-	_plume_mat.set_shader_parameter(&"len", r * 9.0)
+	_plume_mat.set_shader_parameter(&"len", r * 7.5)
 	_glow_mat.set_shader_parameter(&"tint", tint)
 	_glow_mat.set_shader_parameter(&"size", r * 3.4)
 	for n in _nozzles.size():
@@ -227,7 +231,7 @@ func _engines(dt: float) -> void:
 			if ship.is_disabled():
 				goal = 0.25 if sin(_t * 47.0) * sin(_t * 31.0) > 0.55 else 0.0 # coughing
 			elif ship.cruise == Ship.Cruise.ON:
-				goal = 2.3; heat = 1.0
+				goal = 1.95; heat = 1.0
 			elif ship.boosting:
 				goal = 1.65; heat = 0.75
 			elif ship.coasting:
@@ -246,6 +250,17 @@ func _engines(dt: float) -> void:
 		_plume_mat.set_shader_parameter(&"power", power)
 		_plume_mat.set_shader_parameter(&"heat", clampf(heat * power, 0.0, 1.0))
 		_glow_mat.set_shader_parameter(&"power", minf(power, 1.9))
+	_bow_k = lerpf(_bow_k, clampf((ship.speed() - 150.0) / 150.0, 0.0, 1.0) if ship.cruise == Ship.Cruise.ON else 0.0, 1.0 - exp(-4.0 * dt))
+	if _bow_k > 0.02 and cam_distance < 1200.0:
+		if _bow == null:
+			_bow_mat = _material("bow")
+			_bow_mat.set_shader_parameter(&"tint", tint.lerp(Color.WHITE, 0.35))
+			_bow = _mesh(_bubble_mesh(), _bow_mat, bounds.get_center() + Vector3(0, 0, _length * 0.08))
+			_bow.scale = Vector3(bounds.size.x * 0.62, maxf(bounds.size.y * 0.9, _length * 0.2), bounds.size.z * 0.74)
+		_bow.visible = true
+		_bow_mat.set_shader_parameter(&"strength", _bow_k)
+	elif _bow and _bow.visible:
+		_bow.visible = false
 	if _shard_mat:
 		var strain := ship.lift_strain
 		var pulse := 1.0 + (0.12 + 0.3 * strain) * sin(_t * (2.0 + 9.0 * strain))
@@ -253,6 +268,9 @@ func _engines(dt: float) -> void:
 		var e := (1.6 + 7.0 * strain) * pulse
 		_shard_mat.emission = SHARD_CALM.lerp(SHARD_ANGRY, smoothstep(0.1, 0.8, strain))
 		_shard_mat.emission_energy_multiplier = e
+		_shard_halo.set_shader_parameter(&"tint", _shard_mat.emission)
+		_shard_halo.set_shader_parameter(&"size", _length * (0.24 + 0.85 * strain)) # big enough to spill out round the hull
+		_shard_halo.set_shader_parameter(&"power", minf(0.12 * e, 1.1))
 		if _shard_light:
 			_shard_light.light_color = _shard_mat.emission
 			_shard_light.light_energy = 0.25 * e
@@ -265,12 +283,18 @@ func _build_shard() -> void:
 	_shard_mat.roughness = 0.2
 	_shard_mat.emission_enabled = true
 	ModelLib.set_material(model, "Shard", _shard_mat)
+	var at := ModelLib.markers(model, "shard")
+	var rock := at[0].origin if not at.is_empty() else Vector3(0, bounds.position.y * 0.8, _length * 0.08)
+	_shard_halo = _material("glow")
+	_shard_halo.set_shader_parameter(&"size", _length * 0.24)
+	_shard_halo.set_shader_parameter(&"min_px", 0.0)
+	_shard_halo.set_shader_parameter(&"pull", 0.0)
+	_mesh(_quad_mesh(), _shard_halo, rock).custom_aabb = AABB(Vector3.ONE * -_length, Vector3.ONE * _length * 2.0)
 	if ship.is_local_player(): # one real light, for the ship you stare at all day
-		var at := ModelLib.markers(model, "shard")
 		_shard_light = OmniLight3D.new()
 		_shard_light.omni_range = _length * 0.9
 		_shard_light.shadow_enabled = false
-		_shard_light.position = (at[0].origin if not at.is_empty() else Vector3.ZERO) + Vector3.DOWN * _length * 0.12
+		_shard_light.position = rock + Vector3.DOWN * _length * 0.12
 		add_child(_shard_light)
 
 
@@ -358,10 +382,7 @@ func _on_damaged(id: int, amount: float, _source: int, pos: Vector3) -> void:
 	if _shield == null:
 		_shield_mat = _material("shield")
 		_shield_mat.set_shader_parameter(&"tint", tint)
-		if _bubble == null:
-			_bubble = SphereMesh.new(); _bubble.radius = 1.0; _bubble.height = 2.0
-			_bubble.radial_segments = 32; _bubble.rings = 16
-		_shield = _mesh(_bubble, _shield_mat, bounds.get_center())
+		_shield = _mesh(_bubble_mesh(), _shield_mat, bounds.get_center())
 		_shield.scale = Vector3(bounds.size.x * 0.66, maxf(bounds.size.y * 0.85, _length * 0.16), bounds.size.z * 0.62)
 	var local := (_shield.global_transform.affine_inverse() * pos)
 	_shield_mat.set_shader_parameter(&"hit_dir", local.normalized() if local.length_squared() > 0.001 else Vector3.FORWARD)
@@ -379,6 +400,7 @@ func _burn(on: bool) -> void:
 		pm.emission_sphere_radius = _length * 0.06
 		pm.gravity = Vector3(0, 3.0, 0)
 		pm.initial_velocity_min = 0.5; pm.initial_velocity_max = 3.0; pm.spread = 180.0
+		pm.inherit_velocity_ratio = 0.35 # hangs in view a moment before it falls behind
 		pm.angle_min = 0.0; pm.angle_max = 360.0
 		pm.scale_min = _length * 0.09; pm.scale_max = _length * 0.16
 		var c := Curve.new(); c.max_value = 4.0
@@ -389,7 +411,7 @@ func _burn(on: bool) -> void:
 		_smoke.process_material = pm
 		var q := QuadMesh.new(); q.material = _material("smoke")
 		_smoke.draw_pass_1 = q
-		_smoke.amount = 48; _smoke.lifetime = 1.5
+		_smoke.amount = 110; _smoke.lifetime = 1.6
 		_smoke.local_coords = false
 		_smoke.interpolate = true; _smoke.fixed_fps = 60 # 145 m/s leaves gaps at the default 30
 		_smoke.visibility_aabb = AABB(Vector3.ONE * -250.0, Vector3.ONE * 500.0)
@@ -408,7 +430,7 @@ func flares() -> void:
 	for k in 8:
 		var m := _material("glow")
 		m.set_shader_parameter(&"tint", Color(1.0, 0.62, 0.28))
-		m.set_shader_parameter(&"size", 2.6)
+		m.set_shader_parameter(&"size", 1.5)
 		var g := MeshInstance3D.new()
 		g.mesh = _quad_mesh(); g.material_override = m
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -417,7 +439,7 @@ func flares() -> void:
 		Game.world.fx_root.add_child(g)
 		var side := (float(k) - 3.5) / 3.5
 		var from := ship.global_position + b.z * _length * 0.4
-		var push := ship.velocity() * 0.55 + b.x * side * 34.0 + b.z * 14.0 + b.y * (10.0 - absf(side) * 14.0)
+		var push := ship.velocity() * 0.95 + b.x * side * 30.0 + b.z * 7.0 + b.y * (16.0 - absf(side) * 12.0)
 		var tw := g.create_tween()
 		tw.tween_method(func(t: float) -> void:
 			g.global_position = from + push * t * (1.0 - 0.22 * t) + Vector3.DOWN * 5.0 * t * t
@@ -467,6 +489,14 @@ static func _quad_mesh() -> QuadMesh:
 	if _quad == null:
 		_quad = QuadMesh.new()
 	return _quad
+
+
+static func _bubble_mesh() -> SphereMesh:
+	if _bubble == null:
+		_bubble = SphereMesh.new()
+		_bubble.radius = 1.0; _bubble.height = 2.0
+		_bubble.radial_segments = 32; _bubble.rings = 16
+	return _bubble
 
 
 ## Unit open tube, UV.y running from nozzle to tip; plume.gdshader gives it its shape.

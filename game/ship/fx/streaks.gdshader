@@ -21,15 +21,17 @@ void vertex() {
 	vec3 side = cross(dir, p);
 	float off_axis = length(side);
 	side /= max(off_axis, 0.001);
-	float w = 0.012 + d * 0.0007;
+	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float w = max(0.014, px * 0.75); // never thinner than a pixel, or it breaks up into dashes
 	float l = max(v * shutter * (0.6 + 0.8 * UV2.x), w);
 	q = UV * 2.0 - 1.0;
 	// nothing in your face, nothing popping at the edge of the box
-	a = smoothstep(2.5, 7.0, off_axis) * smoothstep(0.5, 0.3, d / box) * (0.3 + 0.7 * UV2.x);
+	a = smoothstep(2.5, 7.0, off_axis) * smoothstep(0.5, 0.3, d / box) * (0.3 + 0.7 * UV2.x) * min(0.014 / px + 0.6, 1.0);
 	VERTEX = mat3(VIEW_MATRIX) * (p + dir * q.y * l * 0.5 + side * q.x * w);
 }
 
 void fragment() {
-	ALBEDO = tint * a * strength * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+	float k = (1.0 - q.x * q.x) * (0.5 - 0.5 * q.y) * smoothstep(-1.0, -0.85, q.y); // bright end leads
+	ALBEDO = tint * max(a * strength * k * 1.6, 0.0);
 	ALPHA = 1.0;
 }
