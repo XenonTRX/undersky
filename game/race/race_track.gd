@@ -5,7 +5,7 @@ extends RefCounted
 ## Distances along it are called s. On a circuit s keeps growing lap after lap; everything here wraps it.
 
 const STEP := 4.0
-const MARGIN := 1.35                 ## metres a car's middle keeps from the kerb
+const MARGIN := 1.75                 ## metres a car's middle keeps from the kerb
 
 var closed := false
 var n := 0
@@ -21,7 +21,7 @@ var line := PackedVector3Array()
 var bend := PackedFloat32Array()     ## curvature of the racing line, 1/m, + = left
 var crest := PackedFloat32Array()    ## how sharply the road falls away, 1/m, + = over a brow
 var air := PackedByteArray()         ## 1 where the road is missing and has to be jumped
-var corners: Array[Dictionary] = []  ## {s, from, to, sign (+ left), angle (radians), radius}
+var corners: Array[Dictionary] = []  ## {s, from, to, sign (+ left), angle (radians), radius of the road, bend = curvature of the racing line at its tightest}
 
 
 ## pts: rough centre line. halves: half width at each point. gaps: 1 where there is no road under that point.
@@ -194,7 +194,9 @@ func _find_corners() -> void:
 			peak = maxf(peak, absf(turn[j]))
 			j += 1
 		if absf(sum) > 0.35:
-			corners.append({s = (i + j - quiet) * 0.5 * step, from = i * step, to = (j - quiet) * step, sign = sgn, angle = absf(sum), radius = 1.0 / peak})
+			var hard := 0.0
+			for q in range(i, j - quiet + 1): hard = maxf(hard, absf(bend[ix(q)]))
+			corners.append({s = (i + j - quiet) * 0.5 * step, from = i * step, to = (j - quiet) * step, sign = sgn, angle = absf(sum), radius = 1.0 / peak, bend = hard})
 		i = j
 
 

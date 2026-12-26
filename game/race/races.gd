@@ -169,7 +169,7 @@ func route() -> PackedVector3Array:
 func reset_to_track() -> void:
 	var c := _my_car()
 	if state.phase != "running" or c == null or course.spec.kind == &"outrun": return
-	var back := maxf(tracker.run - 6.0, course.gate_run(tracker.gate - 1) if tracker.gate > 0 else 0.0)
+	var back := tracker.rescue_run()
 	var t := course.reset_pose(back)
 	c.place(t)
 	c.linear_velocity = -t.basis.z * 14.0

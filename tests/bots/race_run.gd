@@ -69,13 +69,33 @@ func _physics_process(dt: float) -> void:
 			if driver: driver.active = false
 
 
+## --incidents: a line each time somebody leaves the road, hits something hard or has to be put back.
+func _incidents() -> void:
+	for e in Races.host.entrants:
+		if e.driver == null or not is_instance_valid(e.car): continue
+		var was: Array = last_run.get(e.name, [false, 0, 0.0])
+		var c: Car = e.car
+		var tag := ""
+		if e.tracker.off_road and not was[0]: tag = "OFF"
+		elif e.driver.resets > was[1]: tag = "RESET"
+		elif was[2] - c.speed() > 7.0: tag = "HIT %.0f->%.0f" % [was[2], c.speed()]
+		if tag != "":
+			var i := Races.course.track.index(e.tracker.s()); var near := ""
+			for o: Car in get_tree().get_nodes_in_group(&"cars"):
+				if o != c and o.global_position.distance_to(c.global_position) < 9.0: near += " " + o.display_name.get_slice(" ", 0)
+			print("[inc] %5.1f %-9s %-13s run %4.0f gate %d (%4.0f) sp %2.0f want %2.0f across %+5.1f lim %+.1f/%+.1f line %+.1f shift %+.1f->%+.1f steer %+.1f %s trust %.2f err %.2f up %+.1f near:%s" % [t, e.name.get_slice(" ", 0).left(9), tag, e.tracker.run, e.tracker.gate, Races.course.gate_run(e.tracker.gate), c.speed(), e.driver._planned(e.tracker.s()),
+				e.tracker.across, Races.course.track.left[i], Races.course.track.right[i], Races.course.track.offset[i], e.driver._shift, e.driver._want_shift, c.input.steer, "drift" if c.drifting else ("hand" if c.input.handbrake else "-"), e.driver._trust, e.driver._error, e.tracker.above, near])
+		last_run[e.name] = [e.tracker.off_road, e.driver.resets, c.speed()]
+
+
 func _watch(dt: float) -> void:
+	if Dev.has("incidents"): _incidents()
 	if not Dev.has("trace"): return
 	log_t -= dt
 	if log_t > 0.0: return
-	log_t = float(Dev.opt("trace", "1.0")) if float(Dev.opt("trace")) > 0.05 else 1.0
+	log_t = float(Dev.opt("trace"))
 	var c := Game.player.car
-	var row := "%5.1f me %4.0f m %4.1f m/s off %+4.1f slip %+3.0f gate %d want %.0f |" % [t, Races.tracker.run, c.speed(), Races.tracker.across, rad_to_deg(c.slip_angle), Races.tracker.gate, driver._planned(Races.tracker.s())]
+	var row := "%5.1f me %4.0f m %4.1f m/s off %+4.1f slip %+3.0f gate %d want %.0f plan %+4.1f steer %+.2f%s |" % [t, Races.tracker.run, c.speed(), Races.tracker.across, rad_to_deg(c.slip_angle), Races.tracker.gate, driver._planned(Races.tracker.s()), Races.course.track.offset_at(Races.tracker.s()), c.input.steer, "H" if c.input.handbrake else ("d" if c.drifting else " ")]
 	for e in Races.host.entrants:
 		if e.car: row += "  %s %4.0f/%2.0f%s" % [e.name.get_slice(" ", 0).left(5), e.tracker.run, e.car.speed(), "d" if e.car.drifting else ""]
 	print("[t] ", row)

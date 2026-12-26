@@ -267,7 +267,7 @@ func _share_table(sure: bool) -> void:
 
 
 func _recover(e: Entrant) -> void:
-	var run := maxf(e.tracker.run - 5.0, course.gate_run(e.tracker.gate - 1) if e.tracker.gate > 0 else -20.0)
+	var run := e.tracker.rescue_run()
 	var spot := course.reset_pose(run)
 	for across: float in [0.0, -2.6, 2.6]:
 		var t := course.reset_pose(run, across)

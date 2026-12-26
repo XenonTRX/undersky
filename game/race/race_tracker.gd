@@ -27,6 +27,12 @@ func lap() -> int: return clampi(gate / course.gates.size(), 0, course.laps - 1)
 func s() -> float: return run + course.start_s
 
 
+## Where a car that needs putting back on the road should go: short of the gate it still has to take.
+func rescue_run(back: float = 6.0) -> float:
+	var from := maxf(run - back, course.gate_run(gate - 1) + 2.0 if gate > 0 else -14.0)
+	return minf(from, course.gate_run(gate) - 26.0)
+
+
 ## After a teleport: believe this position, keep the gates.
 func moved_to(new_run: float) -> void:
 	run = new_run; _ahead = -INF; _back = 0.0; wrong_way = false; missed = false
@@ -58,7 +64,7 @@ func update(pos: Vector3, vel: Vector3, now: float, dt: float) -> int:
 	var ahead := to_gate.dot(g.fwd)
 	var taken := 0
 	if _ahead < 0.0 and ahead >= 0.0 and ahead - _ahead < 30.0:
-		if absf(to_gate.dot(g.right)) < float(g.half) + 6.5 and absf(to_gate.y) < 12.0:
+		if absf(to_gate.dot(g.right)) < float(g.half) + 9.0 and absf(to_gate.y) < 12.0:
 			gate += 1; taken = 1; missed = false
 			if gate >= course.gate_count():
 				finished = true

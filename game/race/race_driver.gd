@@ -39,6 +39,8 @@ var _error_line := 0.0
 var _hand_t := 0.0
 var _still := 0.0
 var _reverse := 0.0
+var _mark := -1e9                  ## furthest we had got when we last made real progress
+var _mark_t := 0.0
 var _nitro := false
 var _look := 0
 var _rng := RandomNumberGenerator.new()
@@ -111,7 +113,7 @@ func _drive(dt: float) -> void:
 	if sp < want: thr = clampf((want - sp) * 0.6 + 0.35, 0.0, 1.0)
 	elif sp > want + 0.6: brk = clampf((sp - want) * 0.4, 0.12, 1.0)
 	if car.grounded < 2: thr = 1.0; brk = 0.0
-	if car.drifting: thr = 1.0 if sp < want * 1.12 else 0.35; brk = 0.0 if sp < want * 1.3 else 0.6
+	if car.drifting: thr = 1.0; brk = 0.0 if sp < want * 1.35 else 0.35   # the slide itself is the brake; lifting only straightens it
 
 	# --- hands
 	var steer := _steer(curve, sp)
@@ -138,10 +140,16 @@ func _steer(curve: float, sp: float) -> float:
 	if car.drifting:
 		# In a slide the wheel trims the arc: work out how much more or less bend is needed.
 		var side := signf(car.slip_angle) if absf(car.slip_angle) > 0.05 else signf(curve)
-		var base := grip * lerpf(0.74, 0.92, float(car.stats.drift)) * lerpf(1.5, 1.0, smoothstep(13.0, 32.0, sp))
-		return clampf(-side * (curve * side * sp * sp / base - 0.66) / 0.34, -1.0, 1.0)
+		var base := _slide_bend(sp)
+		# Opposite lock past -0.4 would flick it into a slide the other way.
+		return -side * clampf((curve * side * sp * sp / base - 0.66) / 0.34, -0.4, 1.0)
 	var reach := minf(sp / Car.TURN_RADIUS, grip * 0.96 / maxf(sp, 4.0))
 	return clampf(-curve * sp / maxf(reach, 0.05), -1.0, 1.0)
+
+
+## Sideways acceleration a full slide gives at this speed, in this car.
+func _slide_bend(sp: float) -> float:
+	return (_grip + Car.DOWNFORCE * sp * sp) * lerpf(0.74, 0.92, float(car.stats.drift)) * lerpf(1.5, 1.0, smoothstep(13.0, 32.0, sp))
 
 
 func _next_corner() -> void:
@@ -174,12 +182,12 @@ func _drift_entry(dt: float, s: float, sp: float) -> bool:
 	if _hand_t > 0.0:
 		_hand_t -= dt
 		return not car.drifting and sp > 10.0
-	if car.drifting or _track.corners.is_empty() or float(car.stats.drift) * 0.6 + flair * 0.6 < 0.62: return false
+	if car.drifting or _track.corners.is_empty() or float(car.stats.drift) < 0.5 or flair < 0.4: return false
 	var c := _track.corners[_corner]
 	var here := fposmod(s, _track.length) if _track.closed else s
 	var gap := float(c.from) - here
-	if c.angle < 0.9 or c.radius > 60.0 or gap > sp * 0.16 or gap < -4.0: return false
-	if sp < 13.0 or sp > 36.0 or absf(_shift) > 1.5 or not is_inf(_slow_for): return false
+	if c.angle < 0.9 or c.radius > 60.0 or gap > sp * 0.2 or gap < -3.0: return false
+	if sp < 13.0 or sp * sp * float(c.bend) > _slide_bend(sp) * 0.84 or absf(_shift) > 1.5 or not is_inf(_slow_for): return false
 	_hand_t = 0.35
 	return true
 
@@ -242,13 +250,15 @@ func _watch_traffic(sp: float, s: float) -> void:
 
 # ------------------------------------------------------------------ trouble
 func _unstick(dt: float, sp: float, thr: float) -> void:
+	_mark_t += dt
+	if tracker.run > _mark + 12.0 or tracker.run < _mark - 60.0: _mark = tracker.run; _mark_t = 0.0
 	if sp < 2.2 and _reverse <= 0.0 and (thr > 0.2 or car.grounded < 2): _still += dt
 	elif sp > 6.0: _still = 0.0
 	if _still > 1.6 and _still < 1.6 + dt * 1.5: _reverse = 1.1; _still += dt * 2.0
-	var gone := tracker.lost or tracker.above < -9.0
+	var gone := tracker.lost or tracker.missed or tracker.above < -9.0
 	if gone: _still += dt * 2.0
-	if _still > 4.2 or tracker.above < -26.0:
-		_still = 0.0; _reverse = 0.0
+	if _still > 4.2 or tracker.above < -26.0 or _mark_t > 6.0:
+		_still = 0.0; _reverse = 0.0; _mark = -1e9; _mark_t = 0.0
 		resets += 1
 		stuck.emit()
 
