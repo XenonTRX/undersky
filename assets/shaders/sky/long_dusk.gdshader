@@ -8,6 +8,7 @@ render_mode use_half_res_pass;
 
 global uniform float sky_time;
 global uniform vec3 sky_cam;
+global uniform float sky_hidden;                 // 1 when fog covers the whole sky: skip the expensive half
 
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform int sea_steps : hint_range(8, 64) = 40;
@@ -252,6 +253,9 @@ void sky() {
 			}
 			COLOR = c;
 		}
+	} else if (AT_HALF_RES_PASS && sky_hidden > 0.5) {
+		COLOR = vec3(0.0);
+		ALPHA = 0.0;
 	} else if (AT_HALF_RES_PASS) {
 		if (rd.y < 0.012) {
 			vec4 sea = cloud_sea(sky_cam, rd);

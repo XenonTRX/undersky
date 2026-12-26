@@ -78,6 +78,10 @@ sky_cam={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+sky_hidden={
+"type": "float",
+"value": 0.0
+}
 sky_flash={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

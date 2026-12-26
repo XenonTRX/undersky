@@ -20,6 +20,7 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _time := 0.0
+var _hidden := 0.0
 var _murk := 0.0            ## 0 clear .. 1 as thick as murk_visibility allows
 var _murk_color := FOG_COLOR
 var _murk_visibility := 150.0
@@ -136,6 +137,7 @@ func _process(delta: float) -> void:
 	var light := _murk_light
 	if sea > m:
 		m = sea; col = SEA_COLOR; vis = 170.0; light = lerpf(1.0, 0.35, smoothstep(-950.0, -1400.0, y))
+	_hidden = 1.0 if m > 0.8 else 0.0 # deep in a cloud nobody can see the cloud sea
 	# Extinction for which 95 % is gone at the visibility distance, blended in log space so it closes in evenly.
 	env.fog_density = exp(lerpf(log(FOG_DENSITY), log(3.0 / vis), m))
 	var lit := col * lerpf(1.0, light, m)
@@ -156,6 +158,7 @@ func _push_globals() -> void:
 	var cam := get_viewport().get_camera_3d()
 	RenderingServer.global_shader_parameter_set(&"sky_time", _time)
 	RenderingServer.global_shader_parameter_set(&"sky_flash", Vector4(_flash_color.r, _flash_color.g, _flash_color.b, _flash))
+	RenderingServer.global_shader_parameter_set(&"sky_hidden", _hidden)
 	if cam:
 		RenderingServer.global_shader_parameter_set(&"sky_cam", cam.get_global_transform_interpolated().origin)
 
