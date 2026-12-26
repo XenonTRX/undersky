@@ -427,7 +427,7 @@ func on_told(peer: int, what: StringName, arg: Variant) -> void:
 		&"race":
 			if step.do == "race": x.on_race(arg)
 		&"no_race":
-			if step.do == "race": x.own_race(step)
+			if step.do == "race": x.race_refused(step)
 		&"relic":
 			if step.do == "relic" and _dead_t < 0.0 and arg == Db.CLOUDS[step.cloud].relic:
 				done_n = 1
@@ -587,7 +587,7 @@ func _present(ids: Array) -> Array:
 
 func _nearest_driver(line: Transform3D) -> int:
 	var best := 0
-	var d := 200.0
+	var d := 2500.0 # anywhere on the island: races put you on the grid themselves
 	for c: Car in _cars():
 		if c.global_position.distance_to(line.origin) < d:
 			best = c.owner_peer; d = c.global_position.distance_to(line.origin)

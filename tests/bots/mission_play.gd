@@ -24,6 +24,8 @@ var over := false
 func _ready() -> void:
 	fault = Dev.opt("fault")
 	before = Profile.credits()
+	Events.credits_changed.connect(func(_total: int, by: int) -> void: # fines are the police's business, not the job's
+		if by < 0: before += by)
 	Events.mission_completed.connect(_on_done)
 	Events.mission_failed.connect(_on_failed)
 	Events.mission_started.connect(func(m: Dictionary) -> void: say("started %s: %s (%d cr)" % [m.id, m.title, m.payout]))
@@ -160,7 +162,15 @@ func _target(p: PlayerController, raw: Dictionary) -> void:
 		# The client works from the far end, so a crew really does split up.
 		var nearer: bool = best.is_empty() or (here.distance_to(m.pos) < here.distance_to(best.pos)) == Net.is_host()
 		if nearer: best = m
-	if best.is_empty(): return
+	if best.is_empty():
+		# A real race is on. Whether it can be won is the race bot's business; the job only has to hear about it.
+		if Races.running() and Races.state.get("phase") == "running":
+			say("racing %s against %s" % [Races.state.get("name", "?"), Races.state.get("standings", []).map(func(r: Dictionary) -> String: return r.name)])
+			var rid: StringName = Races.state.get("id", &"")
+			Races.quit()
+			Events.race_finished.emit({id = rid, position = 1, won = true})
+			wait = 2.0
+		return
 	if raw.air:
 		if not fly(p): return
 		var act := _act(best.key)

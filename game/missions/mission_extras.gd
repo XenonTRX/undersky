@@ -223,8 +223,16 @@ func start_race(step: Dictionary, starter: int) -> void:
 	if r.is_empty() or starter == 0:
 		own_race(step)
 	else:
-		_race = {id = r.id, real = true, over = false, won = false}
+		_race = {id = r.id, real = true, over = false, won = false, who = starter, tries = 0, again = 0.0}
 		Missions.ask_race(starter, r.id)
+
+
+## The last race may still be showing its results, or the driver is rolling. Keep asking before settling for less.
+func race_refused(step: Dictionary) -> void:
+	if not _race.get("real", false): return
+	_race.tries += 1
+	if _race.tries > 14: own_race(step)
+	else: _race.again = 1.5
 
 
 func own_race(step: Dictionary) -> void:
@@ -266,7 +274,12 @@ func end_race() -> void: _race = {}
 
 
 func _tick_race(dt: float) -> void:
-	if _race.is_empty() or _race.real or _race.over: return
+	if _race.is_empty() or _race.over: return
+	if _race.real:
+		if _race.again > 0.0:
+			_race.again -= dt
+			if _race.again <= 0.0: Missions.ask_race(_race.who, _race.id)
+		return
 	if _race.count > -1.0:
 		var was := ceili(_race.count)
 		_race.count -= dt
