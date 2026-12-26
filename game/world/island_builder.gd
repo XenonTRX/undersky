@@ -6,6 +6,11 @@ extends RefCounted
 
 const PLANS := {
 	&"port": preload("res://game/world/island/plans/plan_halcyon.gd"),
+	&"industrial": preload("res://game/world/island/plans/plan_cinder.gd"),
+	&"corporate": preload("res://game/world/island/plans/plan_vantage.gd"),
+	&"mountain": preload("res://game/world/island/plans/plan_mirrorlake.gd"),
+	&"fortress": preload("res://game/world/island/plans/plan_palisade.gd"),
+	&"scrap": preload("res://game/world/island/plans/plan_tumbledown.gd"),
 }
 const GLOW_PX := 512
 const FAR_LAND := 2600.0
@@ -55,7 +60,7 @@ func _init(island_id: StringName) -> void:
 # ------------------------------------------------------------------ worker thread
 func layout() -> void:
 	var t := Time.get_ticks_usec()
-	plan = (PLANS.get(def.theme, PLANS[&"port"]) as GDScript).new()
+	plan = (PLANS[def.theme] as GDScript).new()
 	plan.setup(def)
 	plan.shape()
 	plan.land.natural = plan.height
