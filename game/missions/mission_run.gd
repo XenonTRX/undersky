@@ -12,12 +12,13 @@ extends RefCounted
 ##   land {island}                       somebody is down on the island
 ##   hold {at: [..], need, hold, prompt, kind, alarm_on: touch|done, alarm, ship}   use targets in any order, together or apart
 ##   drill {at, time, alarm}             plant it, then stay close while it works
-##   truck {island, from, to}            ram it until it spills        convoy {from, to, spec}  shoot it until it stops
+##   truck {island, from, to}            ram it until it spills        convoy {lane: [a, b], start, stop, spec}  shoot it until it stops
 ##   crates {at, n, need, label}         tractor in what is floating   kill {waves: [[group, ..], ..]}
 ##   race {island, pace}                 beat the rival                relic {cloud}
 ##   escape                              lose the law                  extract {island}     load up, take off, get clear
 ##   wait {time}                         hold out
 ## Places (at): Vector3 | {island, place, i, offset} | {island, deg, r} a road out that way | {cloud, offset} | {lane: [a, b], t, offset} | {last: true, offset}
+##   | {ahead: metres} of the crew | {off: island, offset} | {island, race: rival} the start line of their race
 
 const PUBLIC := [&"id", &"title", &"giver", &"kind", &"island", &"payout", &"tier", &"brief", &"story", &"distance_text", &"replay"]
 const NEAR_PAD := 260.0
@@ -148,13 +149,13 @@ func _enter(again: bool) -> void:
 			focus = x.spawn_truck(step.island, spot({island = step.island, place = "truck_depot", i = int(step.get("from", 0))}).origin, spot({island = step.island, place = "truck_depot", i = int(step.get("to", 1))}).origin, {name = step.get("name", "Bullion truck"), loot = 0})
 			last_pos = isl.global_position
 		"convoy":
-			focus = x.spawn_convoy(spot(step.from).origin, spot(step.to).origin, step.get("spec", {}))
+			focus = x.spawn_convoy(step.lane, float(step.start), float(step.stop), step.get("spec", {}))
 		"crates":
 			_spill()
 		"kill":
 			_next_wave()
 		"race":
-			_phase = x.start_race(step)
+			x.start_race(step, _nearest_driver(x.race_line(step)))
 
 
 func _next_wave() -> void:
@@ -178,7 +179,8 @@ func _spill() -> void:
 	var n: int = step.n
 	need = int(step.get("need", n))
 	var at := spot(step.get("at", {last = true})).origin
-	for k in n:
+	if not step.has("at") or (step.at is Dictionary and step.at.has("last")): group = x.adopt_crates(at, n, _on_crate)
+	for k in range(group.size(), n):
 		var out := Vector3.UP.rotated(Vector3.FORWARD, 0.8 + 0.5 * k).rotated(Vector3.UP, TAU * k / n)
 		var id := x.spawn_crate(at + out * (14.0 + 7.0 * k), out * 5.0, step.get("label", "Cargo"), _on_crate)
 		group.append(id)
@@ -277,6 +279,8 @@ func _truck() -> void:
 	if at != null:
 		last_pos = at
 		advance()
+	elif x.has_arrived(focus):
+		setback(step.get("late", "The truck made its delivery"))
 	elif e == null:
 		advance() # gone, one way or another; its load is where it was last seen
 	else:
@@ -420,14 +424,14 @@ func on_roster() -> void:
 func on_told(peer: int, what: StringName, arg: Variant) -> void:
 	match what:
 		&"busted": _lose(peer, "Busted: they kept the loot")
+		&"race":
+			if step.do == "race": x.on_race(arg)
+		&"no_race":
+			if step.do == "race": x.own_race(step)
 		&"relic":
 			if step.do == "relic" and _dead_t < 0.0 and arg == Db.CLOUDS[step.cloud].relic:
 				done_n = 1
 				_take(peer, int(step.get("loot", 0)))
-
-
-func on_race(r: Dictionary) -> void:
-	if step.do == "race": x.on_race(r)
 
 
 # ================================================================== targets
@@ -578,7 +582,16 @@ static func _peer_of(e: Node3D) -> int:
 func _present(ids: Array) -> Array:
 	return ids.filter(func(id: int) -> bool:
 		var e := Entities.get_entity(id)
-		return e != null and not (e is Ship and e.state == Ship.State.DEAD) and not (e is Car and e.dead) and not (e is Pickup and e.taken))
+		return e != null and not x.is_gone(id) and not (e is Ship and e.state == Ship.State.DEAD) and not (e is Car and e.dead) and not (e is Pickup and e.taken))
+
+
+func _nearest_driver(line: Transform3D) -> int:
+	var best := 0
+	var d := 200.0
+	for c: Car in _cars():
+		if c.global_position.distance_to(line.origin) < d:
+			best = c.owner_peer; d = c.global_position.distance_to(line.origin)
+	return best
 
 
 func _crew_pos() -> Vector3:
@@ -591,7 +604,9 @@ func spot(at: Variant) -> Transform3D:
 		return Transform3D(Basis.IDENTITY, at)
 	var d: Dictionary = at
 	var out := Transform3D.IDENTITY
-	if d.has("place"):
+	if d.has("race"):
+		out = x.race_line({island = d.island, rival = d.race, i = d.get("i", 0)})
+	elif d.has("place"):
 		out = Game.world.island(d.island).place(StringName(d.place), int(d.get("i", 0)))
 	elif d.has("deg"):
 		var isl := Game.world.island(d.island)

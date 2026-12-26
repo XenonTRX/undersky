@@ -16,14 +16,22 @@ var _mine: Array[int] = []         ## despawned when the job (or this attempt at
 var _bye: Array = []               ## [entity id, s left]
 var _cracked := {}                 ## truck id -> Vector3
 var _disabled := {}                ## convoy id -> true
+var _arrived := {}                 ## convoy or truck id -> true
+var _tags := {}                    ## director's groups: tag -> ids
+var _gone := {}                    ## ids their director has written off
 var _truck_start := {}
 var _wired := {}
 var _race := {}
 var _rng := RandomNumberGenerator.new()
 
 
-func air() -> Node: return _director(&"spawn_group", {&"convoy_disabled": func(id: int, _a: Variant = null) -> void: _disabled[id] = true})
-func ground() -> Node: return _director(&"spawn_truck", {&"truck_cracked": func(id: int, pos: Vector3) -> void: _cracked[id] = pos})
+func air() -> Node:
+	return _director(&"spawn_group", {&"convoy_disabled": func(id: int) -> void: _disabled[id] = true, &"convoy_arrived": func(id: int) -> void: _arrived[id] = true,
+		&"group_cleared": func(tag: StringName) -> void: for id: int in _tags.get(tag, []): _gone[id] = true})
+
+
+func ground() -> Node:
+	return _director(&"spawn_truck", {&"truck_cracked": func(id: int, pos: Vector3) -> void: _cracked[id] = pos, &"truck_arrived": func(id: int) -> void: _arrived[id] = true})
 
 
 ## Directors are children of the world, known by what they can do.
@@ -41,7 +49,12 @@ func _director(can: StringName, signals: Dictionary) -> Node:
 
 func alarm(amount: float, pos: Vector3) -> void:
 	var g := ground()
-	if g and g.has_method(&"alarm") and Db.island_at(pos, 60.0) != &"":
+	var isl := Db.island_at(pos, 600.0)
+	if isl != &"" and int(Db.ISLANDS[isl].police) == 0:
+		# Nobody reports crimes on a lawless rock; when the law comes there it is because somebody sent for it.
+		Heat.add(amount, &"alarm", pos + Vector3.UP * 3000.0)
+		if Heat.has_method(&"sight"): Heat.call(&"sight", pos)
+	elif g and g.has_method(&"alarm") and isl != &"":
 		g.call(&"alarm", pos, amount)
 	else:
 		Heat.add(amount, &"alarm", pos)
@@ -53,8 +66,15 @@ func spawn_group(spec: Dictionary) -> Array:
 	var ids: Array = []
 	var a := air()
 	if a and not spec.get("own", false):
-		ids = a.call(&"spawn_group", spec)
-		_mine.append_array(ids)
+		var lead := _crew_ship()
+		var full := {relentless = true, leash = 6000.0, ace = float(spec.get("hull", 1.0)) > 1.5}
+		if lead:
+			full.facing = (spec.pos as Vector3).direction_to(lead.global_position)
+			if spec.at is Dictionary and spec.at.has("ahead"): full.target = lead.entity_id
+		full.merge(spec, true)
+		ids = a.call(&"spawn_group", full)
+		for id: int in ids: _toughen(Entities.get_entity(id) as Ship, float(spec.get("hull", 1.0)))
+		if spec.has("tag"): _tags[StringName(spec.tag)] = ids
 		return ids
 	var n := int(spec.get("count", 1))
 	for k in n:
@@ -76,33 +96,57 @@ func _ship(id: StringName, at: Vector3, faction: StringName, name: String, tough
 	var d := {build = b, faction = faction, xform = Transform3D(Basis.looking_at(look.normalized() if look.length() > 1.0 else Vector3.FORWARD), at)}
 	if name != "": d.name = name
 	var s := Entities.spawn(&"ship", d) as Ship
-	s.hull *= tough
-	s.stats.hull *= tough
+	_toughen(s, tough)
 	_mine.append(s.entity_id)
 	return s
 
 
-## A freighter on its way somewhere, with company. spec: {name, escort: count, escort_ship, faction, speed 0..1}
-func spawn_convoy(from: Vector3, to: Vector3, spec: Dictionary) -> int:
+func _toughen(s: Ship, by: float) -> void:
+	if s and by != 1.0:
+		s.hull *= by
+		s.stats.hull *= by
+
+
+func is_gone(id: int) -> bool: return _gone.has(id)
+
+
+## A freighter on its way somewhere, with company. lane: [from, to] island ids, start and stop: 0..1 along it.
+## spec: {name, escorts: count, escort_ship, escort_faction, crates, skill, tag, speed 0..1}
+func spawn_convoy(lane: Array, start: float, stop: float, spec: Dictionary) -> int:
 	var a := air()
 	if a and a.has_method(&"convoy"):
-		var id: int = a.call(&"convoy", from, to, spec)
-		if id > 0:
-			_mine.append(id)
-			return id
+		var full := {loot = 0, start = start, escort_ship = &"lancer", escort_faction = Tuning.FACTION_LAW}
+		full.merge(spec, true)
+		var id: int = a.call(&"convoy", lane[0], lane[1], full)
+		if id > 0: return id
+	var p0: Vector3 = Db.ISLANDS[lane[0]].pos
+	var p1: Vector3 = Db.ISLANDS[lane[1]].pos
+	var from := p0.lerp(p1, start) + Vector3.UP * 30.0
+	var to := p0.lerp(p1, stop)
 	var f := _ship(&"freighter", from, Tuning.FACTION_CIVIL, spec.get("name", "Mail Freighter"), 0.6)
 	f.look_at_from_position(from, to)
 	f.linear_velocity = from.direction_to(to) * Tuning.SHIP_SPEED * float(spec.get("speed", 0.5))
 	_pilots[f.entity_id] = {mode = &"haul", to = to, speed = float(spec.get("speed", 0.5)), arrived = false}
-	var n := int(spec.get("escort", 2))
+	var n := int(spec.get("escorts", 2))
 	for k in n:
-		var e := _ship(spec.get("escort_ship", &"lancer"), from + Vector3(120.0 * (1 if k % 2 else -1), 30.0, 60.0 * k), spec.get("faction", Tuning.FACTION_LAW), "")
+		var e := _ship(spec.get("escort_ship", &"lancer"), from + Vector3(120.0 * (1 if k % 2 else -1), 30.0, 60.0 * k), spec.get("escort_faction", Tuning.FACTION_LAW), "")
 		_pilots[e.entity_id] = {mode = &"hunt", skill = float(spec.get("skill", 0.35)), guard = f.entity_id, home = from, brk = 0.0, away = Vector3.ZERO}
 	return f.entity_id
 
 
 func is_disabled(id: int) -> bool: return _disabled.has(id)
-func has_arrived(id: int) -> bool: return _pilots.get(id, {}).get("arrived", false)
+func has_arrived(id: int) -> bool: return _arrived.has(id) or _pilots.get(id, {}).get("arrived", false)
+
+
+## Crates that broke loose by themselves near a place, so a robbed freighter's own cargo is what gets collected.
+func adopt_crates(at: Vector3, most: int, taken: Callable) -> Array:
+	var ids: Array = []
+	for p: Pickup in Entities.all_of(&"pickup"):
+		if ids.size() < most and not p.taken and p.global_position.distance_to(at) < 400.0:
+			p.collected.connect(taken)
+			p.ttl = 0.0
+			ids.append(p.entity_id); _mine.append(p.entity_id)
+	return ids
 
 
 func spawn_crate(at: Vector3, vel: Vector3, label: String, taken: Callable) -> int:
@@ -156,16 +200,35 @@ func truck_damage(id: int) -> float:
 
 
 # ================================================================== the race
-## Prefers a real race on that island. Otherwise: gates along the roads and a rival who drives them too.
-func start_race(step: Dictionary) -> int:
-	_race = {}
-	var isl: StringName = step.island
-	var best: Dictionary = {}
+## Prefers a real race on that island, started by whoever is at the line. Otherwise: gates along the roads and a rival
+## who drives them too. The best race is one with the right rival in it.
+static func find_race(isl: StringName, rival: StringName) -> Dictionary:
+	var best := {}
+	var score := 0
 	for r: Dictionary in Races.list(isl):
-		if r.id == step.get("race", &"") or (best.is_empty() and r.get("kind") in [&"sprint", &"outrun", "sprint", "outrun"]): best = r
-	if not best.is_empty() and Races.start(best.id):
-		_race = {id = best.id, real = true, over = false, won = false}
-		return 1
+		var kind := StringName(r.get("kind", ""))
+		var n := (4 if StringName(r.get("rival", &"")) == rival else 0) + (2 if kind == &"sprint" else 1 if kind in [&"circuit", &"outrun"] else -9)
+		if n > score: best = r; score = n
+	return best
+
+
+func race_line(step: Dictionary) -> Transform3D:
+	var r := find_race(step.island, step.get("rival", &""))
+	return r.start if r.get("start") is Transform3D else Game.world.island(step.island).place(&"race_start", int(step.get("i", 0)))
+
+
+func start_race(step: Dictionary, starter: int) -> void:
+	_race = {}
+	var r := find_race(step.island, step.get("rival", &""))
+	if r.is_empty() or starter == 0:
+		own_race(step)
+	else:
+		_race = {id = r.id, real = true, over = false, won = false}
+		Missions.ask_race(starter, r.id)
+
+
+func own_race(step: Dictionary) -> void:
+	var isl: StringName = step.island
 	var island := Game.world.island(isl)
 	var from: Vector3 = island.place(&"race_start", int(step.get("i", 0))).origin
 	var path := PackedVector3Array()
@@ -183,10 +246,9 @@ func start_race(step: Dictionary) -> int:
 		run += path[k].distance_to(path[k - 1])
 		if run > 210.0 or k == path.size() - 1:
 			gates.append(path[k]); run = 0.0
-	var c := _car(&"seraph", path, step.get("rival", "Vesper Lune"), Tuning.FACTION_CREW, 3.0)
+	var c := _car(&"seraph", path, Db.character(step.get("rival", &"")).name, Tuning.FACTION_CREW, 3.0)
 	_drivers[c.entity_id] = {path = path, idx = 1, speed = float(step.get("pace", 27.0)), wait = 4.0}
 	_race = {real = false, gates = gates, at = 0, rival = c.entity_id, over = false, won = false, count = 4.0}
-	return 1
 
 
 func race_state() -> Dictionary:
@@ -268,12 +330,15 @@ func _tick_pip(dt: float) -> void:
 
 ## What is left of an attempt fades out of sight instead of blinking away under the player's nose.
 func cleanup() -> void:
+	var a := air()
+	if a and a.has_method(&"dismiss"): # the director's own go home by themselves
+		for tag: StringName in _tags: a.call(&"dismiss", tag)
 	for id in _mine:
 		var e := Entities.get_entity(id)
 		if e: _bye.append([id, LINGER if not e is Pickup else 0.0])
 	_mine.clear()
 	if _pip != 0 and Missions.run == null: wing(false)
-	_cracked.clear(); _disabled.clear(); _truck_start.clear()
+	_cracked.clear(); _disabled.clear(); _truck_start.clear(); _arrived.clear(); _tags.clear(); _gone.clear()
 	_race = {}
 
 

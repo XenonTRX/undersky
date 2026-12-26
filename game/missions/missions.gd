@@ -40,7 +40,7 @@ func _ready() -> void:
 	Events.entity_destroyed.connect(_on_destroyed)
 	Events.entity_damaged.connect(func(id: int, amount: float, source: int, _p: Vector3) -> void:
 		if run: run.on_damaged(id, amount, source))
-	Events.race_finished.connect(func(r: Dictionary) -> void: if run: run.on_race(r))
+	Events.race_finished.connect(func(r: Dictionary) -> void: _tell(&"race", {id = r.get("id", &""), won = r.get("won", false)}))
 	Events.busted.connect(func() -> void: _tell(&"busted"))
 	Events.relic_found.connect(func(id: StringName) -> void: _tell(&"relic", id))
 	Events.roster_changed.connect(func() -> void: if run: run.on_roster())
@@ -262,6 +262,15 @@ func sound(id: StringName, pos: Vector3) -> void: _rpc_sound.rpc(id, pos)
 @rpc("authority", "unreliable", "call_local")
 func _rpc_sound(id: StringName, pos: Vector3) -> void:
 	Sfx.play_at(id, pos)
+
+
+## Races start on the peer who is sitting at the line.
+func ask_race(peer: int, id: StringName) -> void: _rpc_race.rpc_id(peer, id)
+
+
+@rpc("authority", "reliable", "call_local")
+func _rpc_race(id: StringName) -> void:
+	if not Races.start(id): _tell(&"no_race")
 
 
 ## 3, 2, 1, 0 = go, for races this module runs itself.

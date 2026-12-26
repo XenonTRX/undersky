@@ -151,7 +151,7 @@ static func _steps(kind: StringName, from: StringName, to: StringName, cloud: St
 			return out
 		&"raid":
 			out = [{do = "fly", at = {lane = [from, to], t = 0.4}, radius = 500.0, text = "Get to the %s lane" % name, say = [talk.open]},
-				{do = "convoy", from = {lane = [from, to], t = 0.52}, to = {lane = [from, to], t = 0.86}, spec = {name = who + " Freight", escort = 1 + tier / 2, tag = &"job_convoy", speed = 0.45, skill = skill},
+				{do = "convoy", lane = [from, to], start = 0.5, stop = 0.86, spec = {name = who + " Freight", escorts = 1 + tier / 2, crates = 3 + tier / 2, tag = &"job_convoy", speed = 0.45, skill = skill},
 					alarm = 0.6 + 0.3 * tier, text = "Shoot the freighter's engines out", late = "It made port", spotted = [["dispatch", "Freighter in the lane is calling for help. Loudly."]]},
 				{do = "crates", at = {last = true, offset = Vector3(0, -30, 90)}, n = 3 + tier / 2, label = "Cargo", loot = pay, text = "Tractor in the cargo  {n}/{total}"},
 				{do = "escape", island = from, far = 1e9, text = "Lose the patrol, or outrun it to a pad"},
