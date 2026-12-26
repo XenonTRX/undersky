@@ -102,6 +102,7 @@ var _rattle := 0.0                  ## 0..1 knocked loose by a hit, tyres and st
 var _kick := 0.0                    ## s left of the first punch of nitrous
 var _shift := 0.0
 var _flip_t := 0.0
+var _still_t := 0.0
 var _air_t := 0.0
 var _gadget_was := false
 var _promoted := 0.0                ## s of full simulation left on a simple car that was hit
@@ -241,7 +242,9 @@ func _sim(dt: float) -> void:
 		v = _on_struck(struck, v)
 	var thr := input.throttle
 	var brk := input.brake
-	if thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01:
+	var still := thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01
+	_still_t = _still_t + dt if still else 0.0
+	if _still_t > 0.6:                 # long enough that the springs have settled, not just the top of a bounce
 		# Parked: hold still and let the body sleep instead of integrating noise.
 		if not sleeping:
 			linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO

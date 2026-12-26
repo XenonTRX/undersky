@@ -258,6 +258,34 @@ func test_lands_on_its_wheels_and_rights_itself() -> Array:
 	return bad
 
 
+## Wheels once went missing in the chase view without anything failing, so: four of them, visible, tyre on the road.
+func test_every_player_car_stands_on_four_visible_wheels() -> Array:
+	var bad := []
+	_open()
+	var cars: Array[Car] = []
+	for id: StringName in get_node("/root/Db").player_cars():
+		cars.append(_car(id, cars.size() * 12.0))
+	await _step(150)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for c in cars:
+		var who: StringName = c.build.id
+		var wheels := CarLook.wheels(c.model)
+		if wheels.size() != 4: bad.append("%s has %d wheels" % [who, wheels.size()])
+		for w: MeshInstance3D in wheels:
+			if w.mesh == null or not w.is_visible_in_tree() or w.layers == 0 or w.transparency > 0.0:
+				bad.append("%s %s is not visible" % [who, w.name])
+				continue
+			var box := w.global_transform * w.mesh.get_aabb()
+			var at := box.get_center() - c.global_position
+			if box.size.y < 0.6 or box.size.y > 1.1: bad.append("%s %s is %.2f m tall" % [who, w.name, box.size.y])
+			if absf(box.position.y) > 0.05: bad.append("%s %s floats %.2f m off the road" % [who, w.name, box.position.y])
+			if absf(at.x) < 0.6 or absf(at.x) > 1.1 or absf(at.z) < 1.0 or absf(at.z) > 1.8: bad.append("%s %s sits at %s" % [who, w.name, at])
+		if absf(c.global_position.y) > 0.04: bad.append("%s rides %.2f m off its springs" % [who, c.global_position.y])
+	await _close()
+	return bad
+
+
 func test_look_applies_without_a_physics_car() -> Array:
 	var bad := []
 	var root := ModelLib.instance("res://assets/models/cars/stray.glb", Vector3.ONE)
