@@ -57,7 +57,7 @@ func roads() -> void:
 	net.path(N.call(["w", Vector2(-782, 130), Vector2(-748, 264), "sw"]), &"street", 16.0)
 	net.path(N.call(["n", Vector2(110, -756), Vector2(-120, -768), "n2"]), &"street", 16.0)
 	# over the slag, once in each direction
-	jump_road(n.k1, [], Vector2(8, 200), 4.0, 12.0, 45.0)
+	jump_road(n.k1, [], Vector2(-9, 200), 7.0, 12.0, 45.0, &"alley", {curl = 3.0})
 	jump_road(n.k2, [], Vector2(22, 462), 4.0, 12.0, 45.0)
 
 

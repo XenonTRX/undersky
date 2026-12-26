@@ -63,7 +63,7 @@ func roads() -> void:
 	net.path([ks[0], ks[1], ks[2], ks[3], ks[0]], &"street", 14.0, {r = 60.0})
 	for u: Array in [[7, -45.0, 0], [3, 135.0, 2]]:
 		var a: float = u[1]
-		net.path([inn[u[0]], v3(polar(262, a + 17), 14.5), v3(polar(236, a + 45), 22.0), v3(polar(214, a + 74), 29.0), v3(polar(176, a + 98), 35.5), ks[u[2]]], &"street", 13.0, {r = 48.0, lift = 6.0, line = false})
+		net.path([inn[u[0]], v3(polar(262, a + 17), 14.5), v3(polar(236, a + 45), 22.0), v3(polar(214, a + 74), 29.0), v3(polar(176, a + 98), 35.5), ks[u[2]]], &"street", 13.0, {r = 54.0, lift = 6.0, line = false})
 	# through breaches in the inner wall, down onto the outer bailey
 	jump_road(b_east, [], Vector2(410, BREACH), 3.0, 12.0, 60.0); jump_road(b_west, [], Vector2(-410, -BREACH), 3.0, 12.0, 60.0)
 

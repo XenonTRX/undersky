@@ -83,6 +83,7 @@ func _ribbon(r: RoadNet.Road) -> void:
 		surf.vert(c - rt * (hw + 0.35) + ku, (up + out * 0.35).normalized(), walk_c, Vector2(-hw - 0.35, s), t2)
 		surf.vert(c - rt * hw, (up + out * 0.35).normalized(), walk_c, Vector2(-hw, s), t2)
 		surf.vert(c - rt * hw, up, road_c, Vector2(-hw, s), t2)
+		for m: float in [-0.5, 0.0, 0.5]: surf.vert(c + rt * hw * m, up, road_c, Vector2(hw * m, s), t2) # narrow strips: a wide quad humps where the bank changes
 		surf.vert(c + rt * hw, up, road_c, Vector2(hw, s), t2)
 		surf.vert(c + rt * hw, (up - out * 0.35).normalized(), walk_c, Vector2(hw, s), t2)
 		surf.vert(c + rt * (hw + 0.35) + ku, (up - out * 0.35).normalized(), walk_c, Vector2(hw + 0.35, s), t2)
@@ -94,8 +95,8 @@ func _ribbon(r: RoadNet.Road) -> void:
 			surf.vert(c - rt * W + skirt, Vector3.DOWN, side_c, Vector2(-W, s), t2)
 			surf.vert(c + rt * W + skirt, Vector3.DOWN, side_c, Vector2(W, s), t2)
 		if prev >= 0:
-			for j in range(0, 14, 2): surf.quad(i + j, i + j + 1, prev + j + 1, prev + j)
-			if air and i - prev == 16: surf.quad(prev + 14, prev + 15, i + 15, i + 14)
+			for j: int in [0, 2, 4, 6, 7, 8, 9, 11, 13, 15]: surf.quad(i + j, i + j + 1, prev + j + 1, prev + j)
+			if air and i - prev == 19: surf.quad(prev + 17, prev + 18, i + 18, i + 17)
 		prev = i
 
 

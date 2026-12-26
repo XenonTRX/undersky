@@ -83,6 +83,9 @@ func prop(n: StringName, t: Transform3D, tint: Color = Color.WHITE, solid: bool 
 
 func solid_piece(n: StringName, t: Transform3D) -> void:
 	var p: Dictionary = IslandKit.pieces[n]; var s: Vector3 = p.size
+	if n in [&"tree_a", &"tree_b"]: # only the trunk stops a car
+		boxes.append([t * Transform3D(Basis.IDENTITY, Vector3.UP * 1.5), Vector3(0.6, 3.0, 0.6)])
+		return
 	boxes.append([Transform3D(t.basis.orthonormalized(), t * (p.offset + Vector3.UP * s.y * 0.5)), s * t.basis.get_scale()])
 
 
@@ -539,8 +542,8 @@ func scatter(n: StringName, count: int, where: Callable, scales: Array, tints: A
 	for i in count:
 		var x := rng.randf_range(-half, half); var z := rng.randf_range(-half, half); var k := rng.randf_range(scales[0], scales[1]); var yaw := rng.randf() * TAU
 		var c: Color = tints[rng.randi() % tints.size()]
-		if land.inside(x, z) < 8.0 or land.clear_at(x, z) < clear or not where.call(x, z): continue
-		var s := IslandKit.size(n) * k; var foot := minf(maxf(s.x, s.z), 3.0)
+		var s := IslandKit.size(n) * k; var foot := 1.0 if n in [&"tree_a", &"tree_b"] else maxf(s.x, s.z)
+		if land.inside(x, z) < 8.0 or land.clear_at(x, z) < clear + foot * 0.7 or not where.call(x, z): continue
 		if not is_free({c = Vector2(x, z), right = Vector2.RIGHT, back = Vector2.DOWN, w = foot, d = foot}, 0.5): continue
 		prop(n, on_ground(x, z, yaw, k, 0.15), c, solid)
 

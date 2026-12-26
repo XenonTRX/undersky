@@ -90,7 +90,7 @@ func jump_road(from: int, bend: Array, lip: Vector2, up: float, width: float, ga
 
 ## The far half of a broken bridge: a deck that reaches out and stops.
 func landing_road(from: int, lip: Vector2, up: float, width: float, kind: StringName = &"alley") -> void:
-	_stub(from, [], lip, up, width, kind, {ghost = true, curl = 1.0, rail = &"none", lift = 3.0, lamps = 0.0, marks = 0.0, suspended = false})
+	_stub(from, [], lip, up, width, kind, {ghost = true, curl = 1.0, vr = 140.0, rail = &"none", lift = 3.0, lamps = 0.0, marks = 0.0, suspended = false})
 
 
 func _stub(from: int, bend: Array, lip: Vector2, up: float, width: float, kind: StringName, o: Dictionary) -> RoadNet.Road:

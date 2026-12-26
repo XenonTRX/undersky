@@ -8,7 +8,7 @@ const R1 := 322.0
 const R2 := 552.0
 const R25 := 708.0
 const R3 := 868.0
-const TIER := 30.0
+const TIER := 26.5
 const SWIRL := [0.0, 30.0, 56.0, 72.0, 88.0] ## how far a boulevard has turned at each ring, degrees
 const SPUR := -1.213 ## direction of the shoulder the expressway tunnels through
 
@@ -30,7 +30,7 @@ func roads() -> void:
 		var out := []
 		for i in count: var p := polar(rad, off + 360.0 * i / count); out.append(net.node(p.x, p.y, h))
 		return out
-	var a0: Array = ring.call(R0, 4, SWIRL[0], 45.0); var a1: Array = ring.call(R1, 16, SWIRL[1], NAN); var a2: Array = ring.call(R2, 16, SWIRL[2], NAN)
+	var a0: Array = ring.call(R0, 4, SWIRL[0], 38.0); var a1: Array = ring.call(R1, 16, SWIRL[1], NAN); var a2: Array = ring.call(R2, 16, SWIRL[2], NAN)
 	var a25: Array = ring.call(R25, 16, SWIRL[3], NAN); var a3: Array = ring.call(R3, 8, SWIRL[4], -15.0)
 	var loop := func(a: Array) -> Array: var o := a.duplicate(); o.append(a[0]); return o
 	# the expressway, with the two nodes where the Halo leaves and returns
@@ -49,7 +49,7 @@ func roads() -> void:
 	for i in 8:
 		var p: Array = [a1[i * 2], a2[i * 2], a25[i * 2], a3[i]]
 		if i % 2 == 0: p.push_front(a0[i / 2])
-		net.path(p, &"street", 20.0 if i % 2 == 0 else 16.0, {grade = 0.2, r = 70.0})
+		net.path(p, &"street", 20.0 if i % 2 == 0 else 16.0, {grade = 0.24, vr = 70.0, r = 70.0})
 		net.path([a1[i * 2 + 1], a2[i * 2 + 1], a25[i * 2 + 1]], &"alley", 9.0, {r = 60.0})
 	# the Halo
 	var q := func(rad: float, deg: float, h: float) -> Vector3: return v3(polar(rad, deg), h)
