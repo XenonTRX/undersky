@@ -43,10 +43,14 @@ func push(s: MenuScreen, ctx: Dictionary = {}, instant: bool = false) -> void:
 	move_child(_toasts, -1)
 	s.enter(instant)
 	if screens.size() > 1 and not s is AskScreen: # gone once the new one has faded in over it
-		var under := screens[-2]
-		get_tree().create_timer(MenuKit.MOVE_TIME, true, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(under) and top() != under and top() == s: under.visible = false)
+		get_tree().create_timer(MenuKit.MOVE_TIME, true, false, true).timeout.connect(_hide_under.bind(screens[-2].get_instance_id(), s.get_instance_id()))
 	changed.emit()
+
+
+## By id, because either screen may be gone before the timer rings.
+func _hide_under(under: int, over: int) -> void:
+	if is_instance_id_valid(under) and top() and top().get_instance_id() == over:
+		(instance_from_id(under) as MenuScreen).visible = false
 
 
 ## Closes s and anything above it.
