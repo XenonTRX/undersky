@@ -51,7 +51,7 @@ static func apply(root: Node3D, build: Dictionary) -> void:
 	root.set_meta(&"rear_lights", rear)
 	root.set_meta(&"front_lights", front)
 	set_lights(root, true, false)
-	_fit_wheels(root, int(build.get("rim", 0)), build.get("rim_color", Color.WHITE))
+	_fit_wheels(root, build)
 	_fit_neon(root, build, frame)
 
 
@@ -146,7 +146,7 @@ static func rim_metal(c: Color) -> StandardMaterial3D:
 
 
 # ------------------------------------------------------------------ wheels
-static func _fit_wheels(root: Node3D, rim: int, color: Color) -> void:
+static func _fit_wheels(root: Node3D, build: Dictionary) -> void:
 	var holder := root.get_node_or_null(^"Wheels") as Node3D
 	if holder == null:
 		holder = Node3D.new(); holder.name = "Wheels"
@@ -154,16 +154,19 @@ static func _fit_wheels(root: Node3D, rim: int, color: Color) -> void:
 		for i in 4:
 			var w := MeshInstance3D.new(); w.name = "spin_%d" % i
 			holder.add_child(w)
-	var mesh := rim_mesh(rim)
-	var metal := rim_metal(color)
+	var mesh := rim_mesh(int(build.get("rim", 0)))
+	var metal := rim_metal(build.get("rim_color", Color.WHITE))
+	var ring := glow(build.get("neon", Color.CYAN), 4.0 if build.get("neon_on", false) else 0.0)
 	var at := hubs(root)
 	for i in 4:
 		var w := holder.get_child(i) as MeshInstance3D
 		w.mesh = mesh
 		for s in mesh.get_surface_count():
 			var m := mesh.surface_get_material(s)
-			if m and not m.resource_name.begins_with("Rubber") and not m.resource_name.begins_with("Trim"):
-				w.set_surface_override_material(s, metal)
+			match m.resource_name.get_slice(".", 0) if m else "":
+				"Metal", "Paint": w.set_surface_override_material(s, metal)
+				"Glow": w.set_surface_override_material(s, ring)
+				_: w.set_surface_override_material(s, null)     # brakes and tyres keep their own; also clears a previous rim's
 		w.transform = wheel_pose(at[i], 0.0, 0.0, 0.0)
 
 
