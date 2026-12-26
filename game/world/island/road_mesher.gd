@@ -333,6 +333,7 @@ func _tunnel(r: RoadNet.Road) -> void:
 					var c := glow(concrete.lerp(Color(0.5, 0.42, 0.36), 0.4), 0.07) # stands in for bounced light
 					if k == 1: c = glow(key, 0.6)
 					elif k == cur.size() - 3: c = glow(accent, 0.6)
+					elif q % 4 == 0: c = c.darkened(0.45); c.a = 0.97 # ribs, so that speed shows in here
 					hard.face(prev[k], prev[k + 1], cur[k + 1], cur[k], c)
 				if q % 3 == 1:
 					for u: float in [-r.width * 0.25, r.width * 0.25]:

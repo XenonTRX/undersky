@@ -32,7 +32,8 @@ void fragment() {
 			float lane = abs(fract(a / 3.6) - 0.5) * 2.0;
 			col *= 0.86 + 0.18 * smoothstep(0.1, 0.8, lane);
 		}
-		puddle = smoothstep(0.53, 0.66, big.r * 0.62 + mid.r * 0.42) * wetness;
+		float edge = min(px * 0.16, 0.12); // puddle edges soften as they shrink on screen
+		puddle = smoothstep(0.53 - edge, 0.66 + edge, big.r * 0.62 + mid.r * 0.42) * wetness;
 		rough = mix(0.36, 0.26, big.g);
 		float g = code.g;
 		if (g > 0.9) {

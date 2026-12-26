@@ -6,9 +6,9 @@ extends RefCounted
 const CHUNK := 300.0
 ## Draw distance per piece; 0 = always visible and batched for the whole island.
 const RANGE := {&"cone": 220.0, &"crate": 320.0, &"bench": 260.0, &"barrier": 420.0, &"traffic_light": 520.0, &"street_lamp": 700.0, &"container": 1300.0,
-	&"tree_a": 1300.0, &"tree_b": 1300.0, &"rock_a": 1000.0, &"rock_b": 1200.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1000.0, &"stilt_house": 2600.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0,
+	&"tree_a": 800.0, &"tree_b": 3600.0, &"rock_a": 1000.0, &"rock_b": 1200.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1000.0, &"stilt_house": 2600.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0,
 	&"garage_building": 1800.0, &"police_station": 0.0, &"vault_building": 0.0, &"fortress_wall": 0.0, &"fortress_tower": 0.0, &"bridge_pylon": 0.0, &"gantry": 0.0}
-const MODEL_RANGE := 750.0
+const MODEL_RANGE := 600.0
 const WIN_OFFICE := 0.0
 const WIN_RIBBON := 1.0
 const WIN_GLASS := 2.0
@@ -314,7 +314,9 @@ func mass(t: Transform3D, w: float, d: float, h: float, st: Dictionary, found: f
 				for i in maxi(int(w / 11.0), 1):
 					var x := (i - (maxi(int(w / 11.0), 1) - 1) * 0.5) * 11.0
 					var open := rng.randf() < 0.45
-					hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.05), Vector3(6.0, 5.0, 0.2), RoadMesher.glow(Color(1, 0.74, 0.42), 0.35) if open else Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55))
+					var up_by := rng.randf_range(1.6, 3.4) if open else 0.0 # a roller door, left part way up
+					hard_box(t, Vector3(x, 0.1 + up_by, -d * 0.5 - 0.05), Vector3(6.0, 5.0 - up_by, 0.2), Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55))
+					if open: hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.03), Vector3(6.0, up_by, 0.1), RoadMesher.glow(Color(1, 0.56, 0.22), 0.26))
 					if open: glow(t * Vector3(x, 0, -d * 0.5 - 4.0), Color(1, 0.7, 0.4), 12.0)
 		&"factory":
 			part(&"box", t, Vector3.ZERO, Vector3(w, h, d), tint, WIN_PLANT, lit, (CROWN | alt) if neon else 0, found)
@@ -406,7 +408,7 @@ func dress(lot: Dictionary) -> void:
 			glow(t.origin, Color(0.25, 0.45, 1.0), 24.0)
 		&"vault":
 			var m := _landmark(&"vault_building", lot, t, a)
-			text(plan.vault_name(), m * Transform3D(Basis.IDENTITY, Vector3(0, 21.5, -17.2)), 1.7, a)
+			text(plan.vault_name(), m * Transform3D(Basis.IDENTITY, Vector3(0, 27.0, -9.2)), 2.4, a)
 			glow(t.origin, Color(1, 0.8, 0.45), 20.0)
 		&"jobs":
 			var d := 13.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 0.5))

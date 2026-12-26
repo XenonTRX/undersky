@@ -219,7 +219,7 @@ func _materials(pos: Vector3) -> Dictionary:
 		m.set_shader_parameter(&"glow_map", glow); m.set_shader_parameter(&"noise_map", IslandKit.noise)
 		m.set_shader_parameter(&"isl_pos", pos); m.set_shader_parameter(&"glow_half", glow_half)
 		m.set_shader_parameter(&"key", plan.key); m.set_shader_parameter(&"accent", plan.accent)
-		if k == &"model":
+		if k in [&"model", &"building"]:
 			for a: StringName in IslandKit.atlases: m.set_shader_parameter(a, IslandKit.atlases[a])
 			m.set_shader_parameter(&"lamp_tint", Vector3(city.lamp_color.r, city.lamp_color.g, city.lamp_color.b))
 		for p: StringName in plan.look: m.set_shader_parameter(p, plan.look[p])
