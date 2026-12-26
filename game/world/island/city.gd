@@ -6,9 +6,10 @@ extends RefCounted
 const CHUNK := 300.0
 ## Draw distance per piece; 0 = always visible and batched for the whole island.
 const RANGE := {&"cone": 220.0, &"crate": 320.0, &"bench": 260.0, &"barrier": 420.0, &"traffic_light": 520.0, &"street_lamp": 700.0, &"container": 1300.0,
-	&"tree_a": 800.0, &"tree_b": 3600.0, &"rock_a": 1000.0, &"rock_b": 1200.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1000.0, &"stilt_house": 2600.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0,
+	&"tree_a": 600.0, &"tree_b": 3600.0, &"rock_a": 1000.0, &"rock_b": 1200.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1000.0, &"stilt_house": 2600.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0,
 	&"garage_building": 1800.0, &"police_station": 0.0, &"vault_building": 0.0, &"fortress_wall": 0.0, &"fortress_tower": 0.0, &"bridge_pylon": 0.0, &"gantry": 0.0}
 const MODEL_RANGE := 600.0
+const SHADE := {&"tower_a": Vector2(0.5, 0.86), &"tower_b": Vector2(0.6, 0.62), &"tower_c": Vector2(0.62, 0.95), &"factory_a": Vector2(0.7, 0.34)} ## share of width and height
 const WIN_OFFICE := 0.0
 const WIN_RIBBON := 1.0
 const WIN_GLASS := 2.0
@@ -258,10 +259,11 @@ func erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: fl
 		var neon := plan.key if rng.randf() < 0.6 else plan.accent
 		var m := Transform3D(Basis(t.basis.x * pk.scale, t.basis.y * pk.tall, t.basis.z * pk.scale), t * (-(p.offset as Vector3) * pk.scale))
 		var tint: Color = (st.tints as Array)[rng.randi() % st.tints.size()]; tint = tint * rng.randf_range(0.85, 1.3); tint.a = 1.0
-		var info := {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}; var stepped: bool = pk.model in [&"tower_a", &"tower_b", &"factory_a"]
-		if not stepped: # box-like: a slightly thinner box throws its shadow, for 10 triangles instead of 1800 per cascade
-			info.proxy = true
-			put([&"shade", _chunk(t.origin)], {shape = &"box", mat = &"building", range = MODEL_RANGE, shadow = true, at = _chunk(t.origin)}, t * Transform3D(Basis.from_scale(Vector3(pk.w * 0.84, pk.h * 0.95, pk.d * 0.84)), Vector3.ZERO), Color.WHITE, Color(0, 0, 0, 0))
+		var info := {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}
+		# A plain box inside the walls throws the shadow, for 10 triangles instead of 2000 per cascade. It has to stay
+		# within the narrowest tier, or it would shade the model's own walls.
+		var fit: Vector2 = SHADE.get(pk.model, Vector2(0.84, 0.95)); info.proxy = true
+		put([&"shade", _chunk(t.origin)], {shape = &"box", mat = &"building", range = MODEL_RANGE, shadow = true, at = _chunk(t.origin)}, t * Transform3D(Basis.from_scale(Vector3(pk.w * fit.x, pk.h * fit.y, pk.d * fit.x)), Vector3.ZERO), Color.WHITE, Color(0, 0, 0, 0))
 		put([pk.model, _chunk(t.origin)], info, m, tint, Color(_seed, neon.r, neon.g, neon.b))
 		part(&"box", t, Vector3.ZERO, Vector3(pk.w * 0.94, pk.h * 0.94, pk.d * 0.94), tint, st.win, st.lit, CROWN | (ALT if neon == plan.accent else 0) if pk.h > 30.0 else 0, found, true)
 		part(&"box", t, Vector3(0, -0.02, 0), Vector3(pk.w * 0.98, 0.02, pk.d * 0.98), tint * 0.8, BLANK, 0.0, 0, found)
