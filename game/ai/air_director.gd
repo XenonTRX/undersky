@@ -54,16 +54,20 @@ var _wrecks: Array = []            ## [time to remove, id]
 var _drifters: Array[int] = []     ## robbed freighters nobody has cleaned up
 var _offence: Dictionary = {}      ## victim id -> damage done by crew
 var _heat_was := 0
-var _open := false
+var _surveyed := false
+var _open := false                 ## the lanes are open for business
 
 
 func _enter_tree() -> void: instance = self
 func _exit_tree() -> void:
-	if map: map.finish()
+	if map:
+		map.finish()
+		traffic.finish()
 	if instance == self: instance = null
 
 
 func _ready() -> void:
+	process_physics_priority = -50 # orders first, then the ships obey them
 	chatter = AirChatter.new()
 	Events.entity_destroyed.connect(_on_destroyed)
 	Events.entity_damaged.connect(_on_damaged)
@@ -129,7 +133,9 @@ func _look() -> void:
 
 
 func _housekeeping(dt: float) -> void:
-	if not _open and map.ready():
+	if not _surveyed and map.ready() and Game.world:
+		_surveyed = true
+		await traffic.survey()
 		_open = true
 		if ambient: traffic.open()
 	for k in range(_wrecks.size() - 1, -1, -1):
@@ -262,20 +268,17 @@ func spawn_group(spec: Dictionary) -> Array[int]:
 
 func convoy(from_island: StringName, to_island: StringName, spec: Dictionary = {}) -> int:
 	if not Net.is_host(): return 0
-	if not _open: # asked for in the first seconds of a world: wait for the map
+	if traffic.berths.is_empty(): # asked for in the first seconds of a world: do not wait for the worker
 		map.finish()
-		_open = true
-		if ambient: traffic.open()
-	if not traffic.berths.has(from_island):
 		for id: StringName in Db.ISLANDS: traffic.berths[id] = traffic._find_berths(id)
 	var t := SkyTraffic.Trip.new()
 	t.kind = &"freighter"
 	t.pinned = true
 	t.spec = spec.duplicate()
 	if not traffic.plan(t, from_island, to_island): # every berth taken: throw somebody out of one
-		for b: SkyTraffic.Berth in traffic.berths[from_island] + traffic.berths[to_island]:
+		for b: SkyTraffic.Berth in traffic.berths[to_island]:
 			if b.taken and b.taken.ship_id == 0: b.taken = null
-		if not traffic.plan(t, from_island, to_island): return 0
+		if not traffic.plan(t, from_island, to_island, false): return 0
 	t.s = clampf(float(spec.get("start", 0.12)), 0.0, 0.9) * t.length
 	traffic.trips.append(t)
 	return traffic.materialise(t)

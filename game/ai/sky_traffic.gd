@@ -13,6 +13,7 @@ const KEEP := 900.0            ## and this much further before they stop being s
 const LANE_OFFSET := 34.0      ## keep right of the centre line
 const DWELL := Vector2(14.0, 30.0)
 const BERTHS := 5
+const CLEAN := 14000.0         ## route cost below which nothing is touched and every bend can be flown
 
 class Trip:
 	var kind: StringName
@@ -27,6 +28,7 @@ class Trip:
 	var ship_id := 0           ## 0 while it is only a number
 	var guards: AirSquad
 	var berth: Berth
+	var nose := Vector3.ZERO   ## which way it lies at that berth
 	var pinned := false
 	var done := 0              ## trips completed
 	var spec: Dictionary = {}
@@ -47,6 +49,8 @@ class Berth:
 var sky: AirDirector
 var trips: Array[Trip] = []
 var berths: Dictionary = {}    ## island -> Array[Berth]
+var routes: Dictionary = {}    ## [from, to] -> Array, see _survey
+var _task := -1
 var _rng := RandomNumberGenerator.new()
 
 
@@ -55,9 +59,29 @@ func _init(director: AirDirector) -> void:
 	_rng.randomize()
 
 
-## Needs the air map, so it happens a moment after the world is up.
-func open() -> void:
+## Needs the air map, so it happens a moment after the world is up; the routes take a worker another moment.
+func survey() -> void:
 	for id: StringName in Db.ISLANDS: berths[id] = _find_berths(id)
+	var ways: Array = []
+	for l: Array in SkyLanes.LANES:
+		ways.append([l[0], l[1]]); ways.append([l[1], l[0]])
+	var found: Array = []
+	found.resize(ways.size())
+	_task = WorkerThreadPool.add_group_task(func(i: int) -> void: found[i] = _survey(ways[i][0], ways[i][1]), ways.size(), 3, false, "Air routes")
+	while not WorkerThreadPool.is_group_task_completed(_task):
+		await sky.get_tree().process_frame
+		if not is_instance_valid(sky) or not sky.is_inside_tree() or _task < 0: return
+	finish()
+	for i in ways.size(): routes[ways[i]] = found[i]
+
+
+func finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_task)
+		_task = -1
+
+
+func open() -> void:
 	for k in FERRIES + FREIGHTERS:
 		var t := Trip.new()
 		t.kind = &"ferry" if k < FERRIES else &"freighter"
@@ -125,16 +149,6 @@ func _clear(p: Vector3, along: Vector3) -> bool:
 	return true
 
 
-func _free_berth(id: StringName, toward: Vector3) -> Berth:
-	var best: Berth = null
-	var score := INF
-	for b: Berth in berths.get(id, []):
-		if b.taken: continue
-		var v := b.pos.distance_to(toward) + _rng.randf() * 300.0
-		if v < score: score = v; best = b
-	return best
-
-
 # ------------------------------------------------------------------ trips
 ## Lanes this kind of traffic uses, starting from an island if given: [from, to].
 func _pick_lane(from: StringName, kind: StringName) -> Array:
@@ -171,53 +185,110 @@ func lane_points(from: StringName, to: StringName) -> PackedVector3Array:
 	return PackedVector3Array([Db.ISLANDS[from].pos + Vector3.UP * 500.0, Db.ISLANDS[to].pos + Vector3.UP * 500.0])
 
 
-## Lays out t's curve from where it is (its berth) to the next one. False if there is nowhere to go.
-func plan(t: Trip, from: StringName, to: StringName) -> bool:
+## Every sensible way from a berth on one island to a berth on the other, worked out once on a worker thread:
+## [cost, from berth, nose at departure, to berth, curve], cheapest first.
+func _survey(from: StringName, to: StringName) -> Array:
+	var out: Array = []
 	var pts := lane_points(from, to)
-	t.from = from; t.to = to; t.s = 0.0
+	for a: Berth in berths[from]:
+		for b: Berth in berths[to]:
+			for sa: float in [1.0, -1.0]:
+				for sb: float in [1.0, -1.0]:
+					# Stand off from the quay before turning away, like any ship.
+					var a1 := a.pos + a.dir * sa * 210.0 + a.out * 130.0
+					var b1 := b.pos - b.dir * sb * 230.0 + b.out * 130.0
+					var all := PackedVector3Array([a.pos, a1])
+					all.append_array(around(from, a1, pts[0]))
+					var lane := all.size()
+					all.append_array(pts)
+					all.append_array(around(to, pts[-1], b1))
+					all.append(b1)
+					all.append(b.pos)
+					var c := _smooth(all, (a.dir * sa + a.out * 0.2).normalized(), (b.dir * sb - b.out * 0.12).normalized(), lane, lane + pts.size() - 1)
+					out.append([_trouble(c) * 20000.0 + c.get_baked_length() + _kinks(c) * 6000.0, a, a.dir * sa, b, c])
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	return out
+
+
+func _routes(from: StringName, to: StringName) -> Array:
+	var key := [from, to]
+	if not routes.has(key): routes[key] = _survey(from, to)
+	return routes[key]
+
+
+## Books t the best way from its berth (or any) on one island to a free berth on the other. False if there is none.
+func plan(t: Trip, from: StringName, to: StringName, picky: bool = true) -> bool:
 	if t.kind == &"patrol":
-		t.curve = _smooth(pts, Vector3.ZERO, Vector3.ZERO)
+		t.from = from; t.to = to; t.s = 0.0
+		var pts := lane_points(from, to)
+		t.curve = _smooth(pts, Vector3.ZERO, Vector3.ZERO, 0, pts.size() - 1)
 		t.length = t.curve.get_baked_length()
 		return true
-	var a := t.berth
-	if a == null or a.island != from:
-		a = _free_berth(from, pts[0])
-	var b := _free_berth(to, pts[-1])
-	if a == null or b == null:
-		return false
+	var here := t.berth if t.berth and t.berth.island == from else null
+	var good: Array = []
+	for r: Array in _routes(from, to):
+		if picky and r[0] > CLEAN: break
+		if r[3].taken and r[3] != here or here and r[1] != here: continue
+		if here and t.nose.dot(r[2]) < -0.1 and not good.is_empty(): continue # rather not turn on the spot
+		if not good.is_empty() and r[0] > good[0][0] + 4000.0: break
+		good.append(r)
+		if good.size() >= 5: break
+	if good.is_empty(): return false
+	t.from = from; t.to = to; t.s = 0.0
+	var pick: Array = good[_rng.randi() % good.size()]
 	if t.berth: t.berth.taken = null
-	t.berth = b
-	b.taken = t
-	pts.insert(0, a.pos)
-	pts.append(b.pos)
-	var best := INF
-	for sa: float in [1.0, -1.0]: # nose either way along the rim, whichever keeps the curve off the island
-		if a.dir.dot(t.spec.get("nose", Vector3.ZERO)) * sa < -0.1: continue # it cannot turn on the spot
-		for sb: float in [1.0, -1.0]:
-			var c := _smooth(pts, (a.dir * sa + a.out * 0.25).normalized(), (b.dir * sb - b.out * 0.12).normalized())
-			var bad := _trouble(c) * 1000.0 + c.get_baked_length()
-			if bad < best:
-				best = bad
-				t.curve = c
+	t.berth = pick[3]
+	t.berth.taken = t
+	t.curve = pick[4]
 	t.length = t.curve.get_baked_length()
-	t.spec.nose = t.heading(t.length)
+	t.nose = t.heading(t.length)
 	return true
 
 
-func _smooth(pts: PackedVector3Array, first: Vector3, last: Vector3) -> Curve3D:
+func _smooth(pts: PackedVector3Array, first: Vector3, last: Vector3, lane_a: int, lane_b: int) -> Curve3D:
 	var c := Curve3D.new()
 	c.bake_interval = 14.0
 	var n := pts.size()
 	for i in n:
 		var dir := first if i == 0 and first != Vector3.ZERO else last if i == n - 1 and last != Vector3.ZERO else Vector3.ZERO
 		if dir == Vector3.ZERO:
-			# Along the longer neighbouring leg: at the end of a lane that is the lane itself.
 			var before := pts[i] - pts[maxi(i - 1, 0)]; var after := pts[mini(i + 1, n - 1)] - pts[i]
-			dir = (before if before.length() > after.length() else after).normalized()
-			if absf(before.length() - after.length()) < 0.35 * (before + after).length(): dir = (before.normalized() + after.normalized()).normalized()
+			if i == lane_a: dir = after.normalized() # dead straight along the lane itself
+			elif i == lane_b: dir = before.normalized()
+			else: dir = (before.normalized() + after.normalized()).normalized()
 		var din := pts[i].distance_to(pts[maxi(i - 1, 0)]); var dout := pts[i].distance_to(pts[mini(i + 1, n - 1)])
 		c.add_point(pts[i], -dir * minf(din * 0.4, 420.0), dir * minf(dout * 0.4, 420.0))
 	return c
+
+
+## Way points round the outside of an island between two spots beside it, clear of the rim.
+func around(id: StringName, a: Vector3, b: Vector3) -> PackedVector3Array:
+	var h := sky.map.hull(id)
+	var a0 := atan2(a.z - h.mid.z, a.x - h.mid.x)
+	var turn := angle_difference(a0, atan2(b.z - h.mid.z, b.x - h.mid.x))
+	var out := PackedVector3Array()
+	var n := int(absf(turn) / 0.6)
+	for k in range(1, n + 1):
+		var f := float(k) / (n + 1)
+		var at := a0 + turn * f
+		var p := Vector3(h.mid.x + cos(at) * (h.radius + 330.0), lerpf(a.y, b.y, f), h.mid.z + sin(at) * (h.radius + 330.0))
+		while sky.map.blocked(p) and p.y < h.peak: p.y += 40.0 # an outlying rock: over the top
+		out.append(p)
+	return out
+
+
+## Places where the curve turns tighter than a ferry can.
+func _kinks(c: Curve3D) -> int:
+	var bad := 0
+	var l := c.get_baked_length()
+	var last := Vector3.ZERO
+	var s := 0.0
+	while s < l:
+		var dir := c.sample_baked(s).direction_to(c.sample_baked(minf(s + 40.0, l)))
+		if last != Vector3.ZERO and dir.dot(last) < 0.75: bad += 1
+		last = dir
+		s += 60.0 if s < 2500.0 or s > l - 2500.0 else 600.0
+	return bad
 
 
 ## How many stretches of the curve run through an island.
@@ -227,7 +298,7 @@ func _trouble(c: Curve3D) -> int:
 	var s := 0.0
 	while s < l:
 		if sky.map.blocked(c.sample_baked(s)): bad += 1
-		s += 35.0 if s < 1100.0 or s > l - 1100.0 else 200.0
+		s += 35.0 if s < 3500.0 or s > l - 3500.0 else 200.0
 	return bad
 
 
@@ -263,9 +334,10 @@ func _arrived(t: Trip, dt: float) -> void:
 	if t.pinned:
 		sky.on_convoy_home(t)
 		return
-	var next := _pick_lane(t.to, t.kind)
-	if not plan(t, next[0], next[1]):
-		t.dwell = 5.0 # no berth free at the far end: wait here
+	for k in 5:
+		var next := _pick_lane(t.to, t.kind)
+		if plan(t, next[0], next[1], k < 4): return
+	t.dwell = 5.0 # no berth free at the far end: wait here
 
 
 func materialise(t: Trip) -> int:
@@ -358,7 +430,6 @@ func _lost(t: Trip) -> void:
 		trips.erase(t)
 		return
 	var lane := _pick_lane(&"", t.kind)
-	t.spec.erase("nose")
 	if plan(t, lane[0], lane[1]): t.s = 0.0
 	t.dwell = 0.0
 

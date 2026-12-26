@@ -86,7 +86,13 @@ static func _solids(isl: Island) -> Dictionary:
 
 
 static func _fill(h: Hull, solids: Dictionary) -> void:
-	var n := h.n
+	var far := h.radius + 200.0 # the grid has to reach the outlying rocks too
+	for f: PackedVector3Array in solids.faces:
+		for i in range(0, f.size(), 3): far = maxf(far, maxf(absf(f[i].x), absf(f[i].z)))
+	var n := int(ceilf((far + CELL * 2.0) * 2.0 / CELL))
+	h.size = n * CELL
+	h.org = h.mid - Vector3(h.size * 0.5, 0, h.size * 0.5)
+	h.n = n
 	var top := PackedFloat32Array(); top.resize(n * n); top.fill(-1e9)
 	var low := PackedFloat32Array(); low.resize(n * n); low.fill(1e9)
 	var half := h.size * 0.5
