@@ -6,12 +6,12 @@ extends RefCounted
 ## w along the road, d away from it, focus = distance from the road's edge to the point of interest.
 const LOTS := {
 	&"pad": {w = 54.0, d = 84.0, focus = 56.0, slope = 0.035},
-	&"garage": {w = 26.0, d = 27.0, focus = 8.0, slope = 0.06},
+	&"garage": {w = 32.0, d = 34.0, focus = 8.0, slope = 0.06},
 	&"jobs": {w = 22.0, d = 24.0, focus = 7.0, slope = 0.07},
 	&"race_start": {w = 18.0, d = 11.0, focus = 5.0, slope = 0.07},
 	&"hideout": {w = 24.0, d = 26.0, focus = 14.0, slope = 0.09},
-	&"police": {w = 44.0, d = 38.0, focus = 9.0, slope = 0.06},
-	&"vault": {w = 38.0, d = 38.0, focus = 10.0, slope = 0.06},
+	&"police": {w = 42.0, d = 39.0, focus = 9.0, slope = 0.06},
+	&"vault": {w = 40.0, d = 48.0, focus = 11.0, slope = 0.06},
 	&"terminal": {w = 12.0, d = 11.0, focus = 5.0, slope = 0.09},
 	&"stash": {w = 13.0, d = 15.0, focus = 8.0, slope = 0.1},
 	&"truck_depot": {w = 56.0, d = 46.0, focus = 14.0, slope = 0.05},

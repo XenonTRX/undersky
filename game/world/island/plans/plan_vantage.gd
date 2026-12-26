@@ -133,7 +133,7 @@ func landmarks(c: IslandCity, m: RoadMesher) -> void:
 					var free := true
 					for lot in sites.lots: free = free and not IslandSites.overlap({c = Vector2(p.x, p.z), right = Vector2.RIGHT, back = Vector2.DOWN, w = 1.0, d = 1.0}, lot, 1.0)
 					for j in jumps: free = free and not IslandSites.overlap({c = Vector2(p.x, p.z), right = Vector2.RIGHT, back = Vector2.DOWN, w = 1.0, d = 1.0}, j.clear, 1.0)
-					if free: c.prop(&"tree_b", Transform3D(Basis(Vector3.UP, s), p).scaled_local(Vector3.ONE * 0.95), Color(0.12, 0.3, 0.26))
+					if free: c.prop(&"tree_a", Transform3D(Basis(Vector3.UP, s), p).scaled_local(Vector3.ONE * 0.95), Color(0.12, 0.3, 0.26))
 			s += 18.0
-	c.scatter(&"tree_b", 1500, func(x: float, z: float) -> bool: return _park(x, z) or x * x + z * z > 925.0 * 925.0, [0.8, 1.7], [Color(0.1, 0.28, 0.22), Color(0.14, 0.32, 0.3), Color(0.3, 0.5, 0.55)], true)
+	c.scatter(&"tree_a", 1500, func(x: float, z: float) -> bool: return _park(x, z) or x * x + z * z > 925.0 * 925.0, [0.8, 1.7], [Color(0.1, 0.28, 0.22), Color(0.14, 0.32, 0.3), Color(0.3, 0.5, 0.55)], true)
 	c.beams.append([Transform3D(Basis(Vector3.FORWARD, 0.5).scaled_local(Vector3(60, 900, 60)), Vector3(0, y + 240.0, 0)), Color(0.55, 0.85, 1.0, 0.5), 7.0])

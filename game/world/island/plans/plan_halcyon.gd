@@ -137,4 +137,5 @@ func landmarks(c: IslandCity, _m: RoadMesher) -> void:
 		if not free or net.clearance(p) < 15.0: continue
 		c.claim(rc)
 		c.prop(&"crane", IslandCity.rect_xform(rc, c.ground(p.x, p.y)))
+		c.beacon(IslandCity.rect_xform(rc, c.ground(p.x, p.y)) * Vector3(0, 47, 0), Color(1, 0.2, 0.12), 2.0, 0.5)
 		for sx: float in [-9.0, 9.0]: c.boxes.append([IslandCity.rect_xform(rc, c.ground(p.x, p.y)).translated_local(Vector3(sx, 17, 0)), Vector3(2.4, 34, 18)])

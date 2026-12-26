@@ -92,7 +92,7 @@ func compute() -> void:
 		if lot.kind == &"pad": mesher.overhang(lot, 3.2)
 	t = _lap(&"road mesh", t)
 	city = IslandCity.new(plan)
-	city.hard = mesher.hard
+	city.hard = mesher.hard; city.pylons = mesher.pylons
 	plan.landmarks(city, mesher)
 	city.fill()
 	t = _lap(&"city", t)
@@ -177,11 +177,10 @@ func commit(isl: Island) -> void:
 		var b: Dictionary = m[1]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = m[0]
-		if b.has("piece") and IslandKit.pieces[b.piece].model: pass # keeps the materials it was modelled with
-		else: mi.material_override = mats[b.mat]
+		mi.material_override = mats[b.mat]
 		mi.visibility_range_end = b.get("range", 0.0); mi.visibility_range_end_margin = 20.0 if b.get("range", 0.0) > 0.0 else 0.0
 		mi.visibility_range_begin = b.get("begin", 0.0)
-		if b.mat in [&"points", &"beam", &"sign"] or (b.get("range", 0.0) > 0.0 and b.range < 1000.0 and b.mat == &"prop"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if b.mat in [&"points", &"beam", &"sign"] or (b.get("range", 0.0) > 0.0 and b.range < 700.0): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		isl.add_child(mi)
 	for x: Array in city.texts:
 		var tm := TextMesh.new(); tm.text = x[0]; tm.font_size = 64; tm.pixel_size = float(x[2]) / 64.0; tm.depth = 0.16
@@ -210,12 +209,15 @@ func _show(isl: Island, n: StringName, mat: Material, begin: float, end: float, 
 func _materials(pos: Vector3) -> Dictionary:
 	var glow := ImageTexture.create_from_image(glow_image)
 	var out := {}
-	for k: StringName in [&"road", &"ground", &"rock", &"building", &"prop", &"hard", &"sign", &"points", &"beam", &"water", &"slag"]:
+	for k: StringName in [&"road", &"ground", &"rock", &"building", &"model", &"hard", &"sign", &"points", &"beam", &"water", &"slag"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://assets/shaders/island_%s.gdshader" % (&"prop" if k == &"hard" else k))
 		m.set_shader_parameter(&"glow_map", glow); m.set_shader_parameter(&"noise_map", IslandKit.noise)
 		m.set_shader_parameter(&"isl_pos", pos); m.set_shader_parameter(&"glow_half", glow_half)
 		m.set_shader_parameter(&"key", plan.key); m.set_shader_parameter(&"accent", plan.accent)
+		if k == &"model":
+			for a: StringName in IslandKit.atlases: m.set_shader_parameter(a, IslandKit.atlases[a])
+			m.set_shader_parameter(&"lamp_tint", Vector3(city.lamp_color.r, city.lamp_color.g, city.lamp_color.b))
 		for p: StringName in plan.look: m.set_shader_parameter(p, plan.look[p])
 		out[k] = m
 	return out

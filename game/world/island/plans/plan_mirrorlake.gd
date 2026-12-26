@@ -121,7 +121,7 @@ func strays(b: IslandBuilder) -> void: ring_of_rocks(b, 10, 22.0, 80.0)
 
 
 func landmarks(c: IslandCity, m: RoadMesher) -> void:
-	traffic_lights = false
+	traffic_lights = false; billboards = false
 	c.lamp_color = Color(1.0, 0.7, 0.5)
 	look = {rock_color = Color(0.12, 0.15, 0.16), top_color = Color(0.05, 0.09, 0.07), cliff_color = Color(0.15, 0.155, 0.17), dirt_color = Color(0.13, 0.1, 0.085)}
 	var w := MeshBuf.new(); var o := w.vert(Vector3(LAKE.x, LAKE_Y, LAKE.y), Vector3.UP)
@@ -140,8 +140,8 @@ func landmarks(c: IslandCity, m: RoadMesher) -> void:
 		m.hard.box(Transform3D(b, rd.point(hit.s, 0, 8.3)), Vector3(u * 2.0 + 4.5, 0.9, 1.2), red, Vector2.ZERO, true); m.hard.box(Transform3D(b, rd.point(hit.s, 0, 6.7)), Vector3(u * 2.0 + 1.0, 0.6, 0.8), red, Vector2.ZERO, true)
 		m.hard.box(Transform3D(b, rd.point(hit.s, 0, 9.2)), Vector3(u * 2.0 + 5.0, 0.25, 1.5), RoadMesher.glow(accent, 0.6), Vector2.ZERO, true)
 	var pink := [Color(0.85, 0.42, 0.58), Color(0.95, 0.55, 0.68), Color(0.7, 0.32, 0.5)]; var green := [Color(0.07, 0.17, 0.13), Color(0.09, 0.2, 0.14), Color(0.05, 0.13, 0.12)]
-	c.scatter(&"tree_b", 1500, func(x: float, z: float) -> bool: return Vector2(x, z).distance_to(LAKE) > LAKE_R + 32.0 and land.height_at(x, z) < 20.0 and noise.get_noise_2d(x * 2.0, z * 2.0) > -0.12, [0.8, 1.7], pink, true)
-	c.scatter(&"tree_a", 3600, func(x: float, z: float) -> bool: return Vector2(x, z).distance_to(LAKE) > LAKE_R + 40.0 and noise.get_noise_2d(x * 2.0 + 90.0, z * 2.0) > -0.05 and land.height_at(x, z) < 150.0, [0.9, 2.1], green, true)
+	c.scatter(&"tree_a", 1500, func(x: float, z: float) -> bool: return Vector2(x, z).distance_to(LAKE) > LAKE_R + 32.0 and land.height_at(x, z) < 20.0 and noise.get_noise_2d(x * 2.0, z * 2.0) > -0.12, [0.8, 1.7], pink, true)
+	c.scatter(&"tree_b", 3600, func(x: float, z: float) -> bool: return Vector2(x, z).distance_to(LAKE) > LAKE_R + 40.0 and noise.get_noise_2d(x * 2.0 + 90.0, z * 2.0) > -0.05 and land.height_at(x, z) < 150.0, [0.9, 2.1], green, true)
 	c.scatter(&"rock_b", 420, func(x: float, z: float) -> bool: return Vector2(x, z).distance_to(PEAK) < 420.0, [0.8, 3.2], [Color(0.17, 0.18, 0.2), Color(0.12, 0.13, 0.15)], true, 5.0)
 	for i in 26: # stones and floating lanterns in the mirror
 		var p := LAKE + polar(c.rng.randf_range(60.0, LAKE_R - 25.0), c.rng.randf() * 360.0)

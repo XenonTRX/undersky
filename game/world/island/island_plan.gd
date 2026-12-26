@@ -14,6 +14,7 @@ var net := RoadNet.new()
 var sites: IslandSites
 var noise := FastNoiseLite.new()
 var traffic_lights := true
+var billboards := true
 var look := {}               ## shader parameters that differ from the defaults
 var extra := {}              ## name -> MeshBuf of special surfaces (water, slag), not solid
 var extra_mat := {}          ## name -> material key

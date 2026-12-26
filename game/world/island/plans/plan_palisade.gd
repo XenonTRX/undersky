@@ -106,7 +106,7 @@ func strays(b: IslandBuilder) -> void: ring_of_rocks(b, 8, 16.0, 44.0)
 func landmarks(c: IslandCity, m: RoadMesher) -> void:
 	c.lamp_color = Color(0.72, 0.82, 1.0)
 	look = {rock_color = Color(0.12, 0.13, 0.18), top_color = Color(0.08, 0.08, 0.1), cliff_color = Color(0.15, 0.16, 0.2), asphalt_color = Color(0.05, 0.053, 0.066)}
-	_wall(c, m, 700.0, 20.0, 5.0); _wall(c, m, 397.0, 17.0, 4.0); _wall(c, m, 181.0, 13.0, 3.5)
+	_wall(c, 700.0, 19.0); _wall(c, 397.0, 17.0); _wall(c, 181.0, 13.0)
 	# the Keep
 	var t := Transform3D(Basis(Vector3.UP, PI / 8.0), Vector3(0, 36, 0)); var steel := Color(0.17, 0.2, 0.28)
 	c.block(t, 96.0, 96.0, 30.0, steel, IslandCity.WIN_SLIT, 0.7, IslandCity.CROWN, 3.0, &"cut")
@@ -128,31 +128,50 @@ func landmarks(c: IslandCity, m: RoadMesher) -> void:
 		if free: c.claim(rc); c.prop(&"radar_dish", c.on_ground(p.x, p.y, c.rng.randf() * TAU), Color.WHITE, true)
 
 
-## Octagonal curtain wall. Opens wherever a road, a lot or a jump comes through, with towers flanking the gap.
-func _wall(c: IslandCity, m: RoadMesher, ap: float, h: float, thick: float) -> void:
-	var col := Color(0.2, 0.22, 0.28); var strip := RoadMesher.glow(key, 0.75)
+## Octagonal curtain wall from the fortress kit. Opens wherever a road, a lot or a jump comes through: towers flank
+## the gap, and roads narrow enough get a gatehouse overhead.
+func _wall(c: IslandCity, ap: float, h: float) -> void:
+	const CELL := 6.0
 	for k in 8:
-		var a := corner(ap, k - 1.0); var b := corner(ap, k); var n := roundi(a.distance_to(b) / 12.0)
-		var dir := (b - a).normalized(); var out := side(1.0, k); var foot := side(ap - 14.0, k); var y0 := height(foot.x, foot.y)
-		var d3 := Vector3(dir.x, 0, dir.y); var bs := Basis(d3, Vector3.UP, d3.cross(Vector3.UP)); var len := a.distance_to(b) / n; var was_open := false
-		for i in n:
-			var p := a.lerp(b, (i + 0.5) / n); var rc := {c = p, right = dir, back = out, w = len + 2.0, d = thick + 2.0}
-			var open := net.clearance(p) < 7.5
-			for lot in sites.lots: open = open or IslandSites.overlap(rc, lot, 2.0)
+		var a := corner(ap, k - 1.0); var b := corner(ap, k); var n := roundi(a.distance_to(b) / CELL)
+		var dir := (b - a).normalized(); var out := side(1.0, k); var foot := side(ap - 14.0, k); var y0 := height(foot.x, foot.y); var from := 0
+		_tower(c, a, out, y0, h)
+		for i in n + 1:
+			var p := a.lerp(b, (i + 0.5) / n); var rc := {c = p, right = dir, back = out, w = CELL, d = 9.0}
+			var open := i == n or net.clearance(p) < 5.0
+			for lot in sites.lots: open = open or IslandSites.overlap(rc, lot, 1.0)
 			for j in jumps: open = open or IslandSites.overlap(rc, j.clear, 1.0)
-			var t := Transform3D(bs, Vector3(p.x, minf(land.height_at(p.x, p.y), y0) - 5.0, p.y)); var tall := y0 + h - t.origin.y
-			if open != was_open or i == 0:
-				var e := a.lerp(b, float(i) / n) + dir * (0.0 if i == 0 else (-3.5 if open else 3.5)); var tw := thick + 6.0
-				var tr := {c = e, right = dir, back = out, w = tw, d = tw}; var free := net.clearance(e) > tw * 0.72
-				for lot in sites.lots: free = free and not IslandSites.overlap(tr, lot, 0.5)
-				for j in jumps: free = free and not IslandSites.overlap(tr, j.clear, 0.0)
-				if free:
-					var q := Transform3D(bs, Vector3(e.x, t.origin.y, e.y))
-					c.part(&"cut", q, Vector3.ZERO, Vector3(tw, tall + 8.0, tw), col.lightened(0.05), IslandCity.WIN_SLIT, 0.6, IslandCity.CROWN | (IslandCity.ALT if ap > 600.0 else 0))
-					c.boxes.append([q.translated_local(Vector3.UP * (tall + 8.0) * 0.5), Vector3(tw, tall + 8.0, tw)]); c.claim(tr)
-					c.beacon(q.origin + Vector3.UP * (tall + 9.5), accent, 1.7, 0.4)
-			was_open = open
-			if open: continue
-			c.part(&"box", t, Vector3.ZERO, Vector3(len, tall, thick), col); c.boxes.append([t.translated_local(Vector3.UP * tall * 0.5), Vector3(len, tall, thick)]); c.claim(rc)
-			for q in 2: c.part(&"box", t, Vector3((q - 0.5) * len * 0.5, tall, -thick * 0.32), Vector3(len * 0.27, 1.8, thick * 0.3), col.lightened(0.04))
-			for z: float in [-1.0, 1.0]: m.hard.beam(t * Vector3(-len * 0.5, tall - 2.2, z * (thick * 0.5 + 0.1)), t * Vector3(len * 0.5, tall - 2.2, z * (thick * 0.5 + 0.1)), 0.35, 0.35, strip)
+			if not open: continue
+			var run := (i - from) * CELL
+			if run > 13.0:
+				var m := maxi(roundi(run / 24.0), 1)
+				for q in m:
+					var at := a.lerp(b, (from + (i - from) * (q + 0.5) / m) / n)
+					var t := IslandCity.rect_xform({c = at, back = -out}, minf(land.height_at(at.x, at.y), y0) - 0.6)
+					c.prop(&"fortress_wall", t.scaled_local(Vector3(run / m / 24.0, (y0 + h - t.origin.y) / 17.6, 0.9)), Color.WHITE, true)
+					c.claim({c = at, right = dir, back = out, w = run / m, d = 10.0})
+				if from > 0: _tower(c, a.lerp(b, (from + 0.6) / n), out, y0, h)
+				if i < n: _tower(c, a.lerp(b, (i - 0.6) / n), out, y0, h)
+			from = i + 1
+	for r in net.roads:
+		if r.ghost: continue
+		for i in range(1, r.pts.size()):
+			if (oct(r.pts[i].x, r.pts[i].y) < ap) == (oct(r.pts[i - 1].x, r.pts[i - 1].y) < ap): continue
+			if r.mode[i] != RoadNet.GROUND or i * r.step < r.trim_a + 3.0 or i * r.step > r.length - r.trim_b - 3.0: continue
+			var s := (i - 0.5) * r.step; var k := (r.half() + 0.5) / 11.2; var f := r.forward(s); f.y = 0.0
+			var t := Transform3D(Basis.looking_at(f), r.point(s, 0.0, -0.2)).scaled_local(Vector3(k, 1.15, 1.3))
+			c.prop(&"tunnel_arch", t, Color(0.2, 0.22, 0.3))
+			for x: float in [-12.7, 12.7]: c.boxes.append([Transform3D(t.basis.orthonormalized(), t * Vector3(x, 5.0, 0)), Vector3(2.4 * k, 11.0, 10.0)])
+
+
+func _tower(c: IslandCity, p: Vector2, out: Vector2, y0: float, h: float) -> void:
+	var rc := {c = p, right = Vector2(-out.y, out.x), back = out, w = 14.0, d = 14.0}
+	if net.clearance(p) < 9.5: return
+	for lot in sites.lots:
+		if IslandSites.overlap(rc, lot, 0.5): return
+	for j in jumps:
+		if IslandSites.overlap(rc, j.clear, 0.0): return
+	c.claim(rc)
+	var y := minf(land.height_at(p.x, p.y), y0) - 0.8; var t := IslandCity.rect_xform({c = p, back = -out}, y)
+	c.prop(&"fortress_tower", t.scaled_local(Vector3(0.8, (y0 + h + 8.0 - y) / 30.0, 0.8)), Color.WHITE, true)
+	c.beacon(t.origin + Vector3.UP * (y0 + h + 14.0 - y), accent, 1.7, 0.4)

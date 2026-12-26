@@ -19,6 +19,7 @@ var hard := MeshBuf.new()
 var far := MeshBuf.new()
 var concrete := Color(0.2, 0.2, 0.235)
 var metal := Color(0.34, 0.35, 0.4)
+var pylons: Array[Transform3D] = [] ## where bridge_pylon models go; the city places them
 var gaps: Dictionary = {}   ## road id -> Array of [from, to, side]: driveways through the rails
 
 
@@ -281,14 +282,11 @@ func _suspension(r: RoadNet.Road, s0: float, s1: float) -> void:
 	var towers := [s0 + l * 0.2, s0 + l * 0.8] if l > 110.0 else [s0 + l * 0.5]
 	var u := r.half() + 0.9
 	for ts: float in towers:
-		var sd := r.side_at(ts); var b := Basis(Vector3(sd.x, 0, sd.y), Vector3.UP, Vector3(-sd.y, 0, sd.x))
-		for sgn: float in [-1.0, 1.0]:
-			var p := r.point(ts, u * sgn, -20.0)
-			hard.box(Transform3D(b, p), Vector3(1.8, 20.0 + hgt + 2.0, 2.4), concrete.lightened(0.05))
-			hard.box(Transform3D(b, p + Vector3.UP * (22.0 + hgt)), Vector3(1.0, 1.4, 1.0), glow(Color(1, 0.12, 0.1), 0.9))
-		for k: float in [0.45, 0.95]:
-			var m := r.point(ts, 0, hgt * k); m.y = r.height_at(ts) + maxf(hgt * k, 8.0)
-			hard.box(Transform3D(b, m), Vector3(u * 2.0, 1.4, 1.8), concrete.lightened(0.05), Vector2.ZERO, true)
+		var sd := r.side_at(ts); var b := Basis(Vector3(sd.x, 0, sd.y), Vector3.UP, Vector3(-sd.y, 0, sd.x)); var p := r.point(ts, 0.0); p.y = r.height_at(ts)
+		var k := Vector3((u + 1.4) / 13.4, (hgt + 1.0) / 46.0, 1.0) # the model's road passes through at its base
+		pylons.append(Transform3D(b.scaled_local(k), p + Vector3.DOWN * 0.4))
+		for sgn: float in [-1.0, 1.0]: hard.box(Transform3D(b, r.point(ts, (u + 1.4) * sgn, -24.0)), Vector3(2.6, 24.0, 3.4), concrete)
+		hard.box(Transform3D(b, p + Vector3.DOWN * 4.2), Vector3(u * 2.0 + 2.0, 2.2, 2.6), concrete, Vector2.ZERO, true)
 	# cables sag from tower to tower and run out to the banks
 	var stops := [s0]; stops.append_array(towers); stops.append(s1)
 	for sgn: float in [-1.0, 1.0]:
