@@ -27,6 +27,7 @@ func _ready() -> void:
 		if target and target.entity_id == id: set_target(null))
 	Events.entity_destroyed.connect(_on_destroyed)
 	Events.loadout_changed.connect(_on_loadout_changed)
+	Events.menu_closed.connect(func(_m: StringName) -> void: _on_loadout_changed())
 	camera = ChaseCamera.new()
 	add_child(camera)
 	camera.make_current()
@@ -283,6 +284,8 @@ func _respawn() -> void:
 
 ## Garage changes apply by respawning whatever is parked.
 func _on_loadout_changed() -> void:
+	if Game.in_menu:
+		return # one respawn when the shopping is done, not one per purchase
 	if mode == Mode.LANDED and ship and ship.build.hash() != Profile.ship_build().hash():
 		var s := ship; ship = null; vehicle = null; mode = Mode.NONE
 		Entities.despawn(s.entity_id)
