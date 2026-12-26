@@ -6,7 +6,7 @@ extends Node3D
 const SUN_DIR := Vector3(-0.6393, 0.0660, -0.7661)  ## towards the visible sun; keep in step with dusk.gdshaderinc
 const SUN_LIGHT_PITCH := 17.0                       ## the light itself comes from higher up, or streets would be all shadow
 const FOG_DENSITY := 0.000105                       ## 1 km: 10 %, 6 km: 47 %, 10 km: 65 %
-const FOG_COLOR := Color(0.40, 0.135, 0.34)
+const FOG_COLOR := Color(0.30, 0.07, 0.24)
 const SEA_SKIN := -900.0                            ## the camera starts sinking into the cloud sea here
 const SEA_COLOR := Color(0.30, 0.10, 0.30)
 const AMBIENT := Color(0.40, 0.30, 0.62)
@@ -56,7 +56,7 @@ func _ready() -> void:
 	env.tonemap_agx_contrast = 1.35
 	env.tonemap_agx_white = 12.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.18
+	env.adjustment_saturation = 1.22
 	env.glow_enabled = true
 	env.glow_normalized = false
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN

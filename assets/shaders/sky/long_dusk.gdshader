@@ -59,11 +59,11 @@ vec4 cloud_sea(vec3 ro, vec3 rd) {
 			float h2 = sea_height(p.xz + sun_flat.xz * (460.0 + t * 0.03), lod + 1.0, false);
 			float lit = clamp(0.5 + (p.y - h1) / 105.0, 0.0, 1.0) * clamp(0.75 + (p.y - h2) / 190.0, 0.0, 1.0);
 			float rise = clamp((p.y - SEA_LOW) / (SEA_TOP - SEA_LOW), 0.0, 1.0);
-			vec3 shade = mix(vec3(0.026, 0.016, 0.090), vec3(0.165, 0.070, 0.300), rise);
-			vec3 light = mix(vec3(0.55, 0.13, 0.34), vec3(1.05, 0.40, 0.32), rise);
-			vec3 c = mix(shade, light, lit * mix(0.35, 0.95, rise));
+			vec3 shade = mix(vec3(0.008, 0.006, 0.040), vec3(0.075, 0.027, 0.165), rise);
+			vec3 light = mix(vec3(0.24, 0.035, 0.16), vec3(0.74, 0.165, 0.200), rise);
+			vec3 c = mix(shade, light, lit * mix(0.25, 0.90, rise));
 			float fwd = pow(max(dot(rd, SUN_DIR), 0.0), 6.0);
-			c += vec3(1.1, 0.42, 0.16) * fwd * lit * 0.55;
+			c += vec3(1.2, 0.34, 0.08) * fwd * lit * 0.60;
 			col += (1.0 - alpha) * a * c;
 			alpha += (1.0 - alpha) * a;
 			if (alpha > 0.985) {
@@ -73,8 +73,8 @@ vec4 cloud_sea(vec3 ro, vec3 rd) {
 		t += max(gap * 0.75, 20.0 + t * 0.0065) / clamp(down * 1.6 + 0.35, 0.35, 1.0);
 	}
 	// The bottom of everything is dark violet, never a hole.
-	col += (1.0 - alpha) * vec3(0.022, 0.014, 0.080);
-	float haze = 1.0 - exp(-max(t_enter, t * 0.8) * 0.000068);
+	col += (1.0 - alpha) * vec3(0.008, 0.006, 0.040);
+	float haze = 1.0 - exp(-max(t_enter, t * 0.8) * 0.000058);
 	col = mix(col, far_col, haze);
 	return vec4(col, smoothstep(0.0015, 0.010, down));
 }
@@ -98,33 +98,56 @@ vec4 cirrus(vec3 rd) {
 	}
 	d *= smoothstep(0.015, 0.14, rd.y) * smoothstep(1.0, 0.45, rd.y);
 	float s = max(dot(rd, SUN_DIR), 0.0);
-	vec3 c = mix(vec3(0.42, 0.13, 0.40), vec3(1.20, 0.36, 0.36), pow(s, 1.6));
-	c += vec3(1.3, 0.62, 0.25) * pow(s, 14.0) * 0.7;
-	c = mix(c, vec3(0.20, 0.10, 0.38), smoothstep(0.25, 0.75, rd.y));
+	vec3 c = mix(vec3(0.21, 0.050, 0.235), vec3(0.95, 0.165, 0.200), pow(s, 1.6));
+	c += vec3(1.4, 0.48, 0.14) * pow(s, 14.0) * 0.7;
+	c = mix(c, vec3(0.085, 0.040, 0.215), smoothstep(0.25, 0.75, rd.y));
 	return vec4(c, clamp(d * 0.72, 0.0, 1.0));
 }
 
-// Billowing banks standing on the horizon, two depths of them.
+// Outline of a heap of round puffs along a line of n cells that wraps once around the horizon.
+float heap(float turn, float n, float key) {
+	float x = turn * n;
+	float id = floor(x);
+	float f = x - id;
+	float m = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		float c = mod(id + float(j), n);
+		float r = mix(0.42, 0.98, dusk_hash(vec2(c, key)));
+		float dx = f - float(j) - 0.5 - (dusk_hash(vec2(c, key + 4.0)) - 0.5) * 0.7;
+		m = max(m, sqrt(max(r * r - dx * dx, 0.0)));
+	}
+	return m * TAU / n;
+}
+
+// Cumulus standing on the horizon, two depths of it.
 vec4 banks(vec3 rd) {
-	if (rd.y > 0.20 || rd.y < -0.02) {
+	if (rd.y > 0.22 || rd.y < -0.02) {
 		return vec4(0.0);
 	}
-	float az = atan(rd.x, rd.z) / TAU;
+	float turn = atan(rd.x, rd.z) / TAU + 0.5;
 	vec4 outc = vec4(0.0);
 	float s = max(dot(rd, SUN_DIR), 0.0);
 	for (int i = 0; i < 2; i++) {
 		float k = float(i);
-		vec2 uv = vec2(az * (3.0 + 2.0 * k) + sky_time * 0.00004 * (k + 1.0), 0.13 + 0.37 * k);
-		float big = textureLod(noise_tex, uv, 1.0).a;
-		float puff = textureLod(noise_tex, uv * vec2(2.0, 1.0) + vec2(0.0, rd.y * (1.6 + k)), 0.0).r;
-		float fine = textureLod(noise_tex, uv * vec2(3.0, 1.0) + vec2(0.0, rd.y * (3.4 + k)), 0.0).g;
-		float top = (0.012 + 0.125 * smoothstep(0.35, 0.95, big) * (1.0 - 0.45 * k)) * (0.55 + 0.75 * puff) + 0.012 * fine;
-		float edge = smoothstep(top, top - 0.010, rd.y);
-		float rim = smoothstep(top - 0.030, top, rd.y);
-		vec3 body = mix(vec3(0.17, 0.065, 0.28), vec3(0.62, 0.15, 0.27), pow(s, 2.0));
-		vec3 rimc = mix(vec3(0.46, 0.13, 0.36), vec3(1.45, 0.52, 0.24), pow(s, 2.5));
-		vec3 c = mix(body, rimc, rim * (0.35 + 0.65 * puff));
-		c = mix(dusk_gradient(vec3(rd.x, 0.02, rd.z)), c, smoothstep(-0.01, 0.055, rd.y) * (0.45 + 0.35 * k));
+		float key = 13.0 + 31.0 * k;
+		float at = fract(turn + sky_time * 0.000025 * (k + 1.0) + 0.37 * k);
+		float big = smoothstep(0.28, 0.85, textureLod(noise_tex, vec2(at * 3.0, 0.13 + 0.37 * k), 2.0).a) * (1.0 - 0.40 * k);
+		float h1 = heap(at, 46.0, key) * 0.55;
+		float h2 = heap(at, 118.0, key + 1.0);
+		float h3 = heap(at, 290.0, key + 2.0);
+		float top = 0.006 + big * (0.030 + h1) + (h2 * 0.50 + h3 * 0.42) * (0.30 + 0.70 * big);
+		float edge = smoothstep(top + 0.0008, top - 0.0022, rd.y);
+		if (edge <= 0.0) {
+			continue;
+		}
+		// The same heap again, lower and shifted, gives the lobes inside the silhouette.
+		float in1 = big * (0.018 + heap(fract(at + 0.0083), 58.0, key + 6.0) * 0.36) + heap(fract(at + 0.003), 150.0, key + 7.0) * 0.45;
+		float rim = smoothstep(top - 0.016, top, rd.y);
+		float lobe = smoothstep(in1 - 0.022, in1, rd.y) * step(rd.y, in1);
+		vec3 body = mix(vec3(0.060, 0.022, 0.150), vec3(0.330, 0.055, 0.130), pow(s, 2.0));
+		vec3 rimc = mix(vec3(0.250, 0.055, 0.240), vec3(1.300, 0.330, 0.110), pow(s, 2.5));
+		vec3 c = mix(body, rimc, clamp(rim * 0.75 + lobe * 0.42 + rd.y * 1.2, 0.0, 1.0));
+		c = mix(dusk_gradient(vec3(rd.x, 0.02, rd.z)), c, smoothstep(-0.01, 0.050, rd.y) * (0.50 + 0.35 * k));
 		outc.rgb = mix(outc.rgb, c, edge);
 		outc.a = max(outc.a, edge);
 	}
@@ -150,7 +173,7 @@ vec3 ribbons(vec3 rd) {
 		vec3 c = mix(vec3(0.10, 0.95, 0.80), vec3(0.55, 0.22, 1.10), k);
 		sum += c * a * (0.35 + 0.9 * curtain) * (1.0 - k * 0.75);
 	}
-	return sum * 0.052 * smoothstep(0.07, 0.30, rd.y);
+	return sum * 0.040 * smoothstep(0.07, 0.30, rd.y);
 }
 
 vec3 stars(vec3 rd) {
@@ -179,12 +202,12 @@ vec3 stars(vec3 rd) {
 // A broken moon: a third of it has come away and never fallen.
 vec4 moon(vec3 rd) {
 	float c = dot(rd, MOON_DIR);
-	if (c < 0.975) {
+	if (c < 0.965) {
 		return vec4(0.0);
 	}
 	vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), MOON_DIR));
 	vec3 my = cross(MOON_DIR, mx);
-	vec2 q = vec2(dot(rd, mx), dot(rd, my)) / 0.082;
+	vec2 q = vec2(dot(rd, mx), dot(rd, my)) / 0.098;
 	const vec2 n = vec2(0.74, -0.67);
 	float jag = (texture(noise_tex, q * 0.13 + 0.3).r - 0.5) * 0.34 + (texture(noise_tex, q * 0.31).g - 0.5) * 0.10;
 	float side = dot(q, n) + jag - 0.40;
@@ -208,7 +231,7 @@ vec4 moon(vec3 rd) {
 	vec3 nrm = vec3(s, sqrt(max(1.0 - r * r, 0.0)));
 	float maria = texture(noise_tex, s * 0.16 + 0.12).r * 0.6 + texture(noise_tex, s * 0.35 + 0.5).g * 0.4;
 	float shade = clamp(dot(nrm, normalize(vec3(0.42, -0.10, 0.62))), 0.0, 1.0);
-	vec3 col = mix(vec3(0.30, 0.16, 0.36), vec3(1.15, 0.86, 0.90), shade) * mix(0.55, 1.08, smoothstep(0.25, 0.75, maria));
+	vec3 col = mix(vec3(0.10, 0.05, 0.17), vec3(0.95, 0.66, 0.72), shade) * mix(0.55, 1.08, smoothstep(0.25, 0.75, maria));
 	return vec4(col * 0.95, cover);
 }
 
@@ -224,7 +247,7 @@ void sky() {
 				c += vec3(6.0, 2.6, 1.0) * smoothstep(0.9975, 0.9992, dot(rd, SUN_DIR));
 			} else {
 				float n = texture(noise_tex, rd.xz / (0.12 - rd.y) * 0.12).r;
-				vec3 sea = mix(vec3(0.06, 0.03, 0.15), vec3(0.42, 0.15, 0.32), n);
+				vec3 sea = mix(vec3(0.025, 0.012, 0.085), vec3(0.24, 0.055, 0.15), n);
 				c = mix(c, sea, smoothstep(0.0, 0.25, -rd.y));
 			}
 			COLOR = c;
@@ -242,7 +265,7 @@ void sky() {
 		}
 	} else {
 		vec3 c = dusk_gradient(rd);
-		float dark = 1.0 - clamp(dot(c, vec3(0.3, 0.6, 0.4)) * 2.6, 0.0, 1.0);
+		float dark = 1.0 - clamp(dot(c, vec3(0.3, 0.6, 0.4)) * 5.0, 0.0, 1.0);
 		if (rd.y > 0.02) {
 			c += stars(rd) * dark * smoothstep(0.02, 0.25, rd.y);
 		}
