@@ -1,10 +1,11 @@
 """Renders every sound and track. Run through Blender's Python, which has numpy:
 
-    source tools/env.sh && "$BPY" tools/audio/build.py              everything (~2 min on 4 processes)
+    source tools/env.sh && "$BPY" tools/audio/build.py              everything (~2 min)
     "$BPY" tools/audio/build.py sfx                                  effects only
     "$BPY" tools/audio/build.py music combat race                    just these tracks
     "$BPY" tools/audio/build.py gun_pulse siren                      just these effects
-    --out=DIR writes elsewhere, --look=DIR also draws spectrogram sheets.
+    "$BPY" tools/audio/build.py imports                              only fix Godot's .import settings (after adding a new id)
+    --out=DIR writes elsewhere.
 """
 import multiprocessing as mp
 import os
@@ -59,6 +60,22 @@ def render_track(job):
     return name, time.time() - t0
 
 
+def patch_imports(out):
+    """Godot writes a .import beside each file on first import. Loops want uncompressed samples, music wants loop on."""
+    import glob
+    import registry
+    for path in glob.glob(os.path.join(out, "*", "*.import")):
+        name = os.path.basename(path).split(".")[0]
+        text = open(path).read()
+        new = text
+        if path.endswith(".ogg.import"):
+            new = text.replace("loop=false", "loop=true")
+        elif registry.SFX.get(name, {}).get("loop"):
+            new = text.replace("compress/mode=2", "compress/mode=0")
+        if new != text:
+            open(path, "w").write(new)
+
+
 def _run(job):
     return render_sfx(job[1:]) if job[0] == "sfx" else render_track(job[1:])
 
@@ -72,6 +89,8 @@ def main():
     import registry
     import sfx_air, sfx_ground, sfx_ui, sfx_voice  # noqa: F401
     import tracks
+    if args == ["imports"]:
+        return patch_imports(out)
     names = set(args) - {"sfx", "music"}
     unknown = names - set(registry.SFX) - set(tracks.TRACKS)
     if unknown:
@@ -87,6 +106,7 @@ def main():
         for what, took in pool.imap_unordered(_run, jobs):
             if took > 4 or len(jobs) < 12:
                 print("  %-28s %.1fs" % (os.path.basename(what), took), flush=True)
+    patch_imports(out)
     print("[audio] %d files in %.0fs" % (len(jobs), time.time() - t0))
 
 
