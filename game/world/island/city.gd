@@ -165,7 +165,7 @@ func fill() -> void:
 		if lot.kind == &"pad": # nothing in front of the nose
 			claim(rect_at(lot.front + lot.back * (lot.d + 30.0), lot.back, lot.w + 20.0, 60.0))
 		dress(lot)
-	for j in plan.jumps: claim(j.clear)
+	for rc in plan.sites.keep_clear: claim(rc)
 	for r in net.roads:
 		if r.opts.get("line", r.kind in [&"street", &"alley", &"highway"]) and not r.ghost:
 			for sgn: float in [1.0, -1.0]: _line(r, sgn)

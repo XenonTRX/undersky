@@ -55,14 +55,13 @@ func roads() -> void:
 	var top := []
 	for i in 4: top.append(_node(_on(60.0 + i * 90.0, 46.0)))
 	net.path([top[0], top[1], top[2], top[3], top[0]], &"street", 11.0, {r = 34.0, rail = &"none", lamps = 30.0})
-	var t1 := _node(_on(40, 236)); var t2 := _node(_on(70, 262)); var t3 := _node(_on(74, 356)); var t4 := _node(_on(46, 368)); var t5 := _node(_on(68, 466)); var t6 := _node(_on(80, 536))
+	var t1 := _node(_on(40, 236)); var t2 := _node(_on(70, 262)); var t3 := _node(_on(74, 356)); var t4 := _node(_on(46, 368)); var t5 := _node(_on(68, 466))
 	net.path([top[0], _on(84, 92), _on(130, 112), _on(180, 132), _on(230, 154), _on(280, 178), _on(328, 202), _on(6, 220), t1, t2, _on(102, 282),
-		_on(111, 308), _on(104, 336), t3, t4, _on(26, 384), _on(17, 409), _on(25, 436), _on(44, 450), t5, _on(88, 480), _on(101, 492), _on(107, 517), _on(100, 540), t6, _on(62, 545), _on(46, 556), l2],
+		_on(111, 308), _on(104, 336), t3, t4, _on(26, 384), _on(17, 409), _on(25, 436), _on(44, 450), t5, _on(88, 480), _on(101, 492), _on(107, 517), _on(100, 541), Vector2(-150, 266), l3],
 		&"street", 14.0, {r = 25.0, marks = THREAD, bank = 0.1, bank_r = 34.0, smooth = 95.0, vr = 130.0, grade = 0.2, walk = 1.6, rail = &"none", lamps = 0.0, line = false, blend = 34.0, lift = 14.0})
 	# dirt cuts between the traverses
 	net.path([t1, _on(54, 296), t3], &"dirt", 9.0, {grade = 0.32})
 	net.path([t4, _on(56, 414), t5], &"dirt", 9.0, {grade = 0.32})
-	net.path([t6, _on(76, 596), l3], &"dirt", 9.0, {grade = 0.32})
 	# the village between the lake and the rim
 	var v := [net.node(566, 96), net.node(676, 6), net.node(640, 196), net.node(752, 108), net.node(480, 6), net.node(590, -84)]
 	net.path([l1, v[0], v[1], rim[0]], &"street", 14.0, bare)
@@ -70,15 +69,16 @@ func roads() -> void:
 	net.path([v[5], v[1], v[3]], &"street", 12.0, bare); net.path([v[2], v[3]], &"street", 12.0, bare)
 	net.path([l2, Vector2(410, 70), v[4], v[5], Vector2(680, -190), rim[10]], &"street", 14.0, bare)
 	# forest roads back to the western rim
-	net.path([l4, Vector2(-170, 420), Vector2(-330, 520), Vector2(-440, 640), rim[4]], &"street", 13.0, {rail = &"none"})
-	net.path([l3, Vector2(-190, 330), Vector2(-420, 300), Vector2(-600, 330), rim[5]], &"dirt", 11.0, {r = 40.0})
+	var f := net.node(-330, 496)
+	net.path([l4, Vector2(-170, 470), f, Vector2(-440, 640), rim[4]], &"street", 13.0, {rail = &"none"})
+	net.path([f, Vector2(-450, 335), Vector2(-620, 330), rim[5]], &"dirt", 11.0, {r = 40.0})
 	# off the third traverse and over the fourth; and a kicker straight onto the lake
 	jump_road(t5, [], _on(64, 524), 6.0, 11.0, 120.0)
 	jump_road(l4, [], LAKE + polar(LAKE_R - 24.0, 160), 2.5, 10.0, 60.0)
 
 
 func places() -> void:
-	want(&"pad", [polar(980, 10), polar(980, 72), polar(980, 140), polar(980, 262), polar(980, 300), polar(980, 35)])
+	want(&"pad", [polar(980, 10), polar(980, 72), polar(980, 300), polar(980, 35)])
 	var o := {kinds = [&"street", &"highway"], reach = 480.0}
 	want(&"garage", [Vector2(620, 150), Vector2(-60, 560)], o)
 	want(&"jobs", [Vector2(560, 60), Vector2(700, 120)], o)
@@ -132,7 +132,7 @@ func landmarks(c: IslandCity, m: RoadMesher) -> void:
 	_lanterns(c, m)
 	# gates over the road: near the top, at the lake, into the village
 	var red := Color(0.5, 0.11, 0.13)
-	for at: Vector2 in [_on(100, 98), _on(52, 552), Vector2(620, 50)]:
+	for at: Vector2 in [_on(100, 98), _on(104, 330), Vector2(620, 50)]:
 		var hit := net.beside(at)
 		if hit.is_empty(): continue
 		var rd: RoadNet.Road = hit.road; var f := rd.forward(hit.s); f.y = 0.0; var b := Basis.looking_at(f); var u := rd.half() - 0.5

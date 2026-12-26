@@ -36,13 +36,14 @@ func roads() -> void:
 	# the expressway, with the two nodes where the Halo leaves and returns
 	var h1 := net.node(polar(R3, 21.0).x, polar(R3, 21.0).y, -14.0); var h2 := net.node(polar(R3, 66.0).x, polar(R3, 66.0).y, -14.0)
 	var outer := a3.duplicate(); outer.append(h2); outer.insert(7, h1) # ... 358, 21, 43, 66, back to 88 degrees
+	outer.insert(5, v3(polar(R3, rad_to_deg(SPUR)), -15.0)) # hold it down under the spur
 	net.path(loop.call(outer), &"highway", 24.0, {tunnel = true})
-	# the upper ring carries two extra nodes: launch points off the terrace
-	var jump_nodes := []; var upper := a1.duplicate()
+	net.path(loop.call(a1), &"street", 18.0, {bank = 0.02})
+	# the middle ring carries two extra nodes: launch points off the terrace
+	var jump_nodes := []; var middle := a2.duplicate()
 	for k: int in [12, 4]:
-		var p := polar(R1, SWIRL[1] + 22.5 * (k - 0.5)); var id := net.node(p.x, p.y); jump_nodes.append([id, SWIRL[1] + 22.5 * (k - 0.5)]); upper.insert(k, id)
-	net.path(loop.call(upper), &"street", 18.0, {bank = 0.02})
-	net.path(loop.call(a2), &"street", 20.0, {bank = 0.02})
+		var deg := SWIRL[2] + 22.5 * (k - 0.5) as float; var p := polar(R2, deg); var id := net.node(p.x, p.y); jump_nodes.append([id, deg]); middle.insert(k, id)
+	net.path(loop.call(middle), &"street", 20.0, {bank = 0.02})
 	net.path(loop.call(a25), &"street", 14.0, {bank = 0.02})
 	net.path(loop.call(a0), &"street", 16.0, {bank = 0.0})
 	for i in 8:
@@ -53,11 +54,11 @@ func roads() -> void:
 	# the Halo
 	var q := func(rad: float, deg: float, h: float) -> Vector3: return v3(polar(rad, deg), h)
 	net.path([h1, q.call(1010.0, 26.0, -8.0), q.call(1118.0, 36.0, 4.0), q.call(1140.0, 43.5, 8.0), q.call(1118.0, 51.0, 4.0), q.call(1010.0, 61.0, -8.0), h2], &"bridge", 16.0, {line = false})
-	for j: Array in jump_nodes: jump_road(j[0], [], polar(R1 + 94.0, j[1]), 4.0, 12.0, 80.0)
+	for j: Array in jump_nodes: jump_road(j[0], [], polar(R2 + 74.0, j[1] + 6.0), 4.0, 12.0, 105.0)
 
 
 func places() -> void:
-	want(&"pad", [polar(960, -20), polar(960, 120), polar(960, 170), polar(960, 215), polar(960, 100), polar(960, 245)])
+	want(&"pad", [polar(960, -20), polar(960, 215), polar(960, 100), polar(960, 245), polar(960, 160)])
 	want(&"vault", [polar(400, 60), polar(470, 200), polar(620, 330)])
 	want(&"garage", [polar(700, 20), polar(560, 150), polar(700, 250)], {kinds = [&"street"]})
 	want(&"police", [polar(560, 90), polar(320, 280), polar(800, 190)], {kinds = [&"street"]})

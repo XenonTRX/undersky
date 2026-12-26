@@ -56,6 +56,7 @@ func place(kind: StringName, near: Vector2, opts: Dictionary = {}) -> Dictionary
 			if lot.is_empty(): continue
 			lot.focus = opts.get("focus", L.focus)
 			lots.append(lot)
+			if lot.has("clear"): keep_clear.append(lot.clear)
 			return lot
 	missing.append("%s near %s" % [kind, near])
 	return {}
@@ -69,7 +70,7 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 		# clear air ahead of the nose: the coast has to come soon and nothing may rise beyond it
 		if side.dot(front - land.mass_at(front.x, front.y).c) <= 0.0: return {}
 		var tip := front + side * (d + 25.0)
-		if land.inside(tip.x, tip.y) > 16.0: return {}
+		if land.inside(tip.x, tip.y) > 60.0: return {}
 		for q in range(1, 6):
 			var p := front + side * (d + 60.0 * q)
 			if land.inside(p.x, p.y) > 0.0: return {}
@@ -87,6 +88,10 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 		if overlap(lot, o, 3.0): return {}
 	for o in keep_clear:
 		if overlap(lot, o, 1.0): return {}
+	if opts.get("out", pad): # the glide path over what is left of the shore
+		lot.clear = {c = front + side * (d + 55.0), right = right, back = side, w = w - 8.0, d = 110.0}
+		for o in lots:
+			if overlap(lot.clear, o, 1.0): return {}
 	lot.h = r.height_at(s, sgn * r.half()) + RoadNet.KERB
 	lot.low = minf(lot.h, minf(r.height_at(s - w * 0.5, sgn * r.half()), r.height_at(s + w * 0.5, sgn * r.half())))
 	return lot

@@ -73,7 +73,7 @@ func roads() -> void:
 	net.path([e2, Vector2(800, 400), Vector2(740, 560), q[0], q[1], q[2], q[3], q[4], Vector2(-735, 560), Vector2(-800, 420), w2], &"street", 18.0)
 	net.path([g[Vector2i(1, 3)], Vector2(190, 600), q[1]], &"street", 14.0)
 	net.path([g[Vector2i(-1, 3)], Vector2(-180, 600), q[3]], &"street", 14.0)
-	net.path([q[0], Vector2(480, 640), Vector2(380, 690), q[1]], &"alley", 9.0)
+	net.path([q[0], Vector2(470, 632), Vector2(336, 690), q[1]], &"alley", 9.0)
 	# two streets that stop at the edge of the upper city: over the Loop, down into the docks
 	jump_road(cut[Vector2(1.5, 3)], [], Vector2(262, 512), 7.0, 12.0, 120.0)
 	jump_road(cut[Vector2(-2.5, 3)], [], Vector2(-372, 505), 7.0, 12.0, 120.0)
@@ -86,7 +86,7 @@ func roads() -> void:
 
 
 func places() -> void:
-	want(&"pad", [Vector2(150, 900), Vector2(-150, 900), Vector2(420, 850), Vector2(900, -130), Vector2(-430, 840)])
+	want(&"pad", [Vector2(150, 900), Vector2(420, 850), Vector2(900, -130), Vector2(-430, 840)])
 	want(&"vault", [Vector2(80, 90), Vector2(-250, -170)])
 	want(&"garage", [Vector2(-90, 480), Vector2(430, -90), Vector2(640, 150)], {kinds = [&"street"]})
 	want(&"police", [Vector2(260, -330), Vector2(-430, 230)], {kinds = [&"street"]})

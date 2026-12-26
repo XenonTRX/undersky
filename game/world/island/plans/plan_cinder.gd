@@ -53,7 +53,8 @@ func roads() -> void:
 	net.path(N.call(["k4", "k5"]), &"alley", 9.0)
 	# loading roads along the rim
 	net.path(N.call(["e2", Vector2(762, -160), Vector2(772, -10), "e"]), &"street", 16.0)
-	net.path(N.call(["s2", Vector2(176, 690), Vector2(130, 735), Vector2(-60, 738), Vector2(-190, 720), "s1"]), &"street", 16.0, {lift = 5.0})
+	net.path(N.call(["s2", Vector2(196, 730), Vector2(130, 786), Vector2(-60, 790), Vector2(-196, 756), "s1"]), &"street", 16.0, {lift = 5.0})
+	net.path(N.call(["w", Vector2(-782, 130), Vector2(-748, 264), "sw"]), &"street", 16.0)
 	net.path(N.call(["n", Vector2(110, -756), Vector2(-120, -768), "n2"]), &"street", 16.0)
 	# over the slag, once in each direction
 	jump_road(n.k1, [], Vector2(8, 200), 4.0, 12.0, 45.0)
@@ -61,7 +62,7 @@ func roads() -> void:
 
 
 func places() -> void:
-	want(&"pad", [Vector2(300, 830), Vector2(-190, 830), Vector2(860, -90), Vector2(-10, -860), Vector2(860, 40)])
+	want(&"pad", [Vector2(110, 860), Vector2(-110, 860), Vector2(860, -90), Vector2(-10, -860), Vector2(-850, 190)])
 	want(&"vault", [Vector2(330, 160), Vector2(-330, -90)])
 	want(&"garage", [Vector2(-120, 110), Vector2(480, 250)], {kinds = [&"street"]})
 	want(&"police", [Vector2(300, -330), Vector2(-500, 250)], {kinds = [&"street"]})

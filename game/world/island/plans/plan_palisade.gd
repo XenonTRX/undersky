@@ -31,6 +31,11 @@ func height(x: float, z: float) -> float:
 	return 12.0 * (1.0 - smoothstep(392.0, 408.0, o)) + 24.0 * (1.0 - smoothstep(172.0, 190.0, o)) - 5.0 * smoothstep(660.0, 700.0, o)
 
 
+## The two points where a ring road leaves one straight and joins the next.
+static func _bend(ap: float, k: int, cut: float) -> Array:
+	var c := corner(ap, k); return [c.move_toward(side(ap, k), cut), c.move_toward(side(ap, k + 1.0), cut)]
+
+
 func roads() -> void:
 	var N := func(p: Vector2, h: float) -> int: return net.node(p.x, p.y, h)
 	var pe := []; var mi := []; var inn := {}
@@ -40,11 +45,11 @@ func roads() -> void:
 	var b_east: int = N.call(Vector2(INNER, BREACH), 12.0); var b_west: int = N.call(Vector2(-INNER, -BREACH), 12.0)
 	var outer := []; var middle := []; var inner := []
 	for k in 8:
-		outer.append_array([pe[k], corner(PERIM * 0.985, k)]); middle.append_array([mi[k], corner(MID * 0.985, k)])
+		outer.append(pe[k]); outer.append_array(_bend(PERIM, k, 95.0)); middle.append(mi[k]); middle.append_array(_bend(MID, k, 42.0))
 		inner.append(inn[k] if inn.has(k) else v3(side(INNER, k), 12.0))
 		if k == 0: inner.append(b_east)
 		elif k == 4: inner.append(b_west)
-		inner.append(corner(INNER * 0.985, k))
+		inner.append_array(_bend(INNER, k, 34.0))
 	outer.append(outer[0]); middle.append(middle[0]); inner.append(inner[0])
 	net.path(outer, &"highway", 24.0, {rail = &"none"})
 	net.path(middle, &"street", 14.0, {r = 70.0})

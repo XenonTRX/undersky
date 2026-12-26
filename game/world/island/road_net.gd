@@ -276,7 +276,7 @@ func layout_junctions() -> void:
 				var j := (i + 1) % n
 				var th := fposmod(arms[j][2] - arms[i][2], TAU)
 				if th >= PI - 0.12: continue
-				if th < deg_to_rad(38.0): problems.append("node %d: arms only %d deg apart" % [ni, rad_to_deg(th)])
+				if th < deg_to_rad(38.0): problems.append("node %d at %v: arms only %d deg apart" % [ni, nd.p.round(), rad_to_deg(th)])
 				var ri := roads[arms[i][0]]; var rj := roads[arms[j][0]]
 				var wi := ri.half(); var wj := rj.half()
 				var rc := minf(KINDS[ri.kind].corner, KINDS[rj.kind].corner)
