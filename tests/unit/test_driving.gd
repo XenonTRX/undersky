@@ -38,6 +38,11 @@ func _car(id: StringName, x: float, extra: Dictionary = {}) -> Car:
 	return c
 
 
+## FIGURES=1 tools/check.sh shows the measured numbers too.
+func _say(s: String) -> void:
+	print("[test] [drive] " if OS.has_environment("FIGURES") else "[drive] ", s)
+
+
 func _step(n: int = 1) -> void:
 	for i in n:
 		await get_tree().physics_frame
@@ -91,7 +96,7 @@ func _measure() -> Dictionary:
 	_figures = out
 	for id: StringName in out:
 		var f: Dictionary = out[id]
-		print("[drive] %-8s 0-100 %.2f s  top %.1f m/s  100-0 %.1f m  corner %.1f m/s2 (r %.0f m at 30)" % [id, f.zero_100, f.top, f.stop_100, f.corner, f.radius])
+		_say("%-8s 0-100 %.2f s  top %.1f m/s  100-0 %.1f m  corner %.1f m/s2 (r %.0f m at 30)" % [id, f.zero_100, f.top, f.stop_100, f.corner, f.radius])
 	return out
 
 
@@ -140,7 +145,7 @@ func test_drift_holds_an_angle_and_lets_go() -> Array:
 			if caught[c] < 0.0 and not c.drifting and absf(c.slip_angle) < 0.09: caught[c] = i / 60.0
 		await _step()
 	for c in cars:
-		print("[drive] %-8s drift %.0f..%.0f deg, mean %.0f, speed %.0f m/s, straight again in %.2f s at %.0f m/s" % [c.build.id, low[c], high[c], held[c], v_in[c], caught[c], c.speed()])
+		_say("%-8s drift %.0f..%.0f deg, mean %.0f, speed %.0f m/s, straight again in %.2f s at %.0f m/s" % [c.build.id, low[c], high[c], held[c], v_in[c], caught[c], c.speed()])
 		if low[c] < 22.0 or high[c] > 58.0: bad.append("%s holds %.0f..%.0f deg" % [c.build.id, low[c], high[c]])
 		if caught[c] < 0.0 or caught[c] > 1.1: bad.append("%s took %.2f s to straighten" % [c.build.id, caught[c]])
 		if v_in[c] < 13.0: bad.append("%s bogs down to %.0f m/s" % [c.build.id, v_in[c]])
@@ -179,7 +184,7 @@ func test_nobody_spins_out() -> Array:
 		await _step()
 	for c in cars:
 		if spun[c] > 0 or c.global_basis.y.y < 0.8: bad.append("%s backwards for %d ticks, worst %.0f deg, up %.2f" % [c.build.id, spun[c], worst[c], c.global_basis.y.y])
-	print("[drive] worst slip while mashing keys: %d deg" % worst.values().max())
+	_say("worst slip while mashing keys: %d deg" % worst.values().max())
 	await _close()
 	return bad
 
@@ -203,7 +208,7 @@ func test_heavy_shoves_light() -> Array:
 			if i == 60: p[3] = p[0].linear_velocity.length()
 		await _step()
 	var a: Array = pairs[0]; var b: Array = pairs[1]
-	print("[drive] ram: magnate punts the cruiser to %.0f m/s and keeps %.0f; stray %.0f and %.0f; armour left %.0f / %.0f" % [a[2], a[3], b[2], b[3], a[1].armor, b[1].armor])
+	_say("ram: magnate punts the cruiser to %.0f m/s and keeps %.0f; stray %.0f and %.0f; armour left %.0f / %.0f" % [a[2], a[3], b[2], b[3], a[1].armor, b[1].armor])
 	if a[2] < b[2] + 2.0: bad.append("weight does not matter: %.1f vs %.1f" % [a[2], b[2]])
 	if a[2] < 14.0: bad.append("a muscle car should send a cruiser flying, got %.1f m/s" % a[2])
 	if b[3] < 6.0: bad.append("ramming stops the stray dead")
@@ -234,9 +239,38 @@ func test_walls_scrub_but_do_not_stick() -> Array:
 	await _step(60)
 	for i in cars.size():
 		var c := cars[i]
-		print("[drive] wall at %d deg: leaves at %.0f m/s, armour %.0f/%.0f" % [[12, 25, 45][i], c.speed(), c.armor, c.stats.armor])
+		_say("wall at %d deg: leaves at %.0f m/s, armour %.0f/%.0f" % [[12, 25, 45][i], c.speed(), c.armor, c.stats.armor])
 		if c.speed() < [24.0, 18.0, 12.0][i]: bad.append("stuck at %.1f m/s after a %d deg hit" % [c.speed(), [12, 25, 45][i]])
 		if c.dead: bad.append("died")
+	await _close()
+	return bad
+
+
+## Yards sit up to a metre below the streets: a car must be able to bounce back up, but not over real walls.
+func test_bounces_up_ledges_but_not_walls() -> Array:
+	var bad := []
+	_open()
+	var cars: Array[Car] = []
+	var steps := [0.35, 0.8, 0.8, 1.6, 0.9]          # the last one is a thin barrier
+	for i in steps.size():
+		var tall: float = steps[i]
+		var ledge := StaticBody3D.new(); ledge.collision_layer = Tuning.LAYER_WORLD
+		var b := BoxShape3D.new(); b.size = Vector3(20, tall, 0.4 if i == 4 else 60.0)
+		var cs := CollisionShape3D.new(); cs.shape = b; ledge.add_child(cs)
+		ledge.position = Vector3(i * 30.0, tall * 0.5, -10.0 - b.size.z * 0.5)
+		add_child(ledge)
+		var c := _car(&"stray", i * 30.0)
+		c.global_position.z = -7.0 if i == 2 else 6.0    # the third starts with its nose almost on the step
+		cars.append(c)
+	await _step(30)
+	for c in cars: c.input.throttle = 1.0
+	await _step(210)
+	for i in cars.size():
+		var c := cars[i]
+		var up := c.global_position.z < -12.0
+		_say("ledge %.2f m: at z %.0f, y %.2f, %.0f m/s, armour %.0f" % [steps[i], c.global_position.z, c.global_position.y, c.speed(), c.armor])
+		if up != (i < 3): bad.append("%.2f m step: %s" % [steps[i], "climbed it" if up else "stuck below it"])
+		if up and c.global_basis.y.y < 0.9: bad.append("%.2f m step tipped it over" % steps[i])
 	await _close()
 	return bad
 

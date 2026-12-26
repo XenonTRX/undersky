@@ -17,13 +17,16 @@ var pace := 1.0
 var stuck := 0.0
 var off := 0.0
 var air := 0.0
-var counts := {hits = 0, hard = 0, stuck = 0, lost = 0, falls = 0, rolled = 0, jumps = 0}
+var counts := {nosed = 0, hits = 0, hard = 0, stuck = 0, lost = 0, falls = 0, rolled = 0, jumps = 0}
 var notes: Array[String] = []
 var shot_t := 3.0
 var shots := 0
 var hit_cool := 0.0
 var skips := 0
-var wall_time := 0.0
+var backing := 0.0      ## s of reversing left
+var same := 0.0         ## s without reaching a new path point
+var was_at := 0
+var dbg := 0.0
 
 
 func _ready() -> void:
@@ -41,6 +44,8 @@ func _ready() -> void:
 
 
 func note(s: String) -> void:
+	var r := isl.roads.nearest(c.global_position, 60.0)
+	if not r.is_empty(): s += " (%s %.0f m wide, %.1f m off centre)" % [r.edge.kind, r.edge.width, r.dist]
 	notes.append("%.0fs %s at %.0f,%.0f,%.0f  %.0f m/s" % [t, s, c.global_position.x, c.global_position.y, c.global_position.z, c.speed()])
 
 
@@ -56,10 +61,13 @@ func _physics_process(d: float) -> void:
 	t += d
 	hit_cool -= d
 	dist += c.speed() * d
-	if at >= path.size() - 2:
+	# Always know the road further ahead than it takes to stop.
+	if left_to_run() < 220.0:
 		extend()
 	steer_along(d)
 	watch(d)
+	if Dev.has("trace") and int(t / 0.2) != int((t - d) / 0.2):
+		print("[t] %.1f at %d %s speed %.1f want %.0f steer %.1f gas %.0f brk %.0f hand %s gap %.1f drift %s slip %.0f wheels %d pos %s" % [t, at, path[at].round(), c.speed(), dbg, c.input.steer, c.input.throttle, c.input.brake, c.input.handbrake, path[at].distance_to(c.global_position), c.drifting, rad_to_deg(c.slip_angle), c.grounded, c.global_position.round()])
 	if dist > goal or t > goal / 6.0:
 		finish()
 
@@ -67,8 +75,19 @@ func _physics_process(d: float) -> void:
 func restart(pos: Vector3, dir: Vector3) -> void:
 	c.place(Transform3D(Basis.looking_at(Vector3(dir.x, 0, dir.z).normalized()), pos + Vector3.UP * 0.4))
 	path = PackedVector3Array([pos])
-	at = 0; stuck = 0.0; off = 0.0
+	at = 0; stuck = 0.0; off = 0.0; backing = 0.0; same = 0.0
 	extend()
+	if path.size() > 3:
+		var way := path[3] - path[0]
+		c.place(Transform3D(Basis.looking_at(Vector3(way.x, 0, way.z).normalized()), pos + Vector3.UP * 0.4 + way.cross(Vector3.UP).normalized() * 2.5))
+
+
+func left_to_run() -> float:
+	var run := 0.0
+	for i in range(at, path.size() - 1):
+		run += path[i].distance_to(path[i + 1])
+		if run > 400.0: break
+	return run
 
 
 func extend() -> void:
@@ -99,9 +118,12 @@ func steer_along(d: float) -> void:
 	while i < path.size() - 1 and run < ahead:
 		run += path[i].distance_to(path[i + 1]); i += 1
 	var dir := (path[i] - path[maxi(i - 1, 0)]).normalized()
-	var target := path[i] + dir.cross(Vector3.UP) * float(Dev.opt("lane", "2.5"))
+	var road := isl.roads.nearest(path[i], 20.0)
+	var wide := float(road.edge.width) if not road.is_empty() else 10.0
+	var target := path[i] + dir.cross(Vector3.UP) * minf(float(Dev.opt("lane", "2.5")), wide * 0.16)
 	var local := c.global_transform.affine_inverse() * target
-	var err := atan2(local.x, -local.z)
+	# Lead the wheel by how fast we are already turning, like anybody who has driven for more than a minute.
+	var err := atan2(local.x, -local.z) + c.angular_velocity.y * 0.10
 	# the fastest we can be here and still make every bend in braking range
 	var want := 200.0
 	run = 0.0
@@ -110,22 +132,29 @@ func steer_along(d: float) -> void:
 		var bend := (path[k] - path[k - 1]).angle_to(path[k + 1] - path[k])
 		if bend > 0.02:
 			var r := minf(path[k].distance_to(path[k - 1]), path[k + 1].distance_to(path[k])) / bend
-			var corner := sqrt(maxf(r, 7.0) * float(c.stats.grip) * 17.0) * pace
-			want = minf(want, sqrt(corner * corner + 2.0 * float(c.stats.brake) * 0.75 * maxf(run - 6.0, 0.0)))
+			var corner := sqrt(maxf(r, 6.0) * float(c.stats.grip) * 14.0) * pace
+			want = minf(want, sqrt(corner * corner + 2.0 * float(c.stats.brake) * 0.7 * maxf(run - 11.0, 0.0)))
 		if run > 160.0: break
 	if absf(err) > 0.6: want = minf(want, 14.0)
+	var beside := absf((c.global_position - path[at]).dot(dir.cross(Vector3.UP)))
+	if beside > wide * 0.5 - 1.0: want = minf(want, 14.0)
+	dbg = want
 	var sp := c.speed()
-	var hand := absf(err) > 0.5 and sp > 14.0 and not c.drifting
-	var back := stuck > 1.2
-	if back:
+	var hand := absf(err) > 0.7 and sp > 17.0 and not c.drifting
+	if backing > 0.0:
+		backing -= d
 		DriverInput.drive(c, 0.0, 1.0, -signf(err), false, false, false, d)
 	else:
-		DriverInput.drive(c, 1.0 if sp < want else 0.0, 1.0 if sp > want + 2.5 else 0.0, 0.0 if absf(err) < 0.035 else signf(err), hand, sp > 40.0 and want > 80.0, false, d)
+		DriverInput.drive(c, 1.0 if sp < want else 0.0, 1.0 if sp > want + 1.0 else 0.0, 0.0 if absf(err) < 0.035 else signf(err), hand, sp > 40.0 and want > 80.0, false, d)
 
 
 func watch(d: float) -> void:
-	stuck = stuck + d if c.speed() < 2.0 else (stuck - d if stuck > 1.2 and stuck < 3.0 else maxf(stuck - d * 3.0, 0.0))
-	if stuck > 4.0:
+	stuck = stuck + d if c.speed() < 2.0 and backing <= 0.0 else 0.0
+	if stuck > 0.7:
+		stuck = 0.0; backing = 1.5; counts.nosed += 1; note("nosed in")
+	same = same + d if at == was_at else 0.0
+	was_at = at
+	if same > 9.0:
 		counts.stuck += 1; note("STUCK (%d wheels, up %.2f)" % [c.grounded, c.global_basis.y.y])
 		restart(path[at], (path[mini(at + 1, path.size() - 1)] - path[at]).normalized() if at < path.size() - 1 else Vector3.FORWARD)
 	var gap := Vector2(path[at].x - c.global_position.x, path[at].z - c.global_position.z).length()
