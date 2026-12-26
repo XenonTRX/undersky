@@ -2,7 +2,7 @@
 from wardrobe import *
 
 RIM, RIM2 = "7bd650", "ffb24a"
-BOOTH = dict(zoom=1.08, look=(0.24, 0, -0.32))
+BOOTH = dict(zoom=1.20, look=(0.44, 0, -0.26))
 MOODS = {"neutral": dict(yaw=40, pitch=2, roll=-2, corner=0.12, eye=dict(cut=0.30, cut_k=0.14)), "happy": dict(yaw=38, pitch=-3, roll=5, corner=0.17, eye=dict(cut=0.40, cut_k=0.05, cheek=-0.25)),
          "angry": dict(yaw=36, pitch=8, roll=-3, corner=0.02, eye=dict(cut=0.14, cut_k=0.40)), "worried": dict(yaw=43, roll=-6, corner=0.0)}
 HIDE, BELLY = "4f7d3a", "d8cf95"
@@ -120,7 +120,9 @@ def teeth(base, lip, m, H, deg):
     for s in (1, -1):
         for i in range(9):
             y = -0.55 - 0.155 * i; z = float(lip(np.array([[0], [y], [0]], F))[0])
-            xs = np.linspace(1.0, 0.0, 60); d = base(np.stack([xs * s, xs * 0 + y, xs * 0 + z + 0.05]).astype(F)); x = float(xs[np.argmax(d < 0)])
+            xs = np.linspace(1.0, 0.0, 60); d = base(np.stack([xs * s, xs * 0 + y, xs * 0 + z + 0.05]).astype(F))
+            if not (d < 0).any(): continue
+            x = float(xs[np.argmax(d < 0)])
             big = 1.0 + 0.55 * (i in (3, 6)) - 0.15 * (i % 2)
             ups.append((s, i, (np.array([(x - 0.035) * s, y, z + 0.05], F), np.array([(x + 0.02) * s, y, z - 0.07 * big], F), np.array([(x - 0.01) * s, y, z - 0.17 * big], F), 0.045 * (0.8 + 0.2 * big))))
             if i < 8:

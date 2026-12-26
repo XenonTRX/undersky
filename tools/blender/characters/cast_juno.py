@@ -21,11 +21,12 @@ def body():
         c, *_ = collar(P, -1.55, 0.70, 0.36, tall)
         return smin(d, c, 0.05)
     def paint(P, N):
-        p = Paint(P, N, "34182f", 0.38); x = np.abs(P[0])
+        p = Paint(P, N, "3c1a36", 0.50); x = np.abs(P[0])
         c, side, z, phi = collar(P, -1.55, 0.70, 0.36, tall)
         p.mix(step(0.01, -0.02, side) * step(0.05, 0.02, c) * (z > -0.1), "ff4fa3", rough=0.45)
         t = torso(P); lap = step(0.095, 0.11, t) * (P[1] < 0.3) * (z < 0.0)
-        p.mix(lap, "4d2143", rough=0.3)
+        p.mix(lap, "56254b", rough=0.4)
+        p.mix(step(0.024, 0.012, np.abs(x - 1.02 - 0.12 * (P[2] + 1.5))), "ff4fa3", emit=0.25)
         return p
     sculpt("Coat", coat, LO, HI, paint, 0.02, head=False)
     # the only jewellery she wears on the job: a lift-rock pin
@@ -36,7 +37,7 @@ def head(m):
     corner, talk = m["corner"], m["talk"]
     drop = 0.26 * talk
     def quiff(P):       # swept over to one side
-        return union(0.04, *[spike(P, (-0.16 + 0.13 * i, -0.10 - 0.16 * (i % 2), 0.84), (0.0 + 0.16 * i, -0.62, 1.10 - 0.02 * i), (0.36 + 0.10 * i, -0.62 + 0.10 * i, 0.72 - 0.03 * i), 0.13, 0.012, 7) for i in range(4)])
+        return union(0.018, *[spike(P, (-0.20 + 0.10 * i, 0.06 - 0.10 * (i % 2), 0.86), (-0.06 + 0.14 * i, -0.66 + 0.05 * i, 1.22 - 0.04 * i), (0.20 + 0.13 * i, -0.86 + 0.09 * i, 0.66 + 0.02 * i), 0.13, 0.008, 9) for i in range(5)])
     def base(P):
         Q = mx(P); x = Q[0]
         d = ell(P, (0, 0.08, 0.14), (0.88, 0.86, 0.80))

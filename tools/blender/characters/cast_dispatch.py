@@ -19,7 +19,7 @@ def body():
         yoke = P[2] + 1.98 - 0.45 * x; p.mix(step(-0.01, 0.01, yoke) * (z < 0.02), "dfe7f6", rough=0.7); p.mix(step(0.028, 0.016, np.abs(yoke)) , "6fa8ff", emit=0.7)
         inc = step(0.06, 0.03, c) * (z > -0.02); p.mix(inc, "1c2d55"); p.mix(inc * step(0.028, 0.016, np.abs(z - tall(a) + 0.05)), "c9d6ee", rough=0.25, metal=1.0)
         tab = np.maximum(np.abs(x - 0.26) - 0.075, np.abs(z - 0.17) - 0.075); p.mix(inc * step(0.012, 0.0, tab) * (P[1] < 0), "6fa8ff", emit=0.5)
-        return p
+        return p.scale(step(0.020, 0.008, np.abs(x - 0.92 - 0.12 * (P[2] + 1.5))), 0.45)
     sculpt("Tunic", tunic, LO, HI, paint, 0.02, head=False)
     y = ground(lambda P: T(P) - 0.08, -0.52, -1.92)
     sculpt("Tag", lambda P: box(P, (-0.52, y - 0.01, -1.92), (0.17, 0.03, 0.055), rotm(-16, 0, 0), 0.012), (-0.9, y - 0.2, -2.1), (-0.2, y + 0.2, -1.7), matte("e8eefb", 0.25, 0.8), 0.012, head=False)

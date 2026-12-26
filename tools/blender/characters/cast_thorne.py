@@ -23,7 +23,7 @@ def body():
         tab = np.maximum(np.abs(x - 0.24) - 0.10, np.abs(z - 0.18) - 0.09); p.mix(inc * step(0.012, 0.0, tab) * (P[1] < 0), "b3262e")
         for k in (-1, 0, 1): p.mix(inc * step(0.026, 0.018, np.sqrt((x - 0.24 - 0.06 * k) ** 2 + (z - 0.18) ** 2)) * (P[1] < 0), "ffe08a", rough=0.2, metal=0.6, emit=0.25)
         p.mix(step(0.030, 0.018, np.abs(P[0] - 0.10 * step(-1.4, -2.6, P[2]) + 0.0)) * (P[1] < 0) * (z < 0), "e6c36a", rough=0.25, metal=1.0)
-        return p
+        return p.scale(step(0.020, 0.008, np.abs(x - 1.22 - 0.12 * (P[2] + 1.5))), 0.45)
     sculpt("Tunic", tunic, LO, HI, paint, 0.02, head=False)
     # epaulettes with rank bars, medal ribbons, a shoulder cord
     ez = on_top(lambda P: T(P) - 0.08, 1.0, 0.16) + 0.02
@@ -57,9 +57,9 @@ def head(m):
         return d
     eyes = [Eye(s, (0.36, -0.66, 0.15), 0.215, yaw=14, slant=-0.12, up=0.72, low=0.62, line=0.036, liner="140d0f", thick=0.16) for s in (1, -1)]
     mood_eyes(eyes, m["eye"])
-    o = 0.45 if talk else 1.0        # the jowls swing apart when he speaks
+    o = 0.25 if talk else 1.0        # the jowls swing apart when he speaks
     line = lambda P: -0.50 + o * (0.10 * np.exp(-(P[0] / 0.09) ** 2) - 0.20 * step(0.10, 0.42, np.abs(P[0]))) + corner * clamp(np.abs(P[0]) / 0.4)
-    mouth = Mouth(line, lambda P: np.maximum(np.abs(P[0]) - 0.42 * (1 - 0.12 * talk), P[1] + 0.58), drop, lambda P: drop * np.sqrt(clamp(1 - (P[0] / 0.33) ** 2)), ink="0d0608")
+    mouth = Mouth(line, lambda P: np.maximum(np.abs(P[0]) - (0.29 if talk else 0.42), P[1] + 0.58), drop, lambda P: drop * np.sqrt(clamp(1 - (P[0] / 0.30) ** 2)), ink="0d0608")
     brow = brows(base, ((0.14, 0.38), (0.34, 0.45), (0.60, 0.34)), [0.075, 0.09, 0.09, 0.08, 0.06, 0.03], m, 0.02)
     solid, skin = assemble(base, eyes, mouth, brow, 0.10)
     def paint(P, N):
@@ -83,6 +83,7 @@ def head(m):
         sculpt("Ear", g, (min(0.5 * s, 1.4 * s), -0.5, -0.6), (max(0.5 * s, 1.4 * s), 0.7, 0.9), lambda P, N: Paint(P, N, "4a332a", 0.65, fur=0.6).radiate((0.8 * s, 0.1, 0.6), 12), 0.018)
     for e in eyes: e.ball(m["cam"], "d08a3a", "7a4316", pupil=0.32, size=0.74, glow=0.3, white="efe6e2")
     if talk: sculpt("Tongue", lambda P: ell(P, (0, -0.66, -0.58 - drop * 0.8), (0.20, 0.26, 0.06)), (-0.4, -1.2, -1), (0.4, -0.3, -0.3), matte("c9566a", 0.3), 0.02)
+    fang(0.17, -0.98, -0.52, 0.09, 0.03)
     cap()
 
 
