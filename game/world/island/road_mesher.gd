@@ -319,7 +319,7 @@ func _tunnel(r: RoadNet.Road) -> void:
 			for a: Array in arch: cur.append(r.point(s, a[0], a[1]))
 			if not prev.is_empty():
 				for k in cur.size() - 1:
-					var c := concrete.darkened(0.2)
+					var c := glow(concrete.lerp(Color(0.5, 0.42, 0.36), 0.4), 0.07) # stands in for bounced light
 					if k == 1: c = glow(key, 0.6)
 					elif k == cur.size() - 3: c = glow(accent, 0.6)
 					hard.face(prev[k], prev[k + 1], cur[k + 1], cur[k], c)

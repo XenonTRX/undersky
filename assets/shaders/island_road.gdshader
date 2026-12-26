@@ -87,7 +87,8 @@ void fragment() {
 	rough = mix(rough, 0.07, puddle);
 	col *= mix(1.0, 0.55, puddle);
 	vec3 pool = street_glow(wpos.xz);
-	emit += (col + 0.012) * pool * 1.7;
+	float afar = smoothstep(150.0, 900.0, dist);
+	emit += (col + mix(0.012, 0.16, afar)) * pool * mix(1.7, 1.3, afar); // from the air, lit streets draw the map
 	float level = smoothstep(0.75, 0.98, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	float shine = (code.r < 0.5 ? mix(0.42, 1.25, puddle) : mix(0.03, 1.0, puddle)) * level * wetness;
 	emit += wet_reflection(wpos, CAMERA_POSITION_WORLD, mix(0.55, 0.12, puddle)) * shine;

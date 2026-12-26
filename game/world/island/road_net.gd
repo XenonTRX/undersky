@@ -453,6 +453,24 @@ func clearance(p: Vector2, reach: float = 45.0) -> float:
 	return best
 
 
+## Like nearest(), but only looks within about 60 m, which makes it cheap enough to call per building.
+func beside(p: Vector2) -> Dictionary:
+	var c := Vector2i((p / CELL).floor())
+	var best := 1e9; var br := -1; var bi := 0; var bq := Vector2.ZERO
+	for x in range(c.x - 1, c.x + 2):
+		for z in range(c.y - 1, c.y + 2):
+			for key: int in _hash.get(Vector2i(x, z), PackedInt32Array()):
+				var r := roads[key >> 12]
+				if r.ghost: continue
+				var i := key & 4095
+				var q := Geometry2D.get_closest_point_to_segment(p, r.pts[i], r.pts[i + 1])
+				var d := q.distance_squared_to(p)
+				if d < best: best = d; br = key >> 12; bi = i; bq = q
+	if br < 0: return {}
+	var r := roads[br]
+	return {road = r, s = bi * r.step + bq.distance_to(r.pts[bi]), d = sqrt(best), u = (p - bq).dot(r.side[bi])}
+
+
 ## Closest place on the network: {road, s, d (centre line), u (signed offset, right positive)} or {}.
 func nearest(p: Vector2, reach: float = 300.0, kinds: Array = []) -> Dictionary:
 	var best := reach; var out := {}

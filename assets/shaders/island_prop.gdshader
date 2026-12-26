@@ -12,7 +12,7 @@ void fragment() {
 	float g = 1.0 - COLOR.a;
 	float n = texture(noise_map, wpos.xz * 0.05 + wpos.y * 0.07).r;
 	vec3 c = COLOR.rgb * mix(0.75 + 0.5 * n, 1.0, step(0.02, g));
-	ALBEDO = c * (1.0 - 0.7 * step(0.02, g));
+	ALBEDO = c * (1.0 - 0.7 * smoothstep(0.02, 0.2, g));
 	EMISSION = COLOR.rgb * g * glow_energy + (c + 0.01) * street_glow(wpos.xz) * 0.9;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;

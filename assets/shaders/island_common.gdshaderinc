@@ -32,7 +32,7 @@ vec3 wet_reflection(vec3 wpos, vec3 eye, float smear) {
 	v /= dist;
 	float slope = length(v.xz) / max(-v.y, 0.025);
 	vec2 dir = v.xz / max(length(v.xz), 0.001);
-	float jitter = (hash12(floor(wpos.xz * 7.0)) - 0.5) * smear;
+	float jitter = (textureLod(noise_map, wpos.xz * 0.35, 0.0).g - 0.5) * smear * 1.6;
 	vec3 sum = street_glow(wpos.xz + dir * min(2.0 * slope, 40.0) * (1.0 + jitter)) * 0.55;
 	sum += street_glow(wpos.xz + dir * min(5.0 * slope, 70.0) * (1.0 + jitter)) * 0.85;
 	sum += street_glow(wpos.xz + dir * min(8.5 * slope, 100.0) * (1.0 + jitter)) * 0.75;

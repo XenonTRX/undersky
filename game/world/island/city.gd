@@ -228,7 +228,7 @@ func _infill() -> void:
 			var st := plan.district(x, z)
 			if st.is_empty() or roll > float(st.fill): continue
 			var pk := _pick(st)
-			var near := net.nearest(Vector2(x, z), 130.0) if land.clear_at(x, z) < IslandLand.REACH - 1.0 else {}
+			var near := net.beside(Vector2(x, z)) if land.clear_at(x, z) < IslandLand.REACH - 1.0 else {}
 			var back := Vector2.from_angle(plan.yaw(x, z))
 			if not near.is_empty():
 				back = (near.road as RoadNet.Road).side_at(near.s) * (signf(near.u) if near.u != 0.0 else 1.0)
@@ -304,7 +304,7 @@ func mass(t: Transform3D, w: float, d: float, h: float, st: Dictionary, found: f
 				for i in maxi(int(w / 11.0), 1):
 					var x := (i - (maxi(int(w / 11.0), 1) - 1) * 0.5) * 11.0
 					var open := rng.randf() < 0.45
-					hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.05), Vector3(6.0, 5.0, 0.2), RoadMesher.glow(Color(1, 0.74, 0.42), 0.35) if open else tint * 0.55)
+					hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.05), Vector3(6.0, 5.0, 0.2), RoadMesher.glow(Color(1, 0.74, 0.42), 0.35) if open else Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55))
 					if open: glow(t * Vector3(x, 0, -d * 0.5 - 4.0), Color(1, 0.7, 0.4), 12.0)
 		&"factory":
 			part(&"box", t, Vector3.ZERO, Vector3(w, h, d), tint, WIN_PLANT, lit, (CROWN | alt) if neon else 0, found)

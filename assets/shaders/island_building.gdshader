@@ -67,13 +67,29 @@ void fragment() {
 	vec3 wc = mix(warm, cool, step(1.0 - cold_share, r3));
 	wc = mix(wc, neon, step(0.93, fract(r3 * 7.0)));
 	wc = mix(wc, mix(warm, cool, cold_share), soft);
-	float bright = mix(0.35 + 1.1 * r1 * r3, 0.62, soft) * mix(1.0, 0.75 + 0.5 * f.y, near_fade(dist));
-	emit += wc * glass * on * bright * 1.35 * night;
+	float bright = mix(0.35 + 1.1 * r1 * r3, 0.62, soft);
+	float detail = near_fade(dist * 1.4) * (1.0 - soft);
+	if (detail > 0.01) { // a room behind the pane: ceiling light, back wall, blinds, furniture along the floor
+		vec2 q = clamp((f - 0.5) / g.zw + 0.5, 0.0, 1.0);
+		float mull = style > 0.5 && style < 1.5 ? stripe(fract(q.x * 4.0) - 0.5, 0.03) : stripe(q.x - 0.5, 0.02) + stripe(q.y - 0.62, 0.02) * step(style, 0.5);
+		float room = mix(0.5, 1.25, smoothstep(0.1, 0.95, q.y));
+		float things = step(q.y, 0.16 + 0.26 * hash12(floor(vec2(q.x * 7.0, 0.0)) + id * 3.7 + s)) * step(0.35, r3);
+		float blind = step(0.62, fract(r1 * 13.0)) * step(0.35 + 0.5 * fract(r3 * 5.0), q.y);
+		float slats = 0.55 + 0.45 * step(0.4, fract(q.y * 14.0));
+		float k = room * (1.0 - 0.72 * things) * mix(1.0, 0.62 * slats, blind);
+		bright *= mix(1.0, k * (1.0 - 0.85 * clamp(mull, 0.0, 1.0)), detail);
+		wall *= 1.0 - 0.35 * detail * inside * (clamp((m.y + 0.035 - abs(f.y - 0.5)) / fw.y, 0.0, 1.0) * clamp((m.x + 0.03 - abs(f.x - 0.5)) / fw.x, 0.0, 1.0)); // frame
+	}
+	emit += wc * glass * on * bright * 1.5 * night;
 	wall = mix(wall, vec3(0.03, 0.035, 0.05) + COLOR.rgb * 0.15, glass * 0.9);
 	rough = mix(rough, 0.12, glass);
 	if (style > 1.5 && style < 2.5) { rough = mix(rough, 0.16, 0.6); metal = 0.35; }
 	if (style > 2.5 && style < 3.5) wall *= 0.82 + 0.18 * sin(u * 9.0) * near_fade(dist);
 	if (style < 0.5 || (style > 3.5 && style < 4.5)) wall *= 1.0 - 0.25 * stripe(fract(cell.y) - 0.02, 0.03);
+	if (roof < 0.5) { // plinth, cornice, piers
+		wall *= mix(1.0, 0.6, step(h, 0.7)) * mix(1.0, 1.25, step(top, 0.9));
+		if (style < 0.5) wall *= 1.0 + 0.12 * near_fade(dist) * (1.0 - smoothstep(0.1, 0.13, abs(fract(cell.x + 0.5) - 0.5)));
+	}
 
 	if (shop && roof < 0.5) {
 		float bay = floor(u / 7.0); float bf = fract(u / 7.0);
