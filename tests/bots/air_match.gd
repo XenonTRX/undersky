@@ -5,7 +5,7 @@ extends Node
 
 const SETUPS := {
 	&"sloppy2": {ids = [&"dart", &"dart"], skill = 0.1, want = [0.80, 1.0]},
-	&"regular2": {ids = [&"dart", &"dart"], skill = 0.4, want = [0.35, 0.95]},
+	&"regular2": {ids = [&"dart", &"dart"], skill = 0.4, want = [0.6, 1.0]},
 	&"veteran1": {ids = [&"dart"], skill = 0.7, want = [0.5, 1.0]},
 	&"lancer1": {ids = [&"lancer"], skill = 0.35, law = true, want = [0.55, 1.0]},
 	&"lancer2": {ids = [&"lancer", &"lancer"], skill = 0.5, law = true, want = [0.15, 0.8]},
@@ -18,6 +18,7 @@ var sky: AirDirector
 var fights: Array = []
 var t := 0.0
 var bad := 0
+var why := {cone = 0.0, far = 0.0, pause = 0.0, early = 0.0, ok = 0.0}
 
 
 func _ready() -> void:
@@ -45,7 +46,7 @@ func _ready() -> void:
 				if p.ship.entity_id in ids: (p as FighterPilot).squad.hold_against(Tuning.FACTION_CREW, 9999.0)
 			var human := AirAverage.new(me, sky)
 			human.foes = func() -> Array: return ids.map(func(id: int) -> Ship: return Entities.get_entity(id) as Ship).filter(func(s: Ship) -> bool: return s != null)
-			fights.append({setup = name, me = me, my_id = me.entity_id, ids = ids, human = human, end = 0.0, won = false, flips = 0, modes = {}, taken = 0.0, dealt = 0.0, close = 0.0, seen = 0.0})
+			fights.append({setup = name, me = me, my_id = me.entity_id, ids = ids, human = human, end = 0.0, won = false, flips = 0, fire = {}, modes = {}, taken = 0.0, dealt = 0.0, close = 0.0, seen = 0.0})
 	Events.entity_damaged.connect(_damaged)
 	sky.convoy_lost.connect(func(_i: int) -> void: pass)
 
@@ -75,11 +76,16 @@ func _physics_process(dt: float) -> void:
 			if p:
 				var m: String = FighterPilot.Mode.keys()[p.mode]
 				f.modes[m] = f.modes.get(m, 0.0) + dt
+				if p.mode == FighterPilot.Mode.PURSUE and p.has_target():
+					var gap := s.global_position.distance_to(p.target.global_position)
+					var off := (-s.global_basis.z).dot(s.global_position.direction_to(p.target.global_position))
+					why["cone" if off < p._cone else "far" if gap > p._reach else "pause" if not p._bursting else "early" if p.clock < p._first_shot else "ok"] += dt
 				if p.gave_ground: left -= 1
 				if Dev.has("trace") and f == fights[0] and Engine.get_physics_frames() % 30 == 0:
 					print("[trace] %5.1f #%d %-8s d=%4d hull=%.2f e=%.2f v=%3d offnose=%3d stale=%.1f pr=%.1f | me hull %.2f sh %.2f" % [t, id, m, p.ship.global_position.distance_to(f.me.global_position), s.hull_ratio(), s.energy_ratio(), s.speed(),
 						rad_to_deg((-s.global_basis.z).angle_to(s.global_position.direction_to(f.me.global_position))), p._stale, p._pressure, f.me.hull_ratio(), f.me.shield_ratio()])
 				f.flips = maxi(f.flips, p.stats_flips)
+				f.fire[id] = p.stats_fire
 		if f.me.state == Ship.State.DEAD or left == 0 or t > LIMIT:
 			f.end = t
 			f.won = left == 0 and f.me.state != Ship.State.DEAD
@@ -96,10 +102,12 @@ func _physics_process(dt: float) -> void:
 func _report() -> void:
 	for name: String in Dev.opt("only", "sloppy2").split(","):
 		var mine := fights.filter(func(f: Dictionary) -> bool: return f.setup == name)
-		var wins := 0; var draws := 0; var time := 0.0; var left := 0.0; var taken := 0.0; var dealt := 0.0; var flips := 0; var crash := 0.0
+		var wins := 0; var draws := 0; var time := 0.0; var left := 0.0; var taken := 0.0; var dealt := 0.0; var flips := 0; var fire := 0.0; var crash := 0.0
 		var modes := {}
 		for f: Dictionary in mine:
-			wins += int(f.won); draws += int(f.draw); time += f.end; taken += f.taken; dealt += f.dealt; flips += f.flips; crash += f.get("crash", 0.0)
+			wins += int(f.won); draws += int(f.draw); time += f.end; taken += f.taken; dealt += f.dealt; flips += f.flips
+			for x: float in f.fire.values(): fire += x
+			crash += f.get("crash", 0.0)
 			if f.won: left += f.left / 680.0
 			for m: String in f.modes: modes[m] = modes.get(m, 0.0) + f.modes[m]
 		var n := float(mine.size())
@@ -111,5 +119,6 @@ func _report() -> void:
 		var want: Array = SETUPS[StringName(name)].want
 		var ok: bool = rate >= want[0] and rate <= want[1]
 		if not ok: bad += 1
-		print("[match] %-9s human wins %d%% (want %d-%d%%), draws %d, %.0f s each, health left %d%%, taken %.0f (crash %.0f), dealt %.0f, flips %d |%s%s" % [name, 100 * rate, 100 * want[0], 100 * want[1], draws, time / n, 100 * left / maxf(wins, 1), taken / n, crash / n, dealt / n, flips, line, "" if ok else "   <-- OFF"])
+		print("[match] %-9s human wins %d%% (want %d-%d%%), draws %d, %.0f s each, health left %d%%, taken %.0f (crash %.0f), dealt %.0f, trigger %.1f s, flips %d |%s%s" % [name, 100 * rate, 100 * want[0], 100 * want[1], draws, time / n, 100 * left / maxf(wins, 1), taken / n, crash / n, dealt / n, fire / n, flips, line, "" if ok else "   <-- OFF"])
+	print("[match] pursuit seconds: ", why)
 	Dev.finish(bad == 0, "air matches")

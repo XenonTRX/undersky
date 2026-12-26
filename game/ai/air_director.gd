@@ -183,7 +183,7 @@ func _loadout(id: StringName, f: StringName, skill: float, k: int, spec: Diction
 		if skill > 0.75: guns[0] = &"autocannon"
 	out.guns = guns
 	if spec.get("ace", false) and k == 0:
-		out.reactor = &"r3"; out.shield = &"s2"
+		out.reactor = &"r3"; out.shield = &"s3"
 	elif skill > 0.6:
 		out.reactor = &"r2"
 	out.merge(spec.get("build", {}), true)
@@ -235,10 +235,16 @@ func make_squad(spec: Dictionary) -> AirSquad:
 		p.brave = q.relentless or spec.get("ace", false)
 		q.pilots.append(p)
 		pilots[s.entity_id] = p
+		if k == 0 and spec.get("ace", false): # an ace has had the airframe seen to
+			s.stats.turn *= 1.2; s.stats.agility *= 1.15
+			s.refresh_stats()
+			p._a = s.stats.agility; p._rate = deg_to_rad(s.stats.turn)
 		if spec.get("moving", false):
 			s.linear_velocity = facing * 75.0
 			s.input.throttle = 1.0
 	squads.append(q)
+	_look()
+	q.think(0.0, self) # so nobody dithers for the first quarter second
 	return q
 
 const SALVAGE := [{item = &"autocannon", category = "guns"}, {item = &"scatter", category = "guns"}, {item = &"disruptor", category = "missiles"}, {item = &"s2", category = "shields"}, {item = &"r2", category = "reactors"}]

@@ -17,7 +17,7 @@ var heavy := false             ## gunboat: no acrobatics, keeps its guns on you
 var brave := false             ## never runs
 var gave_ground := false       ## has fled
 var stats_flips := 0
-var stats_shots := 0
+var stats_fire := 0.0          ## s with the trigger down, for the match bot
 
 # temperament, from skill
 var _lag := 0.4                ## s behind on what the target is doing
@@ -64,16 +64,16 @@ func _init(s: Ship, director: AirDirector, how_good: float) -> void:
 	super(s, director)
 	skill = clampf(how_good, 0.0, 1.0)
 	heavy = s.stats.turn < 40.0
-	_lag = lerpf(0.55, 0.13, skill)
-	_wobble = deg_to_rad(lerpf(3.4, 0.75, pow(skill, 0.8)))
-	_burst = lerpf(0.55, 1.15, skill) * (1.8 if heavy else 1.0)
-	_pause = lerpf(1.35, 0.5, skill)
-	_cone = cos(deg_to_rad(26.0 if heavy else lerpf(9.0, 17.0, skill)))
-	_hands = lerpf(0.74, 1.0, skill)
+	_lag = lerpf(0.36, 0.1, skill)
+	_wobble = deg_to_rad(lerpf(2.0, 0.64, pow(skill, 0.7))) * (1.25 if heavy else 1.0)
+	_burst = lerpf(0.8, 1.5, skill) * (1.3 if heavy else 1.0)
+	_pause = lerpf(0.9, 0.35, skill)
+	_cone = cos(deg_to_rad(26.0 if heavy else lerpf(16.0, 25.0, skill)))
+	_hands = lerpf(0.82, 1.0, skill)
 	_patience = lerpf(5.0, 10.0, skill)
 	_nerve = lerpf(0.42, 0.1, skill)
 	_awake = lerpf(1.5, 0.3, skill)
-	_reach = lerpf(380.0, 640.0, skill) * (1.2 if heavy else 1.0)
+	_reach = lerpf(520.0, 800.0, skill) * (1.2 if heavy else 1.0)
 	_p1 = randf() * TAU; _p2 = randf() * TAU
 	_side = -1.0 if randf() < 0.5 else 1.0
 	_missile_ok = randf_range(3.0, 8.0)
@@ -158,11 +158,13 @@ func _fly_pursue(line: Vector3, rel: Vector3, d: float) -> void:
 		set_speed(80.0)
 		return
 	var gap := lerpf(230.0, 170.0, skill) if not heavy else 360.0
-	var v := _tv.dot(rel / d) + (d - gap) * 0.4
+	var v := maxf(_tv.dot(rel / d), 34.0) + (d - gap) * 0.4
 	if on < 0.5 and d < 380.0: # slow down to turn inside; the sloppy ones forget to
 		v = lerpf(80.0, 42.0, skill)
 	_burn = d > (330.0 if _burn else 480.0) and on > 0.7 and ship.energy_ratio() > (0.25 if _burn else 0.55) and v > 85.0
 	set_speed(clampf(v, 26.0, 80.0), _burn)
+	if skill > 0.3 and d < 700.0: # slide about on the thrusters so the nose can stay on while the hull is not where they aim
+		i.strafe += Vector2(sin(clock * 1.5 + _p1), 0.6 * sin(clock * 2.1 + _p2)) * skill
 
 
 ## Wait for a turn at the target: off to one side, level with it, visible.
@@ -199,7 +201,16 @@ func _fly_route() -> void:
 			want = (want + boss.want * 2.0).normalized()
 		return
 	match squad.order:
-		AirSquad.Order.GUARD, AirSquad.Order.HUNT: _circle(squad.anchor, clampf(squad.leash * 0.35, 220.0, 520.0))
+		AirSquad.Order.HUNT:
+			var prey := sky.ship_of(squad.quarry)
+			if prey == null or prey.state != Ship.State.FLYING:
+				_circle(squad.anchor, 400.0)
+				return
+			var to := prey.global_position - ship.global_position
+			want = to.normalized()
+			i.cruise = to.length() > (900.0 if i.cruise else 2000.0)
+			set_speed(80.0, not i.cruise and ship.energy_ratio() > 0.6)
+		AirSquad.Order.GUARD: _circle(squad.anchor, clampf(squad.leash * 0.35, 220.0, 520.0))
 		_:
 			if squad.at < squad.route.size():
 				var to := squad.route[squad.at] - ship.global_position
@@ -261,13 +272,14 @@ func _shoot(dt: float, aim: Vector3, line: Vector3, d: float) -> void:
 	if d > _reach or on < _cone or clock < _first_shot or ship.energy_ratio() < 0.14 or i.cruise:
 		return
 	# Tracers walk on to the target instead of starting there, and wander about it.
-	var w := _wobble * (1.0 + 2.2 * exp(-_seen_for * lerpf(0.35, 0.9, skill))) * (1.35 if mode == Mode.FLIP else 1.0)
+	var w := _wobble * (1.0 + 1.5 * exp(-_seen_for * lerpf(0.35, 0.9, skill))) * (1.35 if mode == Mode.FLIP else 1.0)
 	var right := line.cross(Vector3.UP).normalized()
 	var up := right.cross(line)
 	var ex := sin(clock * 1.9 + _p1) + 0.6 * sin(clock * 4.3 + _p2)
 	var ey := sin(clock * 2.3 + _p2) + 0.6 * sin(clock * 3.7 + _p1)
 	i.aim_point = aim + (right * ex + up * ey * 0.7) * (w * d)
 	i.fire = true
+	stats_fire += dt
 
 
 # ------------------------------------------------------------------ a few times a second
@@ -285,8 +297,10 @@ func think(dt: float) -> void:
 
 func on_hurt(amount: float, source: Ship) -> void:
 	if source == null: return
-	_pressure += clampf(amount / 60.0, 0.15, 0.7)
-	_chaser = source
+	var ahead := (-ship.global_basis.z).dot(ship.global_position.direction_to(source.global_position)) > 0.3
+	if not ahead or ship.shield <= 0.0: # trading shots nose to nose is fine while the shield holds
+		_pressure += clampf(amount / 60.0, 0.1, 0.5) * (0.4 if ahead else 1.0)
+		_chaser = source
 	if squad and squad.order == AirSquad.Order.LURK: squad.order = AirSquad.Order.HUNT
 	_next_pick = minf(_next_pick, clock + _lag)
 
@@ -313,7 +327,7 @@ func _choose_target() -> void:
 	target = best
 	_seen_for = 0.0
 	_stale = 0.0; _run_t = 0.0; _lock = 0.0
-	_first_shot = clock + lerpf(1.5, 0.4, skill) * randf_range(0.6, 1.4)
+	_first_shot = clock + lerpf(1.1, 0.3, skill) * randf_range(0.6, 1.4)
 	if best: _tv = best.velocity()
 
 
@@ -331,8 +345,9 @@ func _sense(dt: float) -> void:
 			worst = s; worst_d = d
 	if worst:
 		var behind := fwd.dot(worst.global_position - p) < 0.0
-		_pressure += dt * (1.0 if behind else 0.35)
-		_chaser = worst
+		if behind or mode == Mode.FLANK:
+			_pressure += dt
+			_chaser = worst
 	else:
 		_pressure = maxf(_pressure - dt * 0.7, 0.0)
 
@@ -418,7 +433,7 @@ func _decide(dt: float) -> void:
 				_evade()
 			elif d < 55.0 + maxf(closing, 0.0) * 0.55 and on > 0.4:
 				_extend(true)
-			elif _stale > lerpf(3.6, 2.2, skill):
+			elif _stale > lerpf(3.6, 1.7, skill):
 				# Going round and round is dull. Someone has to do something about it.
 				if skill > 0.55 and clock > _flip_ok and on < -0.1 and ship.energy_ratio() > 0.3: _flip()
 				else: _extend(false)
@@ -461,7 +476,7 @@ func _evade() -> void:
 		_extend(false)
 	else:
 		_break_from(-rel / maxf(d, 1.0))
-	_evade_ok = clock + (_mode_until - clock) + lerpf(3.2, 0.9, skill)
+	_evade_ok = clock + (_mode_until - clock) + lerpf(4.5, 2.6, skill)
 
 
 ## Engines off, swing round, shoot what was chasing us while still sailing backwards.
@@ -469,7 +484,7 @@ func _flip() -> void:
 	_enter(Mode.FLIP)
 	stats_flips += 1
 	_mode_until = clock + randf_range(1.9, 2.9)
-	_flip_ok = clock + randf_range(8.0, 13.0)
+	_flip_ok = clock + lerpf(13.0, 6.0, skill) * randf_range(0.8, 1.2)
 	_first_shot = minf(_first_shot, clock)
 	if is_instance_valid(_chaser) and _chaser != target and _chaser.state == Ship.State.FLYING:
 		target = _chaser
@@ -504,7 +519,7 @@ func _extend(past: bool) -> void:
 	flat = flat.normalized() if flat.length_squared() > 0.01 else Vector3.FORWARD
 	flat = flat.rotated(Vector3.UP, _side * randf_range(0.15, 0.55))
 	_dir = (flat + Vector3.UP * (_tilt() + (0.25 * (1.0 if rel.y >= 0.0 else -1.0) if past else randf_range(-0.2, 0.2)))).normalized()
-	_mode_until = clock + randf_range(2.4, 3.8)
+	_mode_until = clock + randf_range(1.9, 3.1)
 	_burn = ship.energy_ratio() > 0.35
 	_roll = 0.0 if randf() > 0.25 + skill * 0.4 else _side
 
