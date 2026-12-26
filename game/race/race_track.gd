@@ -21,14 +21,15 @@ var line := PackedVector3Array()
 var bend := PackedFloat32Array()     ## curvature of the racing line, 1/m, + = left
 var crest := PackedFloat32Array()    ## how sharply the road falls away, 1/m, + = over a brow
 var air := PackedByteArray()         ## 1 where the road is missing and has to be jumped
+var cap := PackedFloat32Array()      ## speed not to exceed there (just before a jump), 0 = none
 var corners: Array[Dictionary] = []  ## {s, from, to, sign (+ left), angle (radians), radius of the road, bend = curvature of the racing line at its tightest}
 
 
 ## pts: rough centre line. halves: half width at each point. gaps: 1 where there is no road under that point.
-static func build(pts: PackedVector3Array, halves: PackedFloat32Array, is_loop: bool, gaps := PackedByteArray(), polish := 1.0) -> RaceTrack:
+static func build(pts: PackedVector3Array, halves: PackedFloat32Array, is_loop: bool, gaps := PackedByteArray(), caps := PackedFloat32Array(), polish := 1.0) -> RaceTrack:
 	var t := RaceTrack.new()
 	t.closed = is_loop
-	t._sample(pts, halves, gaps)
+	t._sample(pts, halves, gaps, caps)
 	var raw := t.centre.duplicate()
 	t._round_corners()
 	t._frame()
@@ -41,13 +42,13 @@ static func build(pts: PackedVector3Array, halves: PackedFloat32Array, is_loop: 
 func ix(i: int) -> int: return posmod(i, n) if closed else clampi(i, 0, n - 1)
 
 
-func _sample(pts: PackedVector3Array, halves: PackedFloat32Array, gaps: PackedByteArray) -> void:
+func _sample(pts: PackedVector3Array, halves: PackedFloat32Array, gaps: PackedByteArray, caps: PackedFloat32Array) -> void:
 	var count := pts.size() if closed else pts.size() - 1
 	for i in count: length += pts[i].distance_to(pts[(i + 1) % pts.size()])
 	n = maxi(roundi(length / STEP), 8)
 	step = length / n
 	if not closed: n += 1
-	centre.resize(n); half.resize(n); air.resize(n)
+	centre.resize(n); half.resize(n); air.resize(n); cap.resize(n)
 	var seg := 0; var acc := 0.0
 	var l := pts[0].distance_to(pts[1])
 	for i in n:
@@ -59,7 +60,8 @@ func _sample(pts: PackedVector3Array, halves: PackedFloat32Array, gaps: PackedBy
 		var f := clampf((s - acc) / maxf(l, 0.001), 0.0, 1.0)
 		centre[i] = pts[seg].lerp(pts[j], f)
 		half[i] = lerpf(halves[seg], halves[j], f)
-		if not gaps.is_empty(): air[i] = 1 if gaps[seg] and gaps[j] else 0
+		if not gaps.is_empty(): air[i] = 1 if gaps[seg] or gaps[j] else 0
+		if not caps.is_empty(): cap[i] = maxf(caps[seg], caps[j])
 
 
 ## Junctions arrive as kinks. Pull them into arcs a car could follow, and take the ripple out of the height.
@@ -263,14 +265,22 @@ func speeds(grip: float, wing: float, brake: float, top: float) -> PackedFloat32
 	var v := PackedFloat32Array(); v.resize(n)
 	for i in n:
 		var k := absf(bend[i])
-		# Over a brow the tyres carry less. Only matters if there is steering to do there.
-		var brow := maxf(crest[i], 0.0) * clampf(k * 160.0, 0.0, 1.0)
+		# Over a brow the tyres carry less, or nothing. Only matters if there is steering to do there or just after.
+		var soon := k
+		if crest[i] > 0.0004:
+			for q in range(1, 9): soon = maxf(soon, absf(bend[ix(i + q)]))
+		var brow := maxf(crest[i], 0.0) * clampf(soon * 160.0, 0.0, 1.0)
 		var need := k + grip / Tuning.CAR_GRAVITY * brow - wing
 		v[i] = minf(sqrt(grip / need), top) if need > 0.00001 else top
+		if cap[i] > 0.0: v[i] = minf(v[i], cap[i])
 	for i in range((2 * n if closed else n) - 2, -1, -1):
 		var next := v[(i + 1) % n]
 		var a := i % n
-		v[a] = minf(v[a], sqrt(next * next + 2.0 * brake * step))
+		if air[a]: continue # no brakes up there
+		# Tyres that are busy turning, or light over a brow, brake less.
+		var busy := clampf(next * next * absf(bend[a]) / (grip + wing * next * next), 0.0, 1.0)
+		var light := clampf(1.0 - maxf(crest[a], 0.0) * next * next / Tuning.CAR_GRAVITY, 0.1, 1.0)
+		v[a] = minf(v[a], sqrt(next * next + 2.0 * brake * (1.0 - 0.45 * busy * busy) * light * step))
 	return v
 
 

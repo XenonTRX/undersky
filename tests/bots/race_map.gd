@@ -36,7 +36,7 @@ func _island(isl: Island) -> void:
 		var spec: Dictionary = f.spec
 		var tr := RaceRoutes.trace(f.path, f.s0, spec.loop)
 		t0 = Time.get_ticks_msec()
-		var t := RaceTrack.build(tr.points, tr.halves, spec.loop, tr.gaps)
+		var t := RaceTrack.build(tr.points, tr.halves, spec.loop, tr.gaps, tr.caps)
 		var ms := Time.get_ticks_msec() - t0
 		var stats := Db.car_stats(Db.default_car_build(&"stray"))
 		var v := t.speeds(float(stats.grip) * Tuning.CAR_GRAVITY * 0.85, Car.DOWNFORCE, float(stats.brake) * 0.8, float(stats.top))

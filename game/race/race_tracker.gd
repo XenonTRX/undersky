@@ -64,7 +64,7 @@ func update(pos: Vector3, vel: Vector3, now: float, dt: float) -> int:
 	var ahead := to_gate.dot(g.fwd)
 	var taken := 0
 	if _ahead < 0.0 and ahead >= 0.0 and ahead - _ahead < 30.0:
-		if absf(to_gate.dot(g.right)) < float(g.half) + 9.0 and absf(to_gate.y) < 12.0:
+		if absf(to_gate.dot(g.right)) < float(g.half) + 9.0 and absf(to_gate.y) < 16.0:
 			gate += 1; taken = 1; missed = false
 			if gate >= course.gate_count():
 				finished = true

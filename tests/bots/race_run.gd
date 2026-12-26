@@ -1,7 +1,7 @@
 extends Node
 ## Races events for real with a bot in the player's seat and says how it went.
 ##   HEADLESS=1 tools/run.sh --mode=car --island=halcyon --bot=res://tests/bots/race_run.gd [--race=<id>|--kinds=circuit,sprint]
-##   --skill=0.7 the stand-in's skill   --car=stray --stage=0 its car   --fast=12 simulation speed   --trace   --field_only: only the computer drivers matter
+##   --skill=0.7 the stand-in's skill   --car=stray --stage=0 its car   --fast=12 simulation speed   --trace=0.2 every 0.2 s   --watch=Vesper trace that racer instead   --incidents
 ## Fails when a racer never finishes, gets stuck a lot, or leaves the road too much.
 
 var todo: Array = []
@@ -51,6 +51,7 @@ func _physics_process(dt: float) -> void:
 			var r: Dictionary = todo[0]
 			var there: Transform3D = r.start
 			Game.player.car.place(there.translated_local(Vector3(0, 0.3, 12)))
+			Heat.clear()
 			if Races.start(r.id): todo.pop_front(); waiting = 0.0
 			elif waiting > 5.0: bad.append("%s would not start" % r.id); todo.pop_front(); waiting = 0.0
 		"countdown":
@@ -94,9 +95,12 @@ func _watch(dt: float) -> void:
 	log_t -= dt
 	if log_t > 0.0: return
 	log_t = float(Dev.opt("trace"))
-	var c := Game.player.car
-	var row := "%5.1f me %4.0f m %4.1f m/s off %+4.1f slip %+3.0f gate %d want %.0f plan %+4.1f steer %+.2f%s |" % [t, Races.tracker.run, c.speed(), Races.tracker.across, rad_to_deg(c.slip_angle), Races.tracker.gate, driver._planned(Races.tracker.s()), Races.course.track.offset_at(Races.tracker.s()), c.input.steer, "H" if c.input.handbrake else ("d" if c.drifting else " ")]
+	var c := Game.player.car; var tr := Races.tracker; var dr := driver; var who := "me"
 	for e in Races.host.entrants:
+		if Dev.has("watch") and e.driver and e.name.begins_with(Dev.opt("watch")): c = e.car; tr = e.tracker; dr = e.driver; who = Dev.opt("watch")
+	var row := "%5.1f %s %4.0f m %4.1f m/s off %+4.1f up %+.1f slip %+3.0f gate %d want %.0f plan %+4.1f steer %+.2f%s thr %.1f brk %.1f%s w%d shift %+.1f trust %.2f slow %.0f |" % [t, who, tr.run, c.speed(), tr.across, tr.above, rad_to_deg(c.slip_angle), tr.gate, dr._planned(tr.s()), Races.course.track.offset_at(tr.s()), c.input.steer, "H" if c.input.handbrake else ("d" if c.drifting else " "),
+		c.input.throttle, c.input.brake, "N" if c.nitro_active else " ", c.grounded, dr._shift, dr._trust, dr._slow_for]
+	if not Dev.has("watch"): for e in Races.host.entrants:
 		if e.car: row += "  %s %4.0f/%2.0f%s" % [e.name.get_slice(" ", 0).left(5), e.tracker.run, e.car.speed(), "d" if e.car.drifting else ""]
 	print("[t] ", row)
 

@@ -41,6 +41,7 @@ var _still := 0.0
 var _reverse := 0.0
 var _mark := -1e9                  ## furthest we had got when we last made real progress
 var _mark_t := 0.0
+var _off_t := 0.0                  ## seconds in a row beyond the kerb
 var _nitro := false
 var _look := 0
 var _rng := RandomNumberGenerator.new()
@@ -58,7 +59,7 @@ func take(c: Car) -> void:
 	car = c
 	_grip = float(c.stats.grip) * Tuning.CAR_GRAVITY
 	_brake = float(c.stats.brake)
-	var use := lerpf(0.66, 0.95, skill)
+	var use := lerpf(0.66, 0.93, skill)
 	_plan = _track.speeds(_grip * use, Car.DOWNFORCE * use, _brake * lerpf(0.5, 0.86, skill), 200.0)
 	# Never crawl: a kink in the data must not look like a parking space.
 	for i in _plan.size(): _plan[i] = maxf(_plan[i], 7.5)
@@ -95,8 +96,9 @@ func _drive(dt: float) -> void:
 	var to := _track.point(ts, off) - car.global_position
 	to.y = 0.0
 	var nose := -car.global_basis.z; nose.y = 0.0; nose = nose.normalized()
+	# Steer where the car is going, not where it points: they differ in every corner, a lot in a slide.
 	var way := nose
-	if car.drifting and sp > 6.0: way = Vector3(v.x, 0, v.z).normalized()
+	if sp > 6.0 and nose.dot(v) > 0.0: way = Vector3(v.x, 0, v.z).normalized() if car.drifting else (nose.lerp(Vector3(v.x, 0, v.z).normalized(), 0.75)).normalized()
 	var err := way.signed_angle_to(to.normalized(), Vector3.UP)
 	var curve := 2.0 * sin(clampf(err, -1.4, 1.4)) / maxf(to.length(), 3.0)   # + = left
 
@@ -104,6 +106,8 @@ func _drive(dt: float) -> void:
 	var here := _planned(s + sp * 0.07)
 	var want := here * _trust * _error * pace
 	if absf(_shift) > 1.2: want *= 0.97
+	# The plan is for the line. Off it, the way back may be tighter: never carry more speed than that bend allows.
+	if not car.drifting: want = minf(want, sqrt((_grip + Car.DOWNFORCE * sp * sp) * 0.97 / maxf(absf(curve), 0.0005)))
 	if pace < 1.0: want = minf(want, car.top_speed() * (pace + 0.025))
 	if tracker.off_road: want = minf(want, 26.0)
 	if absf(err) > 0.5: want = minf(want, lerpf(26.0, 11.0, clampf((absf(err) - 0.5) / 0.8, 0.0, 1.0)))
@@ -187,7 +191,7 @@ func _drift_entry(dt: float, s: float, sp: float) -> bool:
 	var here := fposmod(s, _track.length) if _track.closed else s
 	var gap := float(c.from) - here
 	if c.angle < 0.9 or c.radius > 60.0 or gap > sp * 0.2 or gap < -3.0: return false
-	if sp < 13.0 or sp * sp * float(c.bend) > _slide_bend(sp) * 0.84 or absf(_shift) > 1.5 or not is_inf(_slow_for): return false
+	if sp < 13.0 or sp > 27.0 or sp * sp * float(c.bend) > _slide_bend(sp) * 0.76 or absf(_shift) > 1.5 or not is_inf(_slow_for): return false
 	_hand_t = 0.35
 	return true
 
@@ -255,7 +259,8 @@ func _unstick(dt: float, sp: float, thr: float) -> void:
 	if sp < 2.2 and _reverse <= 0.0 and (thr > 0.2 or car.grounded < 2): _still += dt
 	elif sp > 6.0: _still = 0.0
 	if _still > 1.6 and _still < 1.6 + dt * 1.5: _reverse = 1.1; _still += dt * 2.0
-	var gone := tracker.lost or tracker.missed or tracker.above < -9.0
+	_off_t = _off_t + dt if tracker.off_road else 0.0
+	var gone := tracker.lost or tracker.missed or tracker.above < -9.0 or _off_t > 3.0
 	if gone: _still += dt * 2.0
 	if _still > 4.2 or tracker.above < -26.0 or _mark_t > 6.0:
 		_still = 0.0; _reverse = 0.0; _mark = -1e9; _mark_t = 0.0

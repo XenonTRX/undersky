@@ -7,6 +7,9 @@ extends RefCounted
 const RUNUP := 44.0            ## road kept behind a sprint's start line for the grid
 const RUNOFF := 90.0           ## ... and past its finish for the brakes
 const JUMP_REACH := 330.0      ## furthest a jump's landing can be from its run-up
+const RAMP := 60.0             ## a jump point sits this far before the lip ...
+const RAMP_UP := 4.0           ## ... which is about this much higher
+const RAMP_PITCH := 0.15
 
 
 ## One direction of one road (or a jump, which has only one).
@@ -23,6 +26,8 @@ class Way:
 	var tail: Vector2          ## heading arriving at `to`
 	var turn := 0.0            ## total heading change along it, radians
 	var tight := 0.0           ## metres of it bending harder than 60 m radius
+	var lip := -1              ## jumps: index of the last point with road under it
+	var fly := 0.0             ## jumps: speed that carries a car to the middle of the far side
 	var next: Array[Way] = []
 	var angle: PackedFloat32Array = [] ## turn onto each of next, + = left
 
@@ -96,10 +101,19 @@ func _add_jumps() -> void:
 			if along > 60.0 and off < along * 0.12 and to.length() < dl and absf(graph.nodes[i].y - t.origin.y) < 60.0: land = i; dl = to.length()
 		if start < 0 or land < 0 or start == land: continue
 		var a := graph.nodes[start]; var b := graph.nodes[land]
-		var pts := PackedVector3Array([a]); var count := maxi(int(a.distance_to(b) / 10.0), 4)
-		for i in range(1, count): pts.append(a.lerp(b, float(i) / count))
-		pts.append(b)
-		_way(start, land, pts, 10.0, &"jump")
+		var lip := t.origin + Vector3(dir.x, 0, dir.y) * RAMP + Vector3.UP * RAMP_UP
+		if _flat(b - lip).length() < 50.0: continue
+		var pts := PackedVector3Array([a])
+		for leg: Array in [[a, t.origin], [t.origin, lip], [lip, b]]:
+			var from: Vector3 = leg[0]; var to: Vector3 = leg[1]
+			var count := maxi(int(from.distance_to(to) / 10.0), 1)
+			if from.distance_to(to) > 3.0: for i in range(1, count + 1): pts.append(from.lerp(to, float(i) / count))
+		var w := _way(start, land, pts, 10.0, &"jump")
+		for i in pts.size(): if pts[i].is_equal_approx(lip): w.lip = i
+		# Nobody tells us where the far side begins, so aim for halfway to where it joins its road.
+		var d := _flat(b - lip).length() * 0.55
+		var fall := maxf(d * RAMP_PITCH + (lip.y - lerpf(lip.y, b.y, 0.55)), 3.0)
+		w.fly = sqrt(Tuning.CAR_GRAVITY * d * d * (1.0 + RAMP_PITCH * RAMP_PITCH) / (2.0 * fall))
 
 
 # ------------------------------------------------------------------ searching
@@ -223,7 +237,7 @@ func _judge(path: Array[Way], s0: float, spec: Dictionary, used: Dictionary) -> 
 	var like: Dictionary = spec.get("like", {})
 	var run := 0.0; var wide := 0.0; var bends := 0.0; var tight := 0.0
 	var low := INF; var high := -INF; var straight := 0.0; var longest := 0.0
-	var corners := 0; var sharp := 0; var again := 0.0; var jumps := 0
+	var corners := 0; var sharp := 0; var again := 0.0; var jumps := 0; var score_off := 0.0
 	var climb := 0.0
 	var kinds := {}
 	var seen := {}
@@ -234,7 +248,12 @@ func _judge(path: Array[Way], s0: float, spec: Dictionary, used: Dictionary) -> 
 		run += l; wide += w.width * l; bends += w.turn; tight += w.tight
 		kinds[w.kind] = float(kinds.get(w.kind, 0.0)) + l
 		again += l * float(used.get(mini(w.id, w.back) if w.back >= 0 else w.id, 0.0))
-		if w.kind == &"jump": jumps += 1
+		if w.kind == &"jump":
+			jumps += 1
+			# cars need road to stop on once they are down again
+			var o2 := path[(i + 1) % path.size()] if loop or i < path.size() - 1 else null
+			if o2 == null or absf(w.tail.angle_to(o2.head)) > 0.5: return -INF
+			if o2.length < 70.0: score_off += 1.5
 		low = minf(low, minf(w.pts[0].y, w.pts[-1].y)); high = maxf(high, maxf(w.pts[0].y, w.pts[-1].y))
 		if w.turn / maxf(w.length, 1.0) > 1.0 / 260.0: straight = 0.0
 		else: straight += l
@@ -252,7 +271,7 @@ func _judge(path: Array[Way], s0: float, spec: Dictionary, used: Dictionary) -> 
 	if path[-1].kind == &"jump" or path[0].kind == &"jump": return -INF
 	if run < want[0] * 0.8 or run > want[1] * 1.25: return -INF
 	var km := run / 1000.0
-	var score := 0.0
+	var score := -score_off
 	score -= maxf(want[0] - run, 0.0) / want[0] * 5.0 + maxf(run - want[1], 0.0) / want[1] * 5.0
 	# flow: enough bends to steer all the time, few of them right angles, hardly any that double back
 	var winding := bends / km
@@ -353,9 +372,10 @@ static func _along(w: Way, pos: Vector3) -> float:
 
 
 # ------------------------------------------------------------------ from a chosen path to coordinates
-## {points, halves, gaps, start_s, finish_s}. A loop is turned so that s = 0 is its start line.
+## {points, halves, gaps, caps, start_s, finish_s}. A loop is turned so that s = 0 is its start line.
+## gaps: 1 = no road there. caps: fastest a car should be going there, 0 = as it likes.
 static func trace(path: Array, s0: float, loop: bool) -> Dictionary:
-	var pts := PackedVector3Array(); var halves := PackedFloat32Array(); var gaps := PackedByteArray()
+	var pts := PackedVector3Array(); var halves := PackedFloat32Array(); var gaps := PackedByteArray(); var caps := PackedFloat32Array()
 	for i in path.size():
 		var w: Way = path[i]
 		for k in range(0 if i == 0 else 1, w.pts.size()):
@@ -363,9 +383,10 @@ static func trace(path: Array, s0: float, loop: bool) -> Dictionary:
 			var h := w.width * 0.5
 			if k == w.pts.size() - 1 and i < path.size() - 1: h = minf(h, path[i + 1].width * 0.5)
 			halves.append(h)
-			gaps.append(1 if w.kind == &"jump" and k > 0 and k < w.pts.size() - 1 else 0)
+			gaps.append(1 if w.lip >= 0 and k > w.lip and k < w.pts.size() - 1 else 0)
+			caps.append(w.fly if w.lip >= 0 and k >= w.lip - 2 and k <= w.lip else 0.0)
 	if loop:
-		pts.remove_at(pts.size() - 1); halves.remove_at(halves.size() - 1); gaps.remove_at(gaps.size() - 1)
+		pts.remove_at(pts.size() - 1); halves.remove_at(halves.size() - 1); gaps.remove_at(gaps.size() - 1); caps.remove_at(caps.size() - 1)
 	# cut at the start line (a loop) or a run-up before it (a sprint)
 	var cut := s0 if loop else maxf(s0 - RUNUP, 0.0)
 	var s := 0.0; var k := 0
@@ -374,14 +395,14 @@ static func trace(path: Array, s0: float, loop: bool) -> Dictionary:
 	var f := (cut - s) / maxf(pts[k].distance_to(pts[k + 1]), 0.01)
 	var at := pts[k].lerp(pts[k + 1], clampf(f, 0.0, 1.0))
 	if loop:
-		var n := pts.size(); var p2 := PackedVector3Array([at]); var h2 := PackedFloat32Array([halves[k]]); var g2 := PackedByteArray([0])
+		var n := pts.size(); var p2 := PackedVector3Array([at]); var h2 := PackedFloat32Array([halves[k]]); var g2 := PackedByteArray([0]); var c2 := PackedFloat32Array([0.0])
 		for i in n:
 			var j := (k + 1 + i) % n
 			if (i == 0 or i == n - 1) and pts[j].distance_to(at) < 1.5: continue
-			p2.append(pts[j]); h2.append(halves[j]); g2.append(gaps[j])
-		return {points = p2, halves = h2, gaps = g2, start_s = 0.0, finish_s = 0.0}
-	pts = pts.slice(k + 1); halves = halves.slice(k + 1); gaps = gaps.slice(k + 1)
-	pts.insert(0, at); halves.insert(0, halves[0]); gaps.insert(0, 0)
+			p2.append(pts[j]); h2.append(halves[j]); g2.append(gaps[j]); c2.append(caps[j])
+		return {points = p2, halves = h2, gaps = g2, caps = c2, start_s = 0.0, finish_s = 0.0}
+	pts = pts.slice(k + 1); halves = halves.slice(k + 1); gaps = gaps.slice(k + 1); caps = caps.slice(k + 1)
+	pts.insert(0, at); halves.insert(0, halves[0]); gaps.insert(0, 0); caps.insert(0, 0.0)
 	var total := 0.0
 	for i in pts.size() - 1: total += pts[i].distance_to(pts[i + 1])
-	return {points = pts, halves = halves, gaps = gaps, start_s = s0 - cut, finish_s = total - minf(RUNOFF, total * 0.1)}
+	return {points = pts, halves = halves, gaps = gaps, caps = caps, start_s = s0 - cut, finish_s = total - minf(RUNOFF, total * 0.1)}

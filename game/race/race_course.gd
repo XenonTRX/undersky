@@ -19,7 +19,7 @@ var gates: Array[Dictionary] = []
 static func make(p_spec: Dictionary, trace: Dictionary) -> RaceCourse:
 	var c := RaceCourse.new()
 	c.spec = p_spec
-	c.track = RaceTrack.build(trace.points, trace.halves, p_spec.loop, trace.gaps)
+	c.track = RaceTrack.build(trace.points, trace.halves, p_spec.loop, trace.gaps, trace.caps)
 	c.start_s = trace.start_s
 	c.laps = int(p_spec.laps)
 	# lengths change a little when junctions are rounded off
@@ -48,9 +48,10 @@ func _place_gates() -> void:
 		full.append(r); prev = r
 	for r in full:
 		var s := r + start_s
-		for tries in 30: # never over a gap
-			if track.air[track.index(s)] == 0 or r == lap_length: break
+		for tries in 60: # never over a gap, nor where cars are still coming down
+			if (track.air[track.index(s)] == 0 and track.air[track.index(s - 30.0)] == 0) or r == lap_length: break
 			s += 8.0
+		if not gates.is_empty() and s - start_s < float(gates[-1].run) + 50.0: continue
 		gates.append({run = s - start_s, s = s, pos = track.centre_at(s), fwd = track.forward(s), right = track.right_at(s), half = track.half_at(s)})
 
 
