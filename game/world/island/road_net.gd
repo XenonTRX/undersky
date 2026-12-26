@@ -319,6 +319,21 @@ func solve_heights(nat: Callable, land: Callable) -> void:
 			var c := Vector2i((r.pts[i] / CELL).floor())
 			if not _hash.has(c): _hash[c] = PackedInt32Array()
 			_hash[c].append(r.id << 12 | i)
+	for r in roads:
+		if r.opts.get("over", false): _span_crossings(r)
+
+
+## Where this road passes well above another one it needs a deck, even if the hill itself is at its height.
+func _span_crossings(r: Road) -> void:
+	for i in r.pts.size():
+		var c := Vector2i((r.pts[i] / CELL).floor())
+		for x in range(c.x - 1, c.x + 2):
+			for z in range(c.y - 1, c.y + 2):
+				for key: int in _hash.get(Vector2i(x, z), PackedInt32Array()):
+					var o := roads[key >> 12]
+					if o == r: continue
+					var q := key & 4095
+					if r.h[i] - o.h[q] > 5.0 and r.pts[i].distance_to(o.pts[q]) < o.half() + 9.0: r.mode[i] = AIR
 
 
 ## Least-squares plane through the slopes the arms want, so a climbing road does not flatten at every crossing.

@@ -21,6 +21,7 @@ const LOTS := {
 var net: RoadNet
 var land: IslandLand
 var lots: Array[Dictionary] = []
+var keep_clear: Array[Dictionary] = [] ## landing strips and landmark ground no lot may take
 var missing: PackedStringArray = []
 
 
@@ -68,7 +69,7 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 		# clear air ahead of the nose: the coast has to come soon and nothing may rise beyond it
 		if side.dot(front - land.mass_at(front.x, front.y).c) <= 0.0: return {}
 		var tip := front + side * (d + 25.0)
-		if land.inside(tip.x, tip.y) > 6.0: return {}
+		if land.inside(tip.x, tip.y) > 16.0: return {}
 		for q in range(1, 6):
 			var p := front + side * (d + 60.0 * q)
 			if land.inside(p.x, p.y) > 0.0: return {}
@@ -84,6 +85,8 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 	var lot := {kind = kind, road = r, s = s, sgn = sgn, w = w, d = d, c = c, front = front, right = right, back = side}
 	for o in lots:
 		if overlap(lot, o, 3.0): return {}
+	for o in keep_clear:
+		if overlap(lot, o, 1.0): return {}
 	lot.h = r.height_at(s, sgn * r.half()) + RoadNet.KERB
 	lot.low = minf(lot.h, minf(r.height_at(s - w * 0.5, sgn * r.half()), r.height_at(s + w * 0.5, sgn * r.half())))
 	return lot

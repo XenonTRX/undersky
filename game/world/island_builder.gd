@@ -63,6 +63,7 @@ func layout() -> void:
 	plan.roads()
 	plan.net.layout_junctions()
 	plan.net.solve_heights(plan.height, plan.land.inside)
+	plan.finish_jumps()
 	t = _lap(&"roads", t)
 	plan.places()
 	t = _lap(&"places", t)

@@ -21,7 +21,8 @@ void fragment() {
 	vec4 mid = texture(noise_map, wpos.xz * 0.071 + 0.37);
 	vec4 fine = texture(noise_map, wpos.xz * 0.9);
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	float near = 1.0 - smoothstep(30.0, 110.0, dist);
+	float px = max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz)));
+	float near = 1.0 - smoothstep(0.08, 0.45, px); // fine detail fades with its size on screen, not just distance
 	float grain = mix(0.5, fine.r, near);
 	vec3 col; float rough; float paint = 0.0; vec3 paint_col = vec3(0.62, 0.64, 0.66); vec3 emit = vec3(0.0);
 	float puddle = 0.0;
@@ -57,7 +58,7 @@ void fragment() {
 		paint *= 0.42 + 0.58 * smoothstep(0.3, 0.6, mid.g * 0.6 + fine.g * 0.4);
 		// seams and patches
 		col *= 1.0 - 0.35 * near * stripe(fract(UV.y / 31.0 + 0.5) * 31.0 - 15.5, 0.04) * step(hw, 90.0);
-		col *= mix(1.0, 0.74, step(0.72, texture(noise_map, floor(wpos.xz / 5.0) * 0.137).r));
+		col *= mix(1.0, 0.8, smoothstep(0.6, 0.66, texture(noise_map, wpos.xz * 0.021 + 0.61).b)); // old repairs
 	} else if (code.r < 0.5) {
 		col = vec3(0.145, 0.148, 0.17) * (0.75 + 0.5 * mid.r);
 		vec2 t = wpos.xz / 1.6;

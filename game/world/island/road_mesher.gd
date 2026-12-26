@@ -36,6 +36,7 @@ func run() -> void:
 		_far_ribbon(r)
 		if r.mode.has(RoadNet.AIR): _supports(r)
 		if r.mode.has(RoadNet.BORE): _tunnel(r)
+		if r.ghost: _lip(r)
 	for nd in net.nodes:
 		if nd.arms.size() > 1: _junction(nd)
 
@@ -96,6 +97,17 @@ func _ribbon(r: RoadNet.Road) -> void:
 			for j in range(0, 14, 2): surf.quad(i + j, i + j + 1, prev + j + 1, prev + j)
 			if air and i - prev == 16: surf.quad(prev + 14, prev + 15, i + 15, i + 14)
 		prev = i
+
+
+## The broken end of a jump: a lit edge to aim for, and faces closing the deck.
+func _lip(r: RoadNet.Road) -> void:
+	var s := r.length; var W := r.half(); var kb := _kerb(r)
+	var a := r.point(s, -W, kb); var b := r.point(s, W, kb); var dn := Vector3.DOWN; var f := r.forward(s) * 0.05
+	hard.face(b, a, a + dn * 1.9, b + dn * 1.9, concrete)
+	hard.face(b + f, a + f, a + f + dn * 0.5, b + f + dn * 0.5, glow(accent, 0.9))
+	for sgn: float in [-1.0, 1.0]:
+		for q in 5:
+			hard.box(Transform3D(Basis.IDENTITY, r.point(s - 6.0 - q * 9.0, sgn * (W - 0.25), kb)), Vector3(0.18, 1.1 - q * 0.12, 0.18), glow(accent if q % 2 == 0 else key, 0.8))
 
 
 func _far_ribbon(r: RoadNet.Road) -> void:
