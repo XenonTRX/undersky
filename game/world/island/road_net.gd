@@ -296,13 +296,13 @@ func layout_junctions() -> void:
 func solve_heights(nat: Callable, land: Callable) -> void:
 	for nd in nodes:
 		if is_nan(nd.h): nd.h = nat.call(nd.p.x, nd.p.y)
-	for it in 90:
+	for it in 200:
 		var moved := false
 		for r in roads:
 			if not r.anchors.is_empty(): continue
 			var A := nodes[r.a]; var B := nodes[r.b]
 			var g: float = r.opts.get("grade", KINDS[r.kind].grade); var vr: float = r.opts.get("vr", KINDS[r.kind].vr)
-			var lim := g * 0.9 * maxf(r.length - (r.trim_a + r.trim_b) * 0.8 - g * vr, 6.0) # what is left after rounding both ends
+			var lim := g * 0.8 * maxf(r.length - (r.trim_a + r.trim_b) * 0.9 - g * vr * 1.3, 6.0) # what is left after rounding both ends
 			var over := absf(B.h - A.h) - lim
 			if over <= 0.02 or (A.fixed and B.fixed): continue
 			over *= signf(B.h - A.h); moved = true

@@ -115,7 +115,8 @@ func test_surface_is_smooth() -> Array:
 				var u := r.width * lane + 0.017; var last := NAN; var before := NAN
 				var s := 1.0 if lane == 0.0 or _straight(net.nodes[r.a], r.id) else r.trim_a + 0.5
 				var end := r.length - (0.5 if lane == 0.0 or _straight(net.nodes[r.b], r.id) else r.trim_b + 0.5)
-				var kink_max := 4.0 / float(r.opts.get("vr", RoadNet.KINDS[r.kind].vr)) * 1.6 + 0.045
+				# rays are 2 m apart and mesh vertices one step: the most the class's vertical radius bends between them
+				var kink_max := 2.0 * r.step / float(r.opts.get("vr", RoadNet.KINDS[r.kind].vr)) * 1.15 + 0.04 # the rest is the outer lanes rolling into a bank
 				while s < end:
 					var p := r.point(s, u)
 					var hit := _ray(isl, p + Vector3.UP * 2.5, p - Vector3.UP * 4.0)

@@ -61,7 +61,7 @@ func roads() -> void:
 		_on(111, 308), _on(104, 336), t3, _on(46, 368), _on(26, 384), _on(17, 409), _on(25, 436), _on(44, 450), t5, _on(88, 480), _on(101, 492), _on(107, 517), _on(100, 541), Vector2(-150, 266), l3],
 		&"street", 14.0, {r = 25.0, marks = THREAD, bank = 0.1, bank_r = 34.0, smooth = 95.0, vr = 130.0, grade = 0.2, walk = 1.6, rail = &"none", lamps = 0.0, line = false, blend = 34.0, lift = 14.0})
 	# a dirt cut between the first two traverses
-	net.path([t1, _on(31, 279), _on(48, 300), _on(66, 312), t3], &"dirt", 9.0, {vr = 60.0})
+	net.path([t1, _on(31, 279), _on(48, 300), _on(66, 312), t3], &"dirt", 9.0, {grade = 0.27, vr = 60.0})
 	# the village between the lake and the rim
 	var v := [net.node(566, 96), net.node(676, 6), net.node(640, 196), net.node(752, 108), net.node(480, 6), net.node(590, -84)]
 	net.path([l1, v[0], v[1], rim[0]], &"street", 14.0, bare)
