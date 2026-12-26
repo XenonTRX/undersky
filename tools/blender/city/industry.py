@@ -177,11 +177,16 @@ def factory_a():
                 n = 5
                 for j in range(n + 1):
                     x = -L / 2 + 1 + (L - 2) * j / n
+                    if i == 0 and abs(x) < 7.5:  # keep the pour bay clear
+                        k.box("Wall", x - 0.45, -0.6, 7.8, x + 0.45, 0, H - 0.4, b=0.12, skip="bdt")
+                        continue
                     k.box("Wall", x - 0.45, -0.6, 0, x + 0.45, 0, H - 0.4, b=0.12, skip="bdt")
-                if i:
-                    for j in range(n):
-                        x = -L / 2 + 1 + (L - 2) * (j + 0.5) / n
+                for j in range(n):
+                    x = -L / 2 + 1 + (L - 2) * (j + 0.5) / n
+                    if i:
                         k.quad("Windows", x - 1.3, 6.4, x + 1.3, 11.4, -0.05, (j + i * 3, i, j + i * 3 + 1, i + 2))
+                    else:
+                        k.quad("Windows", x - 1.3, 8.8, x + 1.3, 11.4, -0.05, (j + 5, 6, j + 6, 7))
         with k.side(0, W, D):  # the pour bay
             k.quad("LampGlow", -6.0, 0.1, 6.0, 6.4, -0.05)
             for x in (-6.6, 6.6):

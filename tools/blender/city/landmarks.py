@@ -234,7 +234,7 @@ def police_station():
     # siren crown on the portal
     for i in range(5):
         x = -4.0 + i * 2.0
-        k.box("Neon" if i % 2 == 0 else "LampGlow", x - 0.7, -D / 2 - 1.6, 12.35, x + 0.7, -D / 2 - 0.9, 12.95, b=0.1, skip="d")
+        k.box("Neon" if i % 2 == 0 else "LampGlow", x - 0.75, -D / 2 - 2.9, 12.3, x + 0.75, -D / 2 - 2.0, 13.4, b=0.14, skip="d")
     # roof: helipad, comms
     zr = z + 0.4
     k.prism("Trim", ngon(5.6, 8, 22.5, 7.0, 1.0), zr, zr + 1.5, b=0.2)
@@ -630,6 +630,13 @@ def pad_deck():
         x = -7.6 + i * 3.8
         k.face("Wall", [(x - 1.7, -Y + 1.1, Z), (x + 1.7, -Y + 1.1, Z), (x + 1.7, -Y + 0.45, 1.6), (x - 1.7, -Y + 0.45, 1.6)])
         k.face("Trim", [(x + 1.7, -Y + 1.1, Z), (x - 1.7, -Y + 1.1, Z), (x - 1.7, -Y + 0.45, 1.6), (x + 1.7, -Y + 0.45, 1.6)])
+        for t0, t1 in ((0.72, 0.94),):  # hazard band along the top, both sides
+            y0, z0_, y1, z1_ = -Y + 1.1 - 0.65 * t0, Z + 1.48 * t0, -Y + 1.1 - 0.65 * t1, Z + 1.48 * t1
+            for j in range(4):
+                a = x - 1.6 + j * 0.82
+                q = [(a, y0, z0_), (a + 0.45, y0, z0_), (a + 0.75, y1, z1_), (a + 0.3, y1, z1_)]
+                k.face("Wall2", [(px, py + 0.02, pz + 0.01) for px, py, pz in q])
+                k.face("Wall2", [(px, py - 0.02, pz - 0.01) for px, py, pz in q][::-1])
         k.face("Trim", [(x + 1.7, -Y + 0.35, Z), (x + 1.7, -Y + 0.45, 1.6), (x + 1.7, -Y + 1.1, Z)][::-1])
     for s in (-1, 1):
         with k.at(s * (X - 1.5), s * 5.0, Z, rz=90 * s):
