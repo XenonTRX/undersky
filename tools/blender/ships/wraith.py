@@ -43,8 +43,13 @@ def build():
     nac.panel(lambda s, k, f: s == 4 and k in (2, 3, 4), 0.05, -0.03, each=True)
     nac.panel(lambda s, k, f: s == 6, 0.05, -0.03, each=True)
     body.add(nac.move(EX, 0, EZ), True)
-    for i in range(3):  # intake strakes
-        body.add(box((0.05, 1.3, 0.5), ((i - 1) * 0.42, 0.55, (i - 1) * 0.42 * math.tan(math.radians(ROLL))), "Metal", 0).move(EX, 0, EZ), True)
+    for i in range(5):  # blades deep in the throat
+        x = (i - 2) * 0.24
+        body.add(box((0.05, 0.5, 0.52), (x, -0.45, x * math.tan(math.radians(ROLL))), "Metal", 0).move(EX, 0, EZ), True)
+    U, S, D = (0, 0, -1), (-1, 0, 0), (0, 0, 1)
+    dress(body, nac, [((EX + 0.62, -2.0, 5), U, stripe(0.12, 2.2)), ((EX + 0.45, 0.35, 5), U, hatch(0.42, 0.6)), ((EX - 0.4, 0.2, 5), U, hatch(0.4, 0.5)), ((EX + 0.2, -4.75, 5), U, hatch(0.8, 0.4)),
+                      ((EX, -1.6, -5), D, hatch(0.9, 0.9)), ((EX + 0.1, -3.0, -5), D, blister(0.4, 1.6, 0.16))])
+    dress(body, h, [((1.0, -1.6, 5), U, hatch(0.4, 0.8)), ((0.95, -2.7, 5), U, vent(0.44, 0.6, 4, 0.05)), ((6, 2.6, -0.4), S, hatch(0.3, 0.8)), ((0.6, -1.2, -5), D, hatch(0.5, 1.2))])
     noz = slot_nozzle(2.0, 0.94, 1.5, 0.28, roll=ROLL)
     noz.panel(lambda s, q, f: s == 6 or q == CAP1, 0.03, 0.0, "Rubber")
     body.add(noz.move(EX, -6.6, EZ), True)
@@ -81,7 +86,7 @@ def build():
     hinge = Vector((0, -3.42, -1.2))
     top = Vector((0, -5.22, 0.42)) - hinge
     d = m.part("door", hinge)
-    d.add([p.rot("X", -math.degrees(math.atan2(top.z, -top.y))).move(*hinge) for p in door(2.0, top.length, 0.1, 3, "Paint", "Trim")])
+    d.add([p.rot("X", -math.degrees(math.atan2(top.z, -top.y))).move(*hinge) for p in door(2.0, top.length, 0.1, 3, "Paint", "Paint2")])
     for x in (-0.5, 0.5):
         body.add(box((0.06, 3.4, 0.03), (x, -2.2, 0.45), "LightRear", 0))
     body.add(slab(0.12, 0.7, 0, "LightRear", 0.03).rot("X", 90).rot("Y", 26).move(1.24, -4.72, 0.0), True)
@@ -119,12 +124,17 @@ def build():
 
     def blade(secs, tip=9, flaps=(0,), r=0.035):
         return [wing(secs, skins(tip), profile=thin, flaps=flaps), edge_glow(secs, r=r)]
+    UP = (0, 0, -1)
     zr = EZ + 0.33
     def socket(p):
         p.add(box((0.3, 3.8, 0.5), (3.52, -2.0, zr), "Trim", 0.06, front=(0.6, 0.4), back=(0.7, 0.5)), True)
     w = m.part("wing_0")
     socket(w)
     w.add(blade([((3.5, 0.9, zr), (3.5, -4.4, zr), 0.46), ((5.0, -1.4, 0.75), (5.0, -4.3, 0.75), 0.32), ((6.2, -3.7, 0.55), (6.2, -5.4, 0.55), 0.18), ((7.1, -6.6, -0.1), (7.1, -7.2, -0.1), 0.06)], 2, (0, 1)), True)
+    s0 = [((3.5, 0.9, zr), (3.5, -4.4, zr), 0.46), ((5.0, -1.4, 0.75), (5.0, -4.3, 0.75), 0.32), ((6.2, -3.7, 0.55), (6.2, -5.4, 0.55), 0.18)]
+    sk = wing(s0, profile=thin, flaps=(0, 1))
+    w.add(band(sk, s0, 1, 0.45, 0.24) + band(sk, s0, 1, 0.68, 0.1), True)
+    dress(w, sk, [((4.2, -1.3, 5), UP, hatch(0.5, 0.6)), ((4.1, -3.4, 5), UP, hatch(0.6, 0.5))])
     w = m.part("wing_1")
     socket(w)
     w.add(blade([((3.5, 0.2, zr), (3.5, -4.6, zr), 0.46), ((5.4, 0.3, 0.8), (5.4, -2.6, 0.8), 0.3), ((7.2, 2.9, 1.15), (7.2, 2.1, 1.15), 0.07)], 1, (0,)), True)

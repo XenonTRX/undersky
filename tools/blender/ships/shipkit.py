@@ -43,6 +43,7 @@ class Piece:
         self.bm = bmesh.new()
         self.tag = self.bm.faces.layers.int.new("tag")
         self.flat = self.bm.faces.layers.int.new("flat")
+        self.conform = False
 
     # --- tags
     def faces(self, sel):
@@ -118,6 +119,7 @@ class Piece:
         p.bm = self.bm.copy()
         p.tag = p.bm.faces.layers.int["tag"]
         p.flat = p.bm.faces.layers.int["flat"]
+        p.conform = self.conform
         return p
 
     def mirrored(self):
@@ -429,7 +431,7 @@ def cage(length, r, ribs=3, rails=4, bar=0.05, mat="Metal", arc=(0, 360), axis="
         out.append(tube(path, bar * 0.8, 4, mat))
     if clamp:
         for sgn in (-1, 1):
-            c = lathe([(r * 0.12, 0.0), (r * 0.3, 0.02), (r * 0.34, 0.12 * r), (r * 0.2, 0.3 * r)], 6, "Metal")
+            c = lathe([(r * 0.08, 0.0), (r * 0.2, 0.02), (r * 0.2, 0.1 * r), (r * 0.08, 0.36 * r)], 6, "Metal")
             if sgn < 0:
                 c.rot("Z", 180)
             out.append(c.move(0, sgn * length * 0.46, 0))
@@ -486,7 +488,7 @@ def lamp(r=0.1, mat="LightFront", housing="Trim", depth=0.14, sides=8, squash=1.
                  housing, capmat=(housing, mat), squash=squash)
 
 
-def lens(pts, mat="Glow", rim=0.04, h=0.03, housing="Trim", bed=0.05):
+def lens(pts, mat="Glow", rim=0.04, h=0.03, housing="Trim", bed=0.05, seat=0.25):
     """Flush fitting on the XY plane: outline pts, raised bezel, inlaid face. Lamps, windows, screens, hatches."""
     c = sum((Vector((p[0], p[1], 0)) for p in pts), Vector()) / len(pts)
 
@@ -497,15 +499,97 @@ def lens(pts, mat="Glow", rim=0.04, h=0.03, housing="Trim", bed=0.05):
             d = c - v
             out.append(v + d.normalized() * min(inset, d.length * 0.8) + Vector((0, 0, z)))
         return out
-    return loft([ring(-rim * 0.4, -bed), ring(0, h), ring(rim, h), ring(rim * 1.25, h * 0.25)], housing, capmat=(housing, mat))
+    return loft([ring(-rim * 0.4, -bed), ring(0, h), ring(rim, h), ring(rim * 1.25, h * seat)], housing, capmat=(housing, mat))
 
 
-def slab(w, l, r=0.0, mat="Glow", rim=0.03, h=0.03, housing="Trim", bed=0.05, skew=0.0):
+def slab(w, l, r=0.0, mat="Glow", rim=0.03, h=0.03, housing="Trim", bed=0.05, skew=0.0, seat=0.25):
     """Rectangular lens. skew slides the +Y edge along X, r chamfers the corners."""
     a, b = w / 2, l / 2
     pts = [(a + skew, b - r), (a, -b + r), (a - r, -b), (-a + r, -b), (-a, -b + r), (-a + skew, b - r), (-a + r + skew, b), (a - r + skew, b)] if r \
         else [(a + skew, b), (a, -b), (-a, -b), (-a + skew, b)]
-    return lens(pts, mat, rim, h, housing, bed)
+    return lens(pts, mat, rim, h, housing, bed, seat)
+
+
+def hatch(w, l, mat="Paint", r=0.06):
+    """Access panel: a dark seam around a plate that sits almost flush."""
+    p = slab(w, l, r, mat, min(w, l) * 0.07, 0.026, bed=0.04, seat=0.7)
+    p.conform = True
+    return p
+
+
+def stripe(w, l, mat="Paint2", skew=0.0, n=5):
+    """Painted flash, a hair proud of the skin."""
+    rings = []
+    for i in range(n + 1):
+        t = i / n * 2 - 1
+        y, k = t * l / 2, t * skew
+        rings.append([Vector((k - w / 2, y, 0.012)), Vector((k, y, 0.012)), Vector((k + w / 2, y, 0.012)), Vector((k + w / 2, y, -0.03)), Vector((k - w / 2, y, -0.03))])
+    p = loft(rings, mat)
+    p.conform = True
+    return p
+
+
+def grab(w=0.4, h=0.09, mat="Metal"):
+    """Handrail bracket."""
+    return tube([(-w / 2, 0, -0.03), (-w / 2, 0, h), (w / 2, 0, h), (w / 2, 0, -0.03)], 0.018, 5, mat)
+
+
+def blister(w=0.24, l=0.7, h=0.12, mat="Trim"):
+    """Teardrop fairing over whatever would not fit under the skin."""
+    return box((w, l, h * 2), (0, 0, 0), mat, min(w, h) * 0.3, front=(0.55, 0.35), back=(0.35, 0.2), top=(0.7, 0.92))
+
+
+def wrap(piece, m, fit):
+    """Drape a fitting over the skin so nothing floats or digs in where the hull curves. False if it hangs off an edge."""
+    piece.bm.normal_update()
+    tree = BVHTree.FromBMesh(piece.bm)
+    n = m.to_3x3() @ Vector((0, 0, 1))
+    for v in fit.bm.verts:
+        z = v.co.z
+        o = m @ Vector((v.co.x, v.co.y, 0.0))
+        hit = tree.ray_cast(o + n * 0.4, -n, 0.75)
+        if hit[0] is None or hit[1].dot(n) < 0.45:
+            return False
+        v.co = hit[0] + n * z
+    return True
+
+
+def dress(part, piece, specs, mirror=True):
+    """Lay fittings on a hull. specs: (origin, direction, fitting or list)."""
+    for o, d, fit in specs:
+        m = piece.surface(o, d)
+        if getattr(fit, "conform", False):
+            if wrap(piece, m, fit):
+                part.add(fit, mirror)
+            else:
+                print("[ship]   OVERHANG %s at %s" % (part.name, tuple(round(x, 2) for x in m.translation)))
+        else:
+            part.add(on(m, fit), mirror)
+
+
+def band(piece, secs, seg, t, w, mat="Paint2", side=1):
+    """Painted chordwise band on a wing, between sections seg and seg+1 at span fraction t, broken at the flap line."""
+    return [_band(piece, secs, seg, t, w, a, b, mat, side, 4) for a, b in ((0.13, 0.42), (0.54, 0.88))]
+
+
+def _band(piece, secs, seg, t, w, c0, c1, mat, side, n):
+    piece.bm.normal_update()
+    tree = BVHTree.FromBMesh(piece.bm)
+    a, b = secs[seg], secs[seg + 1]
+    up = (Vector(a[3]).normalized() if len(a) > 3 else Vector((0, 0, 1))) * side
+    span = (Vector(b[0]) - Vector(a[0]))
+    span.y = 0
+    k = w / 2 / max(span.length, 0.01)
+    rings = []
+    for i in range(n + 1):
+        c = c0 + (c1 - c0) * i / n
+        ring = []
+        for tt, lift in ((t - k, 0.034), (t, 0.034), (t + k, 0.034), (t + k, -0.03), (t - k, -0.03)):
+            q = Vector(a[0]).lerp(Vector(b[0]), tt).lerp(Vector(a[1]).lerp(Vector(b[1]), tt), c)
+            hit = tree.ray_cast(q + up * 1.0, -up, 2.0)
+            ring.append((hit[0] if hit[0] else q) + up * lift)
+        rings.append(ring)
+    return loft(rings, mat)
 
 
 def edge_glow(secs, a=0, b=None, r=0.035, mat="Glow", inset=0.0):

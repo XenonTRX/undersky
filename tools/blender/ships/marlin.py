@@ -27,6 +27,9 @@ def build():
         h.panel(sel, 0.055, -0.03)
     body.add(h)
 
+    U, S, D = (0, 0, -1), (-1, 0, 0), (0, 0, 1)
+    dress(body, h, [((6, 0.6, -0.9), S, hatch(0.4, 0.8)), ((0.95, 0.2, 5), U, vent(0.4, 0.8, 5, 0.05)), ((1.05, 1.7, 5), U, hatch(0.34, 0.7)), ((6, 4.2, -0.55), S, grab(0.34)), ((0.62, 2.4, -5), D, hatch(0.5, 0.9)), ((0.62, 0.9, -5), D, vent(0.5, 0.8, 4, 0.05))])
+
     # low tandem canopy: a blade of glass sunk into the ridge
     c = lambda w, zt, zb: [(0, zt), (w * 0.38, zt - (zt - zb) * 0.05), (w, zb), (w * 0.8, zb - 0.35)]
     can = hull([(5.0, c(0.24, 0.3, 0.22)), (4.1, c(0.5, 0.92, 0.45)), (3.1, c(0.66, 1.38, 0.74)), (2.0, c(0.68, 1.6, 0.98)), (0.9, c(0.6, 1.66, 1.12)), (-0.9, c(0.34, 1.58, 1.3)), (-2.4, c(0.2, 1.46, 1.2))],
@@ -52,6 +55,8 @@ def build():
     nac.panel(lambda s, k, f: s == 4 and k in (3, 6, 7), 0.06, -0.03, each=True)
     nac.panel(lambda s, k, f: s == 6, 0.06, -0.03, each=True)
     body.add(nac.move(EX, 0, EZ), True)
+    dress(body, nac, [((6, 0.55, EZ + 0.05), S, vent(0.5, 0.5, 4, 0.05)), ((6, -1.2, EZ + 0.1), S, stripe(0.2, 1.7)), ((6, -1.35, EZ - 0.16), S, stripe(0.09, 1.7)), ((6, -2.9, EZ), S, hatch(0.5, 0.7)), ((EX, -3.0, 6), U, hatch(0.6, 0.7)),
+                      ((EX, -3.0, -6), D, blister(0.4, 2.2, 0.2)), ((EX + 0.72, -5.0, 6), (-0.2, 0, -1), hatch(0.3, 0.6))])
     body.add([p.scale(0.66, 0.66, 0.66).move(EX, 0.1, EZ) for p in fan(1.0, 10)], True)
     body.add(nozzle(1.0, 1.7, 8).move(EX, -7.1, EZ), True)
     body.add(box((1.3, 5.0, 1.1), (1.4, -2.2, 0.35), "Trim", 0.08, front=(1, 0.5), back=(1, 0.6)), True)
@@ -112,13 +117,19 @@ def build():
     w = m.part("wing_0")
     socket(w)
     s0 = [((3.45, 0.4, 0.3), (3.45, -4.2, 0.3), 0.6), ((5.1, -1.3, -0.25), (5.1, -4.5, -0.25), 0.4), ((6.6, -3.6, -0.95), (6.6, -5.5, -0.95), 0.24), ((7.5, -5.6, -1.6), (7.5, -6.5, -1.6), 0.09)]
-    w.add([wing(s0, skins(2), flaps=(0, 1)), edge_glow(s0, r=0.045)], True)
+    q = wing(s0, skins(2), flaps=(0, 1))
+    w.add([q, edge_glow(s0, r=0.045)], True)
+    w.add(band(q, s0, 1, 0.45, 0.28) + band(q, s0, 1, 0.68, 0.11), True)
+    dress(w, q, [((4.1, -0.95, 5), U, hatch(0.7, 0.8)), ((4.2, -3.45, 5), U, hatch(0.8, 0.5)), ((4.5, -1.9, -5), D, blister(0.3, 2.2, 0.24))])
     w.add(box((0.2, 1.7, 0.3), (5.1, -3.7, -0.33), "Trim", 0.04, front=(0.4, 0.4), back=(0.5, 0.4)), True)
 
     w = m.part("wing_1")
     socket(w)
     s1 = [((3.45, 0.9, 0.3), (3.45, -4.0, 0.3), 0.6), ((7.0, -2.4, 0.5), (7.0, -4.2, 0.5), 0.26)]
-    w.add([wing(s1, skins(9), flaps=(0,)), edge_glow(s1, r=0.045)], True)
+    q = wing(s1, skins(9), flaps=(0,))
+    w.add([q, edge_glow(s1, r=0.045)], True)
+    w.add(band(q, s1, 0, 0.7, 0.34) + band(q, s1, 0, 0.82, 0.13), True)
+    dress(w, q, [((4.4, -0.8, 5), U, hatch(0.7, 0.7)), ((5.1, -2.9, 5), U, hatch(1.0, 0.4))])
     e1 = [((7.0, -2.5, -0.55), (7.0, -4.2, -0.55), 0.12, (1, 0, 0)), ((7.05, -2.0, 0.5), (7.05, -4.7, 0.5), 0.26, (1, 0, 0)), ((7.0, -3.7, 1.9), (7.0, -5.2, 1.9), 0.1, (1, 0, 0))]
     w.add([wing(e1, lambda s, k: "Trim" if k == 3 else "Paint2"), edge_glow(e1, r=0.03)], True)
     for x in (4.6, 5.8):
@@ -134,7 +145,7 @@ def build():
     w.add(slab(0.16, 0.2, 0, "Glow", 0.02).rot("X", 90).move(6.55, -5.4, 0.05), True)
 
     # ---- tails
-    def lunate(p, lean, rise, back):
+    def lunate(p, lean, rise, back):  # crescent tail fin
         f = [((2.5, -4.6, EZ + 0.95), (2.5, -6.9, EZ + 0.95), 0.32, (1, 0, -0.3)), ((2.5 + lean * 0.55, -6.0, EZ + 0.95 + rise * 0.6), (2.5 + lean * 0.55, -7.5, EZ + 0.95 + rise * 0.6), 0.2, (1, 0, -0.3)),
              ((2.5 + lean, back + 0.62, EZ + 0.95 + rise), (2.5 + lean, back, EZ + 0.95 + rise), 0.08, (1, 0, -0.3))]
         p.add([wing(f, skins(1), flaps=(0,)), edge_glow(f, r=0.035)], True)

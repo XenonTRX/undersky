@@ -40,6 +40,9 @@ def build():
                 lambda s, k, f: s in (3,) and k == 1, lambda s, k, f: s == 6 and k in (0, 1), lambda s, k, f: s in (5, 6) and k == 4, lambda s, k, f: s == 6 and k == 2):
         h.panel(sel, 0.07, -0.04)
     body.add(h)
+    U, S, D = (0, 0, -1), (-1, 0, 0), (0, 0, 1)
+    dress(body, h, [((1.2, 9.2, 6), U, vent(0.9, 0.7, 5, 0.07)), ((9, 9.0, 0.1), S, hatch(0.7, 0.8)), ((9, 3.0, 1.0), S, hatch(0.9, 1.3)), ((9, 3.0, -0.5), S, vent(0.6, 1.2, 5, 0.06)), ((1.0, 2.0, 6), U, hatch(0.9, 1.0)), ((9, 6.3, 0.9), S, grab(0.6, 0.12)),
+                    ((9, 1.0, 0.6), S, stripe(0.5, 0.7, skew=0.15)), ((1.2, 5.3, 6), U, hatch(0.8, 0.6))])
     # side windows, brow lamps, door steps
     body.add(on(h.surface((8, 7.35, 1.35), (-1, 0, 0)), lens([(0.42, 0.75), (0.42, -0.6), (-0.4, -0.6), (-0.4, 0.95)], "Glass", 0.07, 0.04)), True)
     body.add(box((3.6, 0.5, 0.26), (0, 7.0, 3.02), "Trim", 0.06, front=(0.95, 0.6)))
@@ -88,9 +91,12 @@ def build():
     for x in (-1.58, 1.58):
         d.add(box((0.24, L, 0.2), (x, -L / 2, 0), "Trim", 0.04))
     for i in range(5):
-        d.add(box((3.1, 0.3, 0.14), (0, -0.24 - i * 0.51, 0), "Paint2" if i % 2 else "Paint", 0.03))
+        d.add(box((3.1, 0.3, 0.14), (0, -0.24 - i * 0.51, 0.015), "Paint2" if i % 2 else "Paint", 0.03))
     for p in [d]:
         bmesh.ops.transform(p.bm, matrix=Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(-84), 4, "X"), verts=p.bm.verts[:])
+
+    for x in (1.35, 1.82):
+        body.add(lathe([(0.15, -0.2), (0.15, 0.2)], 8, "Metal", (x, hinge.y + 0.12, hinge.z), axis="X"), True)
 
     # shoulder engines on box pylons
     n = nacelle(1.4, 0.4, -9.6)
@@ -101,6 +107,7 @@ def build():
         body.add(box((2.0, 1.9, 0.7), (2.5, y, 2.2), "Paint2", 0.1, front=(1, 0.7), back=(1, 0.7)), True)
     for i in range(3):
         body.add(on(n.surface((EX, -1.9 - i * 1.15, 9), (0, 0, -1)), vent(0.9, 0.8, 4, 0.08)), True)
+    dress(body, n, [((9, -3.0, EZ - 0.1), S, hatch(0.8, 1.0)), ((EX + 0.75, -3.4, 9), U, stripe(0.14, 3.6)), ((EX - 0.75, -3.4, 9), U, stripe(0.14, 3.6)), ((EX, -4.0, -9), D, blister(0.6, 3.4, 0.24)), ((EX, -1.6, -9), D, hatch(0.8, 0.8))])
     # fore engines
     n2 = nacelle(1.02, 8.2, 3.4)
     body.add(n2.move(FX, 0, FZ), True)
@@ -173,7 +180,10 @@ def build():
     socket(w)
     s0 = [((5.4, -2.0, EZ), (5.4, -7.2, EZ), 0.85), ((7.9, -3.4, EZ - 0.1), (7.9, -7.2, EZ - 0.1), 0.6)]
     s1 = [((7.8, -3.2, EZ + 0.55), (7.8, -7.0, EZ + 0.55), 0.3, (1, 0, 0.1)), ((7.95, -3.4, EZ - 0.3), (7.95, -7.5, EZ - 0.3), 0.5, (1, 0, 0.1)), ((8.5, -5.6, EZ - 2.6), (8.5, -8.2, EZ - 2.6), 0.18, (1, 0, 0.1))]
-    w.add([wing(s0, skins(9), flaps=(0,)), edge_glow(s0, r=0.06), wing(s1, skins(1)), edge_glow(s1, r=0.05)], True)
+    q = wing(s0, skins(9), flaps=(0,))
+    w.add(band(q, s0, 0, 0.6, 0.34) + band(q, s0, 0, 0.78, 0.13), True)
+    dress(w, q, [((6.2, -5.9, 9), U, hatch(1.0, 0.7)), ((6.4, -4.6, -9), D, blister(0.5, 2.6, 0.26))])
+    w.add([q, edge_glow(s0, r=0.06), wing(s1, skins(1)), edge_glow(s1, r=0.05)], True)
     w = m.part("wing_1")    # radiator sails
     socket(w)
     for i in range(3):
@@ -200,7 +210,11 @@ def build():
     # ---- tails
     t = m.part("tail_0")
     f = [((EX, -5.4, EZ + 1.25), (EX, -9.6, EZ + 1.25), 0.6, (1, 0, 0)), ((EX + 0.25, -8.0, EZ + 3.6), (EX + 0.25, -11.2, EZ + 3.6), 0.4, (1, 0, 0)), ((EX + 0.35, -9.4, EZ + 4.3), (EX + 0.35, -12.0, EZ + 4.3), 0.2, (1, 0, 0))]
-    t.add([wing(f, skins(1), flaps=(0,)), edge_glow(f, r=0.06)], True)
+    q = wing(f, skins(1), flaps=(0,))
+    t.add([q, edge_glow(f, r=0.06)], True)
+    for d in (1, -1):
+        dress(t, q, [((EX + 3 * d, -7.7, EZ + 1.95), (-d, 0, 0), hatch(0.8, 0.7))])
+        t.add(band(q, f, 0, 0.72, 0.3, side=d) + band(q, f, 0, 0.86, 0.12, side=d), True)
     t = m.part("tail_1")    # handlebar plane carried over the gantry
     f = [((EX - 0.3, -6.6, EZ + 1.2), (EX - 0.3, -9.4, EZ + 1.2), 0.5, (1, 0, 0)), ((2.6, -8.9, EZ + 3.4), (2.6, -11.0, EZ + 3.4), 0.36, (1, 0, 0))]
     t.add(wing(f, skins(9)), True)
