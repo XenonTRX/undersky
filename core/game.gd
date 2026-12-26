@@ -7,6 +7,7 @@ const MENU := "res://ui/menus/main_menu.tscn"
 var world: World
 var player: PlayerController
 var world_seed := 1207
+var _open := false ## host: world is built and can take spawn requests
 var in_menu := false ## true while a full-screen menu owns the mouse (garage, map, pause...)
 
 
@@ -32,6 +33,7 @@ func to_menu() -> void:
 	Races.reset()
 	world = null
 	player = null
+	_open = false
 	in_menu = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if Net.online:
@@ -39,8 +41,10 @@ func to_menu() -> void:
 	get_tree().change_scene_to_file(MENU)
 
 
+## A peer that loads faster than the host would ask for its ship before there is anywhere to put it,
+## so nobody is let in until the host's own world stands.
 func on_peer_joined(peer: int) -> void:
-	if world:
+	if _open:
 		_rpc_enter_world.rpc_id(peer, world_seed)
 
 
@@ -59,6 +63,7 @@ func _rpc_enter_world(seed_value: int) -> void:
 
 func _load_world(seed_value: int) -> void:
 	get_tree().paused = false
+	_open = false
 	world_seed = seed_value
 	var w: World = (load(WORLD) as PackedScene).instantiate()
 	var tree := get_tree()
@@ -68,10 +73,17 @@ func _load_world(seed_value: int) -> void:
 	tree.current_scene = w
 	world = w
 	await w.build(seed_value)
+	if Dev.has("load_delay"):
+		await get_tree().create_timer(float(Dev.opt("load_delay"))).timeout
 	if world != w:
 		return # left while loading
 	Entities.bind_world(w.entities_root)
 	Entities.client_world_ready()
+	_open = true
+	if Net.is_host():
+		for p: int in Net.roster:
+			if p != Net.my_id():
+				_rpc_enter_world.rpc_id(p, seed_value)
 	player = PlayerController.new()
 	player.name = "Player"
 	w.add_child(player)

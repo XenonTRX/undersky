@@ -13,7 +13,7 @@ start unit "$GODOT" --path . --headless --script res://tests/run_tests.gd
 start boot env HEADLESS=1 tools/run.sh --profile=check --quit=3
 if [ -z "$FAST" ]; then
   BOT=res://tests/bots/net_probe.gd
-  start net_host env HEADLESS=1 tools/run.sh --host --port=$PORT --profile=check_h --bot=$BOT
+  start net_host env HEADLESS=1 tools/run.sh --host --load_delay=4 --port=$PORT --profile=check_h --bot=$BOT
   start net_join env HEADLESS=1 tools/run.sh --join=127.0.0.1 --port=$PORT --profile=check_c --bot=$BOT
 fi
 BAD=0

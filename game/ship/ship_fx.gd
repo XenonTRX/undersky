@@ -56,6 +56,12 @@ var _was_cruise := Ship.Cruise.OFF
 var _was_boost := false
 var _was_shield := 1.0
 var _settle := 0.0           ## landing-gear compression
+var _gear: Node3D
+var _gear_k := 1.0           ## 1 = legs down
+var _door: Node3D            ## tail ramp, hinged at its origin
+var _door_k := 0.0           ## 1 = open
+## Degrees that bring each hull's ramp edge down to the pad.
+const RAMP := {&"kestrel": 96.0, &"marlin": 78.0, &"wraith": 90.0, &"ox": 118.0}
 
 
 func build_for(s: Ship) -> void:
@@ -73,6 +79,10 @@ func build_for(s: Ship) -> void:
 	ShipPaint.dress(model, s.build)
 	bounds = _measure()
 	rest_height = maxf(-bounds.position.y + 0.15, 1.0)
+	_gear = model.find_child("gear", true, false) as Node3D
+	_door = model.find_child("door", true, false) as Node3D
+	_gear_k = 0.0 if s.state == Ship.State.FLYING else 1.0
+	_door_k = 1.0 if s.state == Ship.State.LANDED else 0.0
 	_was_state = s.state; _was_shield = s.shield
 	_build_engines()
 	_build_shard()
@@ -167,7 +177,19 @@ func _edges() -> void:
 	_was_shield = ship.shield
 
 
+## Legs fold into the hull in flight; the ramp drops once the ship is down.
+func _moving_parts(dt: float) -> void:
+	if _gear:
+		_gear_k = move_toward(_gear_k, 0.0 if ship.state == Ship.State.FLYING else 1.0, dt / 0.9)
+		_gear.visible = _gear_k > 0.02
+		_gear.scale = Vector3(1.0, maxf(smoothstep(0.0, 1.0, _gear_k), 0.02), 1.0)
+	if _door:
+		_door_k = move_toward(_door_k, 1.0 if ship.state == Ship.State.LANDED else 0.0, dt / 1.3)
+		_door.rotation.x = deg_to_rad(float(RAMP.get(StringName(ship.build.id), 90.0))) * smoothstep(0.0, 1.0, _door_k)
+
+
 func _pose(dt: float) -> void:
+	_moving_parts(dt)
 	var i := ship.input
 	var flying := ship.state == Ship.State.FLYING
 	var k := 1.0 - exp(-minf(float(ship.stats.agility) * 0.9, 5.0) * dt)

@@ -11,6 +11,7 @@ extends Node
 ##   --shots=1.5,4       screenshot times (s after ready)  --out=<prefix> files are <prefix>_<t>.png
 ##   --quit=N            quit N s after ready              --time=N       Engine.time_scale
 ##   --host | --join=IP  multiplayer                       --port=N       --profile=<name> save slot
+##   --load_delay=N      pretend this machine loads N s slower
 ##   --human             let the real keyboard/mouse drive (off in dev runs so tests are repeatable)
 ## Bots may call Dev.shot("name"), Dev.finish(ok, "message").
 
