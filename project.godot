@@ -29,6 +29,7 @@ Heat="*res://game/police/heat.gd"
 Missions="*res://game/missions/missions.gd"
 Races="*res://game/race/races.gd"
 Game="*res://core/game.gd"
+Music="*res://core/music_director.gd"
 Dev="*res://core/dev.gd"
 
 [display]

@@ -24,7 +24,7 @@ func build(world_seed: int) -> void:
 		isl.build(ids[i], world_seed)
 		islands[ids[i]] = isl
 	Events.world_loading.emit(1.0, "Clearing for launch")
-	for scene: String in ["res://game/world/clouds.tscn", "res://game/ai/air_director.tscn", "res://game/police/ground_director.tscn", "res://ui/hud/hud.tscn"]:
+	for scene: String in ["res://game/world/clouds.tscn", "res://game/ai/air_director.tscn", "res://game/police/ground_director.tscn", "res://ui/hud/hud.tscn", "res://ui/menus/menu_host.tscn"]:
 		if ResourceLoader.exists(scene):
 			add_child((load(scene) as PackedScene).instantiate())
 	await get_tree().physics_frame

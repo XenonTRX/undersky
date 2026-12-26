@@ -11,6 +11,7 @@ extends Node
 ##   --shots=1.5,4       screenshot times (s after ready)  --out=<prefix> files are <prefix>_<t>.png
 ##   --quit=N            quit N s after ready              --time=N       Engine.time_scale
 ##   --host | --join=IP  multiplayer                       --port=N       --profile=<name> save slot
+##   --max=N             watchdog: fail and quit after N real seconds whatever happens (default 150)
 ##   --load_delay=N      pretend this machine loads N s slower
 ##   --human             let the real keyboard/mouse drive (off in dev runs so tests are repeatable)
 ## Bots may call Dev.shot("name"), Dev.finish(ok, "message").
@@ -73,6 +74,11 @@ func _begin() -> void:
 
 
 func _process(_d: float) -> void:
+	# A run that lost its world, its host or its bot must never sit there holding a slot.
+	if active and not has("human") and Time.get_ticks_msec() / 1000.0 > float(opt("max", "150")):
+		print("[dev] FAIL watchdog: still running after %s s" % opt("max", "150"))
+		get_tree().quit(1)
+		return
 	if _start < 0.0:
 		return
 	var t := Time.get_ticks_msec() / 1000.0 - _start

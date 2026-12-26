@@ -10,6 +10,10 @@ var seen := false
 
 func _physics_process(d: float) -> void:
 	t += d
+	if Game.player == null: # dropped to the menu: the other side went away before we were satisfied
+		set_physics_process(false)
+		Dev.finish(false, "lost the session after %.1f s, crewmate_seen=%s" % [t, seen])
+		return
 	var me := Game.player.ship
 	if me:
 		if home == Vector3.INF: home = me.global_position
@@ -22,7 +26,12 @@ func _physics_process(d: float) -> void:
 	# Leave only once our own ship has gone far enough for the other side to have seen it too.
 	if seen and me and me.global_position.distance_to(home) > FAR * 4.0:
 		set_physics_process(false)
-		await get_tree().create_timer(1.5).timeout
+		# The host leaves last, or the client would be thrown out before it has seen enough.
+		var patience := 15.0
+		while Net.is_host() and Net.roster.size() > 1 and patience > 0.0:
+			await get_tree().create_timer(0.25).timeout
+			patience -= 0.25
+		await get_tree().create_timer(0.0 if Net.is_host() else 1.5).timeout
 		Dev.finish(true, "peer %d sees crewmate moving" % Net.my_id())
 	elif t > 25.0:
 		set_physics_process(false)

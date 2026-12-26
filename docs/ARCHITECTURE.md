@@ -56,6 +56,12 @@ ui: ui_move ui_accept ui_back ui_buy ui_denied ui_open notify_good notify_bad ca
 radio: radio_open radio_close voice_<character id>_1..4 (short babble syllables)
 music (assets/audio/music/<id>.ogg, seamless loops): menu flight combat cloud island_cruise island_chase race heist garage finale
 
+## Who creates what in the world
+`World.build()` instances these if they exist: `game/world/clouds.tscn`, `game/ai/air_director.tscn`, `game/police/ground_director.tscn`, `ui/hud/hud.tscn`, `ui/menus/menu_host.tscn`.
+Interactables at places: menu_host owns `garage` and `jobs`; Missions owns `vault terminal stash truck_depot`; Races owns `race_start`; the ground director owns `hideout`.
+HUD and menus share `UiKit` (colours, fonts, panels). The `Music` autoload picks tracks from game state; do not call `Sfx.music` yourself.
+Damage info may carry `shield_mult` and `hull_mult`; use `Combat.split_damage(info, shield)` to apply them.
+
 ## Working in parallel
 You are on your own branch in your own worktree. Edit only the files your brief says you own. If you need a change in a file you do not own, keep it tiny, and
 list it in your report. Files marked PLACEHOLDER are for their owner to replace; keep the public API that others call.
