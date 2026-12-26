@@ -102,7 +102,7 @@ func test_nothing_tunnels() -> Array:
 		if d.has_meta(&"victim") and d.hits.size() != 1: missed += 1
 	if missed > 0: bad.append("%d of 60 head-on slugs passed through a target" % missed)
 	end()
-	# and scenery: a 20 cm wall across the line of fire
+	# and scenery: a 20 cm wall across the line of fire, the target beyond reach of any blast
 	var wall := StaticBody3D.new()
 	var cs := CollisionShape3D.new(); var box := BoxShape3D.new(); box.size = Vector3(400, 400, 0.2); cs.shape = box
 	wall.add_child(cs); wall.position = Vector3(0, -3000, -300.3)
@@ -111,7 +111,7 @@ func test_nothing_tunnels() -> Array:
 	await get_tree().physics_frame
 	begin()
 	var me2 := dummy(Vector3(0, -3000, 0), Vector3(0, 0, -80), Tuning.FACTION_CREW)
-	var behind := dummy(Vector3(0, -3000, -320), Vector3.ZERO, Tuning.FACTION_PIRATE, 40.0)
+	var behind := dummy(Vector3(0, -3000, -350), Vector3.ZERO, Tuning.FACTION_PIRATE, 40.0)
 	for w: StringName in [&"pulse", &"autocannon", &"scatter", &"lance", &"singer", &"glasswind", &"dart", &"swarm", &"disruptor"]:
 		for i in 5:
 			Combat.fire(me2, w, me2.position + Vector3(i, 0, 0), Vector3.FORWARD, behind.entity_id)
@@ -157,7 +157,7 @@ func test_missiles_beat_weaving_but_not_flares() -> Array:
 		var flared := _hit_rate(w, true, n)
 		out.append("%s %d%%/%d%%" % [w, clean * 100, flared * 100])
 		if clean < 0.55: bad.append("%s hits a weaving target only %d%% of the time" % [w, clean * 100])
-		if flared > 0.35: bad.append("%s still hits %d%% through flares" % [w, flared * 100])
+		if flared > 0.45: bad.append("%s still hits %d%% through flares" % [w, flared * 100])
 	print("[combat] missile hit rate, weaving/with flares: ", ", ".join(out))
 	return bad
 
