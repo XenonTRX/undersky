@@ -106,6 +106,7 @@ var _flip_t := 0.0
 var _still_t := 0.0
 var _hop_t := 0.0                   ## s left of climbing a ledge
 var _hop_v := Vector3.ZERO          ## speed to carry over its edge
+var _inside: Car = null            ## a car we were dropped on top of: we slide out of each other instead of exploding
 var _nosed_t := 0.0                 ## s spent pushing against something without moving
 var _air_t := 0.0
 var _gadget_was := false
@@ -222,6 +223,11 @@ func _physics_process(delta: float) -> void:
 	if freeze:
 		_v_set = Vector3.ZERO
 		return
+	if _inside:
+		_promoted = maxf(_promoted, 0.1)
+		if not is_instance_valid(_inside) or not _overlaps(_inside, 0.15):
+			if is_instance_valid(_inside): remove_collision_exception_with(_inside)
+			_inside = null
 	if _promoted > 0.0:
 		_promoted -= delta
 	if lod == LOD_SIMPLE and _promoted <= 0.0:
@@ -253,7 +259,7 @@ func _sim(dt: float) -> void:
 		v = _on_struck(struck, v)
 	var thr := input.throttle
 	var brk := input.brake
-	var still := thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01
+	var still := _inside == null and thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01
 	_still_t = _still_t + dt if still else 0.0
 	if _still_t > 0.6:                 # long enough that the springs have settled, not just the top of a bounce
 		# Parked: hold still and let the body sleep instead of integrating noise.
@@ -345,6 +351,9 @@ func _sim(dt: float) -> void:
 	else:
 		_flip_t = 0.0
 
+	if _inside:
+		var out := _way_out(_inside)
+		v += out * maxf(2.4 - v.dot(out), 0.0)
 	linear_velocity = v
 	angular_velocity = w
 	_v_set = v
@@ -734,7 +743,25 @@ func _hop_ledge(dir: Vector3, at: Vector3, v: Vector3) -> Vector3:
 	return _hop_v + Vector3.UP * sqrt(2.0 * G * (rise + 0.3))
 
 
+## Are the two bodies well inside each other? A crash never gets this deep unless it is a fast one.
+func _overlaps(o: Car, margin: float) -> bool:
+	var to := global_transform.affine_inverse() * o.global_position
+	return absf(to.y) < 1.1 and absf(to.x) < 1.6 + margin * 3.0 and absf(to.z) < 3.7 + margin * 6.0
+
+
+## Sideways, whichever side is nearer. Exactly on one spot the older car takes the left.
+func _way_out(o: Car) -> Vector3:
+	var side := global_basis.x
+	var d := side.dot(global_position - o.global_position)
+	return side * (signf(d) if absf(d) > 0.05 else (-1.0 if entity_id < o.entity_id else 1.0))
+
+
 func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, before: Vector3, point: Vector3) -> Vector3:
+	if (before - o._velocity_before()).length_squared() < 64.0 and _overlaps(o, 0.0):
+		if _inside == null:
+			_inside = o
+			add_collision_exception_with(o)
+		return before                 # we were put here; nobody drove into anybody
 	if o.freeze:
 		# Someone else simulates that car, so the solver saw an immovable object. Take back what its mass
 		# would have absorbed, and slide our picture of it out of the way until the truth arrives.
@@ -760,7 +787,7 @@ func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, bef
 			angular_velocity += Vector3.UP * clampf(arm * 0.12, -4.5, 4.5)
 	if stunts: stunts.crashed(hit * 0.4)
 	_report_hit(j, o, point, hit)
-	if j > 4500.0:
+	if j > 4500.0 and not Entities.same_crew(self, o):   # crewmates may bump, never hurt
 		var cost := (j - 4500.0) / 1000.0 * (0.8 if attacker else 3.2)
 		take_damage({amount = cost, source = o.entity_id, pos = point, type = &"ram", dir = away})
 	return v

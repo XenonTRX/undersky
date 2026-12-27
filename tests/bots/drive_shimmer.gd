@@ -25,7 +25,10 @@ func _physics_process(d: float) -> void:
 		print("[shimmer] %s, %.0f m straight" % [road.kind, best])
 	t += d
 	var want := float(Dev.opt("speed", "60"))
-	var dir := (road.points[-1] - road.points[0]).normalized()
+	var on := Game.world.island(StringName(Dev.opt("island", "halcyon"))).roads.nearest(c.global_position)
+	var lane: Vector3 = on.pos + on.dir * 25.0 + (on.dir as Vector3).cross(Vector3.UP) * 2.5
+	var dir := (lane - c.global_position).normalized()
+	c.global_basis = Basis.looking_at(Vector3(dir.x, 0, dir.z).normalized())
 	if t > 0.6: c.linear_velocity = dir * want + Vector3.UP * minf(c.linear_velocity.y, 0.0)
 
 
