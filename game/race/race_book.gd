@@ -37,7 +37,7 @@ const EVENTS := {
 		{slug = "low_cloud", name = "Low Cloud", kind = &"drift", tier = 2, len = [1300, 2800], winding = 9.0, tries = 40, share = true, like = {high = 2.0, twist = 3.0}, blurb = "Every hairpin has a memorial. Try not to add one."},
 		{slug = "lakeside", name = "Lakeside Stroll", kind = &"circuit", tier = 1, laps = 2, len = [1200, 2600], winding = 5.0, like = {jobs = 0.4, street = 1.0}, blurb = "Lanterns, bathhouses, four cars in one lane."},
 		{slug = "first_light", name = "First Light", kind = &"time", tier = 2, len = [2000, 4400], winding = 7.0, tries = 40, share = true, like = {drop = -3.0, twist = 1.0}, blurb = "Uphill. The dusk never ends, but people still race it."},
-		{slug = "rimway", name = "Rimway Ghost", kind = &"circuit", tier = 3, rival = &"vesper", laps = 1, len = [4200, 6200], winding = 2.2, like = {highway = 2.0, outer = 2.0}, blurb = "No guard rails. That's the whole pitch."},
+		{slug = "rimway", name = "Rimway Ghost", kind = &"circuit", tier = 3, rival = &"vesper", laps = 1, len = [4200, 6200], winding = 2.2, like = {highway = 2.0, outer = 2.0}, blurb = "Look over the rail once. That's the whole pitch."},
 	],
 	&"palisade": [
 		{slug = "perimeter_dash", name = "Perimeter Dash", kind = &"circuit", tier = 3, laps = 1, hot = 0.9, len = [3400, 5000], winding = 2.6, like = {highway = 2.0, outer = 2.0}, blurb = "One lap of the wall. The wall is watching."},

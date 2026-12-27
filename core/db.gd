@@ -24,7 +24,7 @@ const ISLANDS := {
 		theme = &"industrial", key = Color("ff7a1f"), accent = Color("ffd23f"), police = 2, seed = 23},
 	&"vantage": {name = "Vantage", tagline = "Old money, new towers, private police.", pos = Vector3(4300, 460, -4600), radius = 1000.0,
 		theme = &"corporate", key = Color("3fd8ff"), accent = Color("f4f7ff"), police = 4, seed = 37},
-	&"mirrorlake": {name = "Mirrorlake", tagline = "One mountain. One road. No guard rails.", pos = Vector3(-3600, 230, -5400), radius = 1000.0,
+	&"mirrorlake": {name = "Mirrorlake", tagline = "One mountain. One road. A long way down.", pos = Vector3(-3600, 230, -5400), radius = 1000.0,
 		theme = &"mountain", key = Color("7dffb0"), accent = Color("ff9ecb"), police = 1, seed = 41},
 	&"palisade": {name = "The Palisade", tagline = "Constabulary fortress. Everything worth stealing.", pos = Vector3(6200, 60, 3400), radius = 800.0,
 		theme = &"fortress", key = Color("4d6dff"), accent = Color("ff3b3b"), police = 5, seed = 53},

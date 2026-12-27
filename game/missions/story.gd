@@ -131,7 +131,7 @@ static func _cold_corners() -> Dictionary:
 					["bram", "She's got four times your engine. She hasn't got my tyres. Lean on those."]]},
 			{do = "race", island = &"mirrorlake", i = 0, pace = 26.0, course = [0.4, 0.8, 1.2], cp = true, rival = &"vesper",
 				text = "Beat Vesper down the mountain", late = "Vesper got there first",
-				say = [["vesper", "No rails, no police, no excuses. Go when it goes."]],
+				say = [["vesper", "No police, no witnesses, no excuses. Go when it goes."]],
 				retry = [["vesper", "You brake like someone's watching. Again, if you like."]],
 				beats = [[25.0, [["vesper", "You're still there. Good. I get bored on the straights."]]],
 					[50.0, [["pip", "I can see you both from up here! You look like two angry beads!", "happy"]]]]},

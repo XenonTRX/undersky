@@ -11,7 +11,7 @@ const TIPS := [
 	"Kill the engines and the ship keeps going. So does whoever was behind you.",
 	"Bram says the car can take it. Bram has not seen the car today.",
 	"Vantage has the best roads in the sky and the least patience for people using them.",
-	"Tumbledown has no police, no guard rails and no refunds.",
+	"Tumbledown has no police, some guard rails and no refunds.",
 	"Cruise is 300 metres a second. The brakes are other people's disruptors.",
 	"If the police have you boxed in, the box has a lid. Try the ramp.",
 	"Drift with the handbrake, hold it with the throttle, explain it to Bram.",
