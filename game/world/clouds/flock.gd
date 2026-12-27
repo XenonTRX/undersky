@@ -5,7 +5,7 @@ extends CreatureBody
 const KINDS := {
 	&"chorister": {mesh = "chorister", count = 8, scale = 1.7, roam = 34.0, tight = 13.0, fast = 62.0, bite = 7.0, rate = 0.55,
 		hide = Color(0.13, 0.09, 0.26), belly = Color(0.42, 0.34, 0.62), glow = Color(0.62, 0.48, 1.0), eye = Color(0.9, 0.85, 1.0), notice = 420.0},
-	&"splinter": {mesh = "splinter", count = 6, scale = 1.5, roam = 40.0, tight = 10.0, fast = 96.0, bite = 11.0, rate = 0.9,
+	&"splinter": {mesh = "splinter", count = 6, scale = 1.5, roam = 40.0, tight = 10.0, fast = 132.0, bite = 13.0, rate = 0.9,
 		hide = Color(0.02, 0.01, 0.03), belly = Color(0.10, 0.02, 0.06), glow = Color(1.0, 0.16, 0.40), eye = Color(1.0, 0.25, 0.45), notice = 340.0},
 	&"scrapmoth": {mesh = "scrapmoth", count = 7, scale = 1.35, roam = 26.0, tight = 11.0, fast = 55.0, bite = 6.0, rate = 0.7,
 		hide = Color(0.34, 0.15, 0.09), belly = Color(0.45, 0.24, 0.14), glow = Color(1.0, 0.48, 0.14), eye = Color(1.0, 0.55, 0.2), notice = 360.0},
@@ -20,7 +20,6 @@ var _shapes: Array[CollisionShape3D] = []
 var _t := 0.0
 var _phase: Array[Vector3] = []
 var _home := Vector3.ZERO
-var _drift := Vector3.ZERO
 var _tick := 0.0
 var _anger := 0.0
 var _mat: ShaderMaterial
@@ -73,7 +72,9 @@ func think(delta: float) -> void:
 	var at := creature.global_position
 	_anger = maxf(_anger - delta * 0.12, 0.0)
 	var c: Dictionary = Db.CLOUDS.get(creature.cloud, {pos = _home, radius = 600.0})
-	var near := prey(at, float(k.notice) * (1.0 + _anger))
+	# They listen, like everything in here: a slow ship slips by at less than half the distance a burning one is heard from.
+	var near := prey(at, float(k.notice) * 1.5 * (1.0 + _anger)).filter(func(p: Array) -> bool:
+		return p[1] < float(k.notice) * (0.3 + CloudHazards.noise_of(p[0])) * (1.0 + _anger))
 	var want := Vector3.ZERO
 	var top := 26.0
 	if near.is_empty() or at.distance_to(c.pos) > float(c.radius) * 0.95:
@@ -95,7 +96,6 @@ func think(delta: float) -> void:
 			aim += s.global_basis.x * 110.0 * signf(sin(_t * 0.37)) + Vector3.UP * 45.0
 		want = at.direction_to(aim)
 		top = k.fast
-		_drift += Vector3.ZERO
 		_bite(s, delta)
 	creature.motion = creature.motion.lerp(want * top, 1.0 - exp(-1.6 * delta))
 	creature.global_position = at + creature.motion * delta
@@ -115,6 +115,7 @@ func _bite(s: Ship, delta: float) -> void:
 
 func pose(delta: float) -> void:
 	_t += delta
+	if Engine.get_physics_frames() % 30 == 0: yield_to_ships()
 	_mat.set_shader_parameter(&"flap_time", _t * lerpf(4.0, 9.0, frenzy))
 	_mat.set_shader_parameter(&"glow", lerpf(0.7, 2.2, frenzy))
 	var centre := creature.global_position

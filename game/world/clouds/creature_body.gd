@@ -27,6 +27,12 @@ func sphere(radius: float) -> CollisionShape3D:
 	return cs
 
 
+## Small things are not walls: ships fly through them, shots still hit them. Call often; new ships keep turning up.
+func yield_to_ships() -> void:
+	for s: Node3D in Entities.all_of(&"ship"):
+		creature.add_collision_exception_with(s)
+
+
 ## Crewed ships in the air within reach, nearest first: Array of [Ship, distance].
 static func prey(from: Vector3, reach: float) -> Array:
 	var out: Array = []

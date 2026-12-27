@@ -7,13 +7,15 @@ const WAKE_MARGIN := 900.0              ## creatures appear when a crew ship is 
 const SLEEP_AFTER := 25.0
 const POPULATION := {
 	&"weeping_choir": {&"chorister": 2},
-	&"rust_veil": {&"mine": 18, &"scrapmoth": 2},
+	&"rust_veil": {&"mine": 24, &"scrapmoth": 2},
 	&"pale_maw": {&"leviathan": 1},
 	&"blackglass": {&"splinter": 3},
 }
 const RESPAWN := {&"mine": 12.0, &"chorister": 60.0, &"scrapmoth": 60.0, &"splinter": 45.0, &"leviathan": 600.0}
-const DRAIN := 21.0                     ## energy/s in the thick of Blackglass; a stock reactor makes 15
+const DRAIN := 21.0                     ## energy/s anywhere properly inside Blackglass; a stock reactor makes 15
 const SURGE_DRAIN := 34.0
+const SURGE_SHOCK := 300.0               ## what a surge does to a ship that is burning or cruising when it breaks
+const SHIELD_SAP := 0.9                 ## shield lost per unit of energy it could not get
 
 static var _noise: Dictionary = {}      ## ship entity id -> 0..1
 
@@ -119,7 +121,7 @@ func _place(c: Dictionary, species: StringName, crew: Array) -> Transform3D:
 	var best := Vector3(c.pos)
 	for attempt in 24:
 		var dir := Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized()
-		var p: Vector3 = c.pos + dir * float(c.radius) * (0.42 if species == &"leviathan" else _rng.randf_range(0.14, 0.85))
+		var p: Vector3 = c.pos + dir * float(c.radius) * (0.42 if species == &"leviathan" else _rng.randf_range(0.12, 0.62) if species == &"mine" else _rng.randf_range(0.14, 0.85))
 		if species == &"leviathan":
 			p.y = c.pos.y - 60.0
 		if DangerClouds.density_in(id, p) < 0.3:
@@ -135,13 +137,15 @@ func _lightning(crew: Array, delta: float) -> void:
 	_bolt_in -= delta
 	if _bolt_in > 0.0:
 		return
-	_bolt_in = _rng.randf_range(1.5, 3.4)
+	_bolt_in = 0.4
 	var marks := crew.filter(func(p: Array) -> bool: return DangerClouds.density_in(&"weeping_choir", (p[0] as Ship).global_position) > 0.25)
 	if marks.is_empty():
 		return
 	var s: Ship = marks[_rng.randi() % marks.size()][0]
+	# Speed gathers charge: hurrying through the Choir only makes it sing more.
+	_bolt_in = lerpf(3.8, 0.95, clampf(s.speed() / Tuning.BOOST_SPEED, 0.0, 1.0)) * _rng.randf_range(0.75, 1.3) / sqrt(marks.size())
 	# Aimed at where you will be if you do nothing about it.
-	var at := s.global_position + s.velocity() * CloudBolt.TELL * _rng.randf_range(0.75, 1.0) + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 14.0
+	var at := s.global_position + s.velocity() * CloudBolt.TELL + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 13.0
 	_everyone(&"_rpc_strike", [&"weeping_choir", at, _rng.randi()])
 
 
@@ -158,14 +162,20 @@ func _drain(delta: float) -> void:
 		if s.is_multiplayer_authority() and s.state == Ship.State.FLYING:
 			var d := DangerClouds.density_in(&"blackglass", s.global_position)
 			if d > 0.05:
-				s.energy = maxf(s.energy - DRAIN * d * delta, 0.0)
+				_sap(s, DRAIN * smoothstep(0.05, 0.4, d) * delta)
+
+
+## The static drinks from the reactor. When that is dry it starts on the shield, so burning it all on speed is no way through.
+func _sap(s: Ship, amount: float) -> void:
+	s.shield = maxf(s.shield - maxf(amount - s.energy, 0.0) * SHIELD_SAP, 0.0)
+	s.energy = maxf(s.energy - amount, 0.0)
 
 
 func _static_surges(crew: Array, delta: float) -> void:
 	_surge_in -= delta
 	if _surge_in > 0.0:
 		return
-	_surge_in = _rng.randf_range(7.0, 12.0)
+	_surge_in = _rng.randf_range(5.0, 9.0)
 	if crew.any(func(p: Array) -> bool: return DangerClouds.density_in(&"blackglass", (p[0] as Ship).global_position) > 0.15):
 		_everyone(&"_rpc_surge", [_rng.randi()])
 
@@ -178,7 +188,12 @@ func _rpc_surge(seed_value: int) -> void:
 		if s.is_multiplayer_authority() and s.state == Ship.State.FLYING:
 			var d := DangerClouds.density_in(&"blackglass", s.global_position)
 			if d > 0.15:
-				s.energy = maxf(s.energy - SURGE_DRAIN * d, 0.0)
+				var k := smoothstep(0.05, 0.4, d)
+				_sap(s, SURGE_DRAIN * k)
+				# Hot engines are a lightning rod. Ease off when the picture tears and it passes over you.
+				var shock := SURGE_SHOCK * k * smoothstep(0.17, 0.6, noise_of(s))
+				if shock > 5.0:
+					Entities.damage(s.entity_id, {amount = shock, source = 0, pos = s.global_position, type = &"lightning", dir = Vector3.UP})
 	if DangerClouds.current:
 		var c: DangerCloud = DangerClouds.current.clouds[&"blackglass"]
 		c.flash_at(c.position + Vector3(sin(seed_value * 0.7), cos(seed_value * 1.3) * 0.4, cos(seed_value * 0.9)) * float(c.def.radius) * 0.3, 3.0, 0.6)
