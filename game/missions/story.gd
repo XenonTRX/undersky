@@ -330,7 +330,7 @@ static func _keystone() -> Dictionary:
 				text = "Take the Keystone", say = [["isolde", "There it is. Oh, look at it. Both hands. BOTH hands.", "happy"]],
 				done = [["dispatch", "Commander, the fortress just dropped a metre. The whole fortress.", "worried"], ["isolde", "That's normal! That's extremely normal! Drive!"]]},
 			{do = "drive", at = {island = &"palisade", deg = 100.0, r = 0.8}, radius = 34.0, text = "Pads are sealed: run the wall road", heat = 5.0, cp = true,
-				retry = [["sable", "They had it for nine minutes. I have opened the evidence room. The large circle again, please."]],
+				retry = [["sable", "They had it for nine minutes. I opened the evidence room. The circle again, please."]],
 				say = [["sable", "They have sealed the pads. I need ninety seconds. Please drive in a large circle."], ["bram", "Finally. A plan I understand."]]},
 			{do = "drive", at = {island = &"palisade", deg = 215.0, r = 0.8}, radius = 34.0, text = "Keep moving: far side of the wall",
 				say = [["vesper", "They've stopped following me. I'm insulted. They're all yours."]],
