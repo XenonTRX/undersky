@@ -297,7 +297,7 @@ func _draw_streets() -> void:
 			MenuKit.slab(self, Rect2(q.x - r - 3, q.y - r - 2, r * 2 + 6, r * 2 + 4), Color(0.02, 0.012, 0.04))
 			MenuKit.slab(self, Rect2(q.x - r, q.y - r, r * 2, r * 2), c)
 			_hits.append([q, 15.0, {name = p.name, pos = s, kind = p.kind, id = p.id}])
-			if hot: MenuKit.text(self, q + Vector2(16, -10), p.name, 18, UiKit.TEXT, &"title")
+			if hot and s == p.spots[0]: MenuKit.text(self, q + Vector2(16, -10), p.name, 18, UiKit.TEXT, &"title")
 
 
 func _draw_travellers() -> void:
