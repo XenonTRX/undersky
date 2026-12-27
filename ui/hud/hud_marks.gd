@@ -27,6 +27,7 @@ func paint() -> void:
 		return
 	_used.clear()
 	_lines.clear(); _tints.clear(); _shades.clear()
+	_waypoint(v)
 	_objective(v)
 	if hud.flying:
 		_contacts(v)
@@ -66,6 +67,27 @@ func _objective(v: Node3D) -> void:
 		var p := hud.eye.rim(pos, 26.0)
 		_arrow(p, hud.eye.bearing(pos), 15.0, c)
 		HudInk.text(self, p - hud.eye.bearing(pos) * 46.0 + Vector2(0, 6), words, 16, c, &"mono", 0, 6)
+
+
+## The place the player picked on the map.
+func _waypoint(v: Node3D) -> void:
+	if not MapMenu.has_waypoint() or hud.racing:
+		return
+	var pos := MapMenu.waypoint
+	if hud.objective_at != null and pos.distance_squared_to(hud.objective_at) < 900.0:
+		return # the objective's own marker says it
+	var d := pos.distance_to(v.global_position)
+	if hud.driving: pos.y += 4.0
+	var c := UiKit.COLD
+	if hud.eye.on_screen(pos, 50.0):
+		var p := hud.eye.at(pos)
+		HudInk.icon(self, &"diamond", p, 15.0, Color(UiKit.INK, 0.6))
+		HudInk.icon(self, &"diamond", p, 11.0, c, 0.0, true)
+		_label(p + Vector2(0, -20), MapMenu.waypoint_name, HudInk.metres(d), c, 15)
+	else:
+		var p := hud.eye.rim(pos, 10.0)
+		_arrow(p, hud.eye.bearing(pos), 11.0, c)
+		HudInk.text(self, p - hud.eye.bearing(pos) * 36.0 + Vector2(0, 5), HudInk.metres(d), 15, c, &"mono", 0, 6)
 
 
 # ------------------------------------------------------------------ ships
