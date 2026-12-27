@@ -172,4 +172,9 @@ func _target(p: PlayerController, raw: Dictionary) -> void:
 	else:
 		if not drive(p, raw.island): return
 		goal = best.pos
+		if raw.text.begins_with("Keep the car close"): # nobody sits still with the police coming: laps up and down the road outside
+			var along: Vector3 = best.xform.basis.x * (22.0 if fmod(t, 9.0) < 4.5 else -22.0)
+			var r: Dictionary = driver.nav.graph.nearest(best.pos + along, 60.0) if driver else {}
+			if not r.is_empty(): goal = r.pos
+			return
 		if here.distance_to(best.pos) < best.radius - 0.5 and best.prompt != "" and p.car.speed() < 6.0: press(best.hold)
