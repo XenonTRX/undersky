@@ -15,6 +15,7 @@ const FINISH := {                   # metallic, roughness, clearcoat, flake, pea
 }
 const DEFAULT_HUBS: PackedVector3Array = [Vector3(-0.8, 0.34, -1.35), Vector3(0.8, 0.34, -1.35), Vector3(-0.8, 0.34, 1.35), Vector3(0.8, 0.34, 1.35)]
 
+const BODY_LAYER := 2               ## render layer of car meshes, so a car's own neon can skip them
 static var _mats := {}              # shared materials by key, so sixty taxis cost one
 static var _rims := {}
 static var _hulls := {}
@@ -30,8 +31,9 @@ static func apply(root: Node3D, build: Dictionary) -> void:
 	var front: Array = []
 	var frame := bounds(root)
 	for mi in ModelLib.meshes(root):
-		if mi.mesh == null or mi.get_parent().name == &"Wheels":
+		if mi.mesh == null or mi.get_parent().name == &"Wheels" or mi.name == &"pool":
 			continue
+		mi.layers = BODY_LAYER
 		var offset := _to_root(mi, root)
 		for s in mi.mesh.get_surface_count():
 			var base := mi.mesh.surface_get_material(s)
@@ -153,6 +155,7 @@ static func _fit_wheels(root: Node3D, build: Dictionary) -> void:
 		root.add_child(holder)
 		for i in 4:
 			var w := MeshInstance3D.new(); w.name = "spin_%d" % i
+			w.layers = BODY_LAYER
 			holder.add_child(w)
 	var mesh := rim_mesh(int(build.get("rim", 0)))
 	var metal := rim_metal(build.get("rim_color", Color.WHITE))
@@ -210,7 +213,8 @@ static func _fit_neon(root: Node3D, build: Dictionary, frame: AABB) -> void:
 		node.add_child(pool)
 		var l := OmniLight3D.new(); l.name = "light"
 		l.position = Vector3(0, 0.32, frame.get_center().z)
-		l.omni_range = 4.6; l.omni_attenuation = 1.2; l.light_energy = 3.0; l.light_specular = 1.4
+		l.omni_range = 4.4; l.omni_attenuation = 1.3; l.light_energy = 2.2; l.light_specular = 0.0
+		l.light_cull_mask = 0xFFFFFFFF & ~BODY_LAYER   # lights the road, not the paint above it
 		l.distance_fade_enabled = true; l.distance_fade_begin = 55.0; l.distance_fade_length = 20.0
 		node.add_child(l)
 	node.visible = on
