@@ -54,7 +54,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ the events of an island
 func _survey() -> void:
-	_books.clear()
+	_close_books()
 	_world = Game.world
 	for id: StringName in _world.islands:
 		var b := {routes = RaceRoutes.new(_world.islands[id]), events = [], traces = {}, done = false}
@@ -62,8 +62,21 @@ func _survey() -> void:
 		_books[id] = b
 
 
+## The jobs run this script's code and read Db. Nobody may tear those down (quitting does) while one is still at it.
+func _close_books() -> void:
+	for b: Dictionary in _books.values():
+		if not b.done: (b.routes as RaceRoutes).cancelled = true
+	for b: Dictionary in _books.values():
+		if not b.done: WorkerThreadPool.wait_for_task_completion(b.job)
+	_books.clear()
+
+
+func _exit_tree() -> void: _close_books()
+
+
 func _fill_book(b: Dictionary, island: StringName) -> void:
 	for f: Dictionary in (b.routes as RaceRoutes).choose(RaceBook.specs(island)):
+		if b.routes.cancelled: return
 		var spec: Dictionary = f.spec
 		var trace := RaceRoutes.trace(f.path, f.s0, spec.loop)
 		var c := RaceCourse.make(spec, trace)
@@ -151,7 +164,8 @@ func reset() -> void:
 	_leave_grid()
 	gates.clear()
 	course = null; tracker = null; busy = &""
-	_books.clear(); _sites.clear(); _table.clear(); _roster.clear()
+	_close_books()
+	_sites.clear(); _table.clear(); _roster.clear()
 	_world = null
 	state = {phase = "idle"}
 

@@ -42,6 +42,7 @@ var rng := RandomNumberGenerator.new()
 var spots: Array = []          ## [position, kind] of everything worth driving past
 var tried := 0
 var kept := 0
+var cancelled := false         ## set from the main thread: give up at the next opportunity
 
 
 ## Copies what it needs from the island on the main thread; choose() may then run anywhere.
@@ -339,6 +340,7 @@ func choose(specs: Array) -> Array[Dictionary]:
 				# the grid needs straight road behind the line
 				if not spec.loop: s0 = clampf(s0, minf(RUNUP + 4.0, w.length * 0.6), maxf(w.length - 25.0, w.length * 0.6))
 				for attempt in int(spec.get("tries", 28)):
+					if cancelled: return out
 					var path := _loop(w, spec) if spec.loop else _dash(w, spec)
 					tried += 1
 					if path.size() < 2: continue
