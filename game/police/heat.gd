@@ -57,6 +57,7 @@ func _rpc_add(amount: float, reason: StringName, pos: Vector3) -> void:
 		if state == State.CLEAR: pursuit_time = 0.0
 	_sync.rpc(int(total), total - int(total), to, 0.0, island)
 	_rpc_crime.rpc(reason, pos)
+	if GroundDirector.instance: GroundDirector.instance.on_crime(reason, pos)
 
 
 @rpc("authority", "reliable", "call_local")

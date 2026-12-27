@@ -47,6 +47,8 @@ var _front := Vector3.ZERO
 var _role_t := 0.0
 var _think := 0.0
 var _owed := 0.0
+var _fire := false
+var _oncoming := false
 var _skip := 1
 var _step := 0
 
@@ -60,6 +62,7 @@ func _init(p: Pursuit, c: Car, nav: RoadNav) -> void:
 
 
 func level() -> int: return 2 if gang else clampi(Heat.level, 0, 5)
+func fire_gadget() -> void: _fire = true
 func alive() -> bool: return is_instance_valid(car) and not car.dead
 
 
@@ -117,7 +120,8 @@ func _decide(dt: float) -> void:
 		Job.LEAVE, Job.PATROL:
 			var h := drive._road[mini(drive.seg, drive._road.size() - 1)] if not drive._road.is_empty() else -1
 			if h >= 0: drive.cruise = float(Traffic.SPEED.get(drive.nav.graph.edges[h >> 1].kind, 13.0))
-	car.input.gadget = false
+	car.input.gadget = _fire
+	_fire = false
 
 
 ## Eyes. Anything in the way hides you: walls, hills, a tunnel. So does being behind them or a long way off.
@@ -148,8 +152,10 @@ func _hunt(dt: float) -> void:
 	along = rel.dot(t.dir); lat = rel.dot(t.right)
 	_blind = 0.0 if sees else _blind + dt
 	_skip = 1 if dist < 90.0 else 2
+	# Coming the other way. Only Bastions play chicken: the rest keep to their side, slow down and turn in behind.
+	_oncoming = along > 1.0 and t.speed > 8.0 and (-car.global_basis.z).dot(t.dir) < -0.2 and role != Role.RAMMER
 	if move == Move.ROAD:
-		if dist < CLOSE and absf(rel.y) < 3.5 and sees and not drive.backing_out(): _pick(lv)
+		if dist < CLOSE and absf(rel.y) < 3.5 and sees and not _oncoming and not drive.backing_out(): _pick(lv)
 	elif dist > CLOSE + 12.0 or absf(rel.y) > 5.0 or _blind > 0.7:
 		move = Move.ROAD; _plan_t = 0.0
 	else: _pick(lv)
@@ -288,7 +294,7 @@ func _lead(dt: float) -> void:
 # ------------------------------------------------------------------ getting there by road
 func _plan(_lv: int) -> void:
 	var t := target
-	var here := drive.nav.locate(car.global_position, car.linear_velocity if car.linear_velocity.length_squared() > 16.0 else -car.global_basis.z, 80.0)
+	var here := drive.nav.locate(car.global_position, drive.heading(), 80.0)
 	if here.is_empty() or t.where.is_empty():
 		idle += 0.5
 		return
@@ -320,7 +326,14 @@ func _plan(_lv: int) -> void:
 			drive.go_to(goal, 18.0)
 			return
 	var end := t.speed
-	if dist < 100.0:
+	if _oncoming and lead > 0.0:
+		# Which side of the road is theirs, seen from here?
+		var they := -t.u
+		var room := drive.nav.width(here.hop) * 0.5 - 1.4
+		drive.offset = room * 0.75 if they < 0.8 else -room * 0.75
+		if level() >= 3: drive.offset = lerpf(drive.offset, they, 0.45)      # and lean on them a little
+		if dist < 120.0: drive.cruise = 15.0; drive.nitro = false
+	elif dist < 100.0:
 		drive.offset = t.u if t.where.hop == here.hop else -t.u
 	drive.go_to(t.where, maxf(end, 8.0))
 

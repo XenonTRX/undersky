@@ -11,6 +11,7 @@ const PATROLS: Array[int] = [0, 1, 1, 2, 2, 3]          ## by Db police factor
 const FRESH := 1.2                                      ## s for which a sighting counts as "we can see them"
 const BUST_SPEED := 3.6
 const BUST_RANGE := 9.5
+const BUST_TIME: Array[float] = [9.0, 7.0, 5.0, 4.2, 3.6] ## s to an arrest, by units within reach; longer at low heat
 ## How each kind of island polices. Anything not listed uses the defaults in style().
 const STYLES := {
 	&"port": {paint = Color("20365e"), paint2 = Color("e8ecf4")},
@@ -55,7 +56,7 @@ class Suspect:
 var boss: GroundDirector
 var suspects: Array[Suspect] = []
 var units: Array[Hunter] = []
-var blocks: Array = []             ## [Array of units, transform, expires, id]
+var blocks: Array[Dictionary] = [] ## {units, t, left, who}
 var stats := {spawned = 0, wrecked = 0, pits = 0, busts = 0, blocks = 0, spiked = 0}
 var _by_peer := {}
 var _beat := 0.0
@@ -474,7 +475,7 @@ func _arrests(dt: float, now: float) -> void:
 		var sp := s.car.velocity().length()
 		var before := s.bust
 		if near > 0 and sp < BUST_SPEED and not s.dark:
-			s.bust += dt / [9.0, 6.5, 4.6, 3.8, 3.4][mini(near, 4)]
+			s.bust += dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.0, clampf((Heat.level - 1) / 3.0, 0.0, 1.0)))
 		else:
 			s.bust = maxf(s.bust - dt * (0.9 if sp > 7.0 or near == 0 else 0.25), 0.0)
 		if before < 0.35 and s.bust >= 0.35: boss.chatter.say(&"boxed", s)
@@ -530,10 +531,145 @@ func go_dark(peer: int) -> void:
 	Heat.to_all(&"dark", [peer, true])
 
 
-# ------------------------------------------------------------------ roadblocks, EMP, pirates: see below
-func _roadblocks(_dt: float) -> void: pass
-func _emp(_dt: float) -> void: pass
-func _gang(_dt: float, _now: float) -> void: pass
+# ------------------------------------------------------------------ roadblocks (heat 3+)
+func _roadblocks(dt: float) -> void:
+	for i in range(blocks.size() - 1, -1, -1):
+		var b: Dictionary = blocks[i]
+		b.left -= dt
+		var over: bool = b.left <= 0.0 or not b.who in suspects or Heat.state != Heat.State.PURSUIT
+		if not over:
+			var s: Suspect = b.who
+			var p: Vector3 = (b.t as Transform3D).affine_inverse() * s.car.global_position
+			if p.length() < 90.0 and absf(p.y) < 8.0 and p.z > 5.0:
+				over = true
+				boss.chatter.say(&"block_through", s)
+			elif p.length() > 520.0: over = true
+		if over:
+			# Whoever stood there joins the chase.
+			for h: Hunter in b.units:
+				if h.alive() and h.job == Hunter.Job.PARKED:
+					h.target = b.who if b.who in suspects else null
+					h.role = Hunter.Role.CHASER
+					h.start(Hunter.Job.HUNT if Heat.state != Heat.State.CLEAR else Hunter.Job.LEAVE)
+			blocks.remove_at(i)
+	if Heat.level < 3 or Heat.state != Heat.State.PURSUIT: return
+	_block_t -= dt
+	if _block_t > 0.0 or not blocks.is_empty(): return
+	_block_t = 1.0
+	for s in _wanted():
+		if s.speed > 17.0 and boss.time - s.seen_at < FRESH and _block(s):
+			_block_t = [40.0, 40.0, 40.0, 30.0, 24.0, 17.0][Heat.level]
+			return
+
+
+func _block(s: Suspect) -> bool:
+	var v := boss.viewer_of(s.peer)
+	if v == null or s.ahead.is_empty(): return false
+	for d: float in [240.0, 275.0, 310.0, 350.0, 390.0]:
+		if d < s.speed * 4.5: continue                 # give them time to see it
+		var p := s.nav.along(s.ahead, s.s, d)
+		var hop: int = p.hop; var at: float = p.s
+		var w := s.nav.width(hop)
+		if w < 12.0 or at < s.nav.cut[hop] + 16.0 or at > s.nav.length(hop) - s.nav.cut[hop ^ 1] - 16.0: continue
+		if s.nav.dir_at(hop, at - 14.0).dot(s.nav.dir_at(hop, at + 14.0)) < 0.985: continue
+		if absf(s.nav.dir_at(hop, at).y) > 0.1 or not boss.hidden(p.pos) or boss.taken(p.pos, 13.0): continue
+		_set_block(s, hop, at, w)
+		return true
+	return false
+
+
+func _set_block(s: Suspect, hop: int, at: float, w: float) -> void:
+	var lv := Heat.level
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	var walk: float = RoadNet.KINDS.get(s.nav.graph.edges[hop >> 1].kind, {walk = 2.0}).walk
+	var plan := Roadblock.layout(w * 0.5 + walk, w * 0.5, lv - 1, [5.4, 5.4, 5.4, 5.2, 4.7, 4.3][lv], rng.randf() < [0.0, 0.0, 0.0, 0.5, 0.65, 0.75][lv], rng)
+	var dir := s.nav.dir_at(hop, at)
+	# -Z looks back at whoever is coming, x runs left to right from the block's own point of view.
+	var t := Transform3D(Basis.looking_at(-dir), s.nav.at(hop, at))
+	var parked: Array[Hunter] = []
+	for i in plan.cars.size():
+		var u: float = plan.cars[i]
+		var turn := PI * 0.5 * (1.0 if i & 1 else -1.0) + rng.randf_range(-0.2, 0.2)
+		var x := t * Transform3D(Basis(Vector3.UP, turn), Vector3(u, 0.3, rng.randf_range(-0.4, 0.4)))
+		if boss.taken(x.origin, 3.0): continue
+		var h := spawn(&"bastion" if lv >= 5 and i == 0 else &"cruiser", s.island, s.nav, hop, at, 0.0, x)
+		h.start(Hunter.Job.PARKED)
+		parked.append(h)
+	_numbers += 1; stats.blocks += 1
+	blocks.append({units = parked, t = t, left = 26.0, who = s})
+	Heat.to_all(&"block", [{id = _numbers, t = t, plan = plan, life = 45.0}])
+	boss.chatter.say(&"block", s, {hop = hop, spikes = plan.strip != Vector2.ZERO})
+
+
+# ------------------------------------------------------------------ EMP (heat 4+)
+## One unit at a time, called out on the radio before it fires, so there is time to get out of range.
+func _emp(dt: float) -> void:
+	if Heat.level < 4 or Heat.state != Heat.State.PURSUIT:
+		_emp_unit = null
+		return
+	if _emp_unit:
+		_emp_in -= dt
+		var t := _emp_unit.target
+		if not _emp_unit.alive() or t == null: _emp_unit = null
+		elif _emp_in <= 0.0:
+			if _emp_unit.car.global_position.distance_to(t.car.global_position) < CarGadgets.EMP_RADIUS - 3.0:
+				_emp_unit.fire_gadget()
+				_emp_t = 34.0 if Heat.level == 4 else 24.0
+			else: _emp_t = 6.0
+			_emp_unit = null
+		return
+	_emp_t -= dt
+	if _emp_t > 0.0: return
+	for h in units:
+		if h.alive() and h.target and h.job == Hunter.Job.HUNT and h.sees and h.dist < 26.0 and StringName(h.car.build.get("gadget", &"none")) == &"emp" and Car.now() > h.car.gadget_ready_at:
+			_emp_unit = h; _emp_in = 1.7
+			boss.chatter.say(&"emp", h.target)
+			return
+
+
+# ------------------------------------------------------------------ Tumbledown: no law, other problems
+## Two or three of Rook's people take an interest in a lone car every so often, chase it for a while, and lose interest.
+func _gang(dt: float, now: float) -> void:
+	var prey: Suspect = null
+	for s in suspects:
+		if s.lawless: prey = s
+	var pack := count(true)
+	if prey == null or boss.quiet:
+		_gang_t = maxf(_gang_t, 20.0)
+		_gang_left = 0.0
+	elif pack == 0:
+		_gang_t -= dt
+		if _gang_t <= 0.0 and prey.speed > 8.0:
+			_gang_t = 3.0
+			if _ambush(prey): _gang_t = randf_range(45.0, 80.0); _gang_left = randf_range(40.0, 60.0)
+	_gang_left -= dt
+	for h in units:
+		if not h.gang or not h.alive() or h.job != Hunter.Job.HUNT: continue
+		if h.target == null or not h.target in suspects or _gang_left <= 0.0 or now - h.target.seen_at > 9.0 and now - h.born > 14.0:
+			h.target = null
+			h.start(Hunter.Job.LEAVE)
+			_gang_left = minf(_gang_left, 6.0)
+
+
+func _ambush(s: Suspect) -> bool:
+	var v := boss.viewer_of(s.peer)
+	if v == null: return false
+	var made := 0
+	for i in 2 + int(randf() < 0.5):
+		var spot := boss.find_spot(v, 100.0, 260.0, 14.0, 10, 0.8)
+		if spot.is_empty(): continue
+		var b := Db.default_car_build([&"ronin", &"magnate", &"stray"][randi() % 3])
+		b.paint = [Color("26301a"), Color("3a2419"), Color("1c1c20")][randi() % 3]; b.paint2 = Color("b6ff3d"); b.neon = Color("b6ff3d"); b.finish = &"matte"; b.decal = &"tribal"
+		b.kit = {front = randi() % 3, rear = randi() % 3, skirt = randi() % 3, hood = randi() % 3, spoiler = randi() % 4}
+		var h := _make(b, s.nav, spot.hop, spot.s, 14.0, Tuning.FACTION_PIRATE, "Undertow runner")
+		h.gang = true; h.target = s
+		h.role = [Hunter.Role.CHASER, Hunter.Role.FLANKER, Hunter.Role.BLOCKER][i]
+		h.start(Hunter.Job.HUNT)
+		made += 1
+	if made > 0:
+		s.seen_at = boss.time
+		boss.chatter.say(&"ambush", s)
+	return made > 0
 
 
 func clear() -> void:

@@ -86,17 +86,25 @@ func wander(start: Dictionary = {}) -> void:
 
 
 ## Returns the driving distance, or INF if there is no road.
-func go(to: Vector3, end_speed: float = 0.0, heading: Vector3 = Vector3.ZERO) -> float:
-	return go_to(nav.locate(to, heading if heading != Vector3.ZERO else to - car.global_position), end_speed)
+func go(to: Vector3, end_speed: float = 0.0, facing: Vector3 = Vector3.ZERO) -> float:
+	return go_to(nav.locate(to, facing if facing != Vector3.ZERO else to - car.global_position), end_speed)
 
 
 func go_to(goal: Dictionary, end_speed: float = 0.0) -> float:
+	var r := nav.route(nav.locate(car.global_position, heading()), goal, 40.0 + car.linear_velocity.length() * 1.5)
 	mode = Mode.GO; _end_speed = end_speed
-	var v := car.linear_velocity
-	var r := nav.route(nav.locate(car.global_position, v if v.length_squared() > 16.0 else -car.global_basis.z), goal, 40.0 + v.length() * 1.5)
 	if r.is_empty(): return INF
 	_begin(r.hops, r.s0, r.s1)
 	return r.length
+
+
+## Which way we count as going. Halfway through turning round it is the way we are turning to, or every new plan would
+## send us back again.
+func heading() -> Vector3:
+	var v := car.linear_velocity
+	if v.length_squared() > 80.0: return v
+	if mode == Mode.GO and pts.size() > 2 and seg < pts.size() - 2: return pts[seg + 2] - pts[seg + 1]
+	return v if v.length_squared() > 16.0 else -car.global_basis.z
 
 
 ## A route worked out elsewhere: hops driven in order from s0 into the first to s1 into the last.
@@ -263,9 +271,10 @@ func tick(dt: float) -> void:
 		if mode == Mode.WANDER: _extend()
 		_look(pos, maxf(vf, 0.0), Vector3(dx, 0, dz), s)
 		n = pts.size(); p = pts[seg]; q = pts[seg + 1]
-		if absf(off_line) > 13.0 + absf(dodge): _far_t += _think
+		# Knocked off our line, or spun round with nowhere in particular to be: carry on from here instead.
+		if absf(off_line) > 13.0 + absf(dodge) or mode == Mode.WANDER and fwd.x * dx + fwd.z * dz < -0.35: _far_t += _think
 		else: _far_t = 0.0
-		if _far_t > 1.2: _far_t = 0.0; _rejoin()
+		if _far_t > 0.9: _far_t = 0.0; _rejoin()
 		_think = 0.0
 	# --- the point to steer at
 	var look := clampf(3.5 + vf * 0.4, 5.5, 26.0) + s
@@ -282,6 +291,10 @@ func tick(dt: float) -> void:
 		aim.x += -(a1.z - a0.z) / gap * dodge; aim.z += (a1.x - a0.x) / gap * dodge
 	var cap := minf(lerpf(caps[seg], caps[seg + 1], clampf((s + vf * 0.15) / l, 0.0, 1.0)), minf(cruise, limit))
 	steer_at(aim, minf(cap, hold), dt)
+	# People in a hurry do not sit behind an obstacle for long: they back off and try another way.
+	if not polite and hold < 2.5 and cap > 4.0 and absf(vf) < 0.9 and not c.disabled():
+		stuck_for += dt
+		if stuck_for > 1.0: _start_reverse(-1.0 if _tries & 1 else 1.0)
 
 
 ## Steer at a point and hold a speed, nothing else. For going at something instead of along the road.
@@ -324,7 +337,7 @@ func steer_at(aim: Vector3, want: float, dt: float) -> void:
 		stuck_for += dt
 		if stuck_for > 1.2: _start_reverse(x)
 	else:
-		stuck_for = maxf(stuck_for - dt * 2.0, 0.0)
+		if want > 2.5 or polite: stuck_for = maxf(stuck_for - dt * 2.0, 0.0)
 		if _tries > 0 and _freed_at.distance_squared_to(c.global_position) > 500.0: _tries = 0
 
 

@@ -36,11 +36,13 @@ var quiet := false
 var traffic: Traffic
 var pursuit: Pursuit
 var chatter: Chatter
+var convoys: Array[Convoy] = []
 var time := 0.0               ## s of simulation, so everything here also works at other time scales
 var cost_ms := 0.0            ## smoothed cost of one tick of everything in here
 var _peers := {}              ## peer -> Viewer
 var _scan := 0.0
 var _focus := 0
+var _talk := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
@@ -57,6 +59,7 @@ func _ready() -> void:
 	traffic = Traffic.new(self)
 	pursuit = Pursuit.new(self)
 	chatter = Chatter.new(self)
+	add_child(Hideouts.new())
 
 
 func _physics_process(dt: float) -> void:
@@ -70,7 +73,13 @@ func _physics_process(dt: float) -> void:
 	for v in viewers:
 		if is_instance_valid(v.body): _follow(v)
 	pursuit.tick(dt)
+	_talk += dt
+	if _talk >= 0.2:
+		chatter.tick(_talk); _talk = 0.0
 	traffic.tick(dt)
+	for i in range(convoys.size() - 1, -1, -1):
+		convoys[i].tick(dt)
+		if convoys[i].tidy(): convoys.remove_at(i)
 	cost_ms = lerpf(cost_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
 
@@ -82,6 +91,27 @@ func set_quiet(on: bool) -> void:
 
 func alarm(pos: Vector3, amount: float = 1.0) -> void:
 	Heat.add(amount, &"alarm", pos)
+
+
+## Host, for every crime wherever it was reported from (see Heat.add).
+func on_crime(reason: StringName, pos: Vector3) -> void:
+	if reason in [&"alarm", &"truck"] and Heat.level > 0: chatter.crime(reason, null, pos)
+	elif reason == &"hit_and_run" and Heat.level > 0 and Heat.state != Heat.State.PURSUIT: chatter.crime(reason, chatter._lead(), pos)
+
+
+## Host only. A bullion truck drives from -> to with an escort; see Convoy for opts. Returns its entity id, 0 if there is no road.
+## Give it up with recall_truck().
+func spawn_truck(island_id: StringName, from: Vector3, to: Vector3, opts: Dictionary = {}) -> int:
+	if not Net.is_host() or Game.world.island(island_id) == null: return 0
+	var c := Convoy.new(self, island_id, from, to, opts)
+	convoys.append(c)
+	return c.id
+
+
+## Host only: the mission is over, drive off and disappear.
+func recall_truck(id: int) -> void:
+	for c in convoys:
+		if c.id == id and not c.over: c._finish()
 
 
 ## A minor crime somebody noticed. Stricter islands take it more seriously.
@@ -213,11 +243,17 @@ func set_lod(c: Car, d: float, full: float) -> void:
 func on_net(what: StringName, args: Array) -> void:
 	match what:
 		&"dark": _on_dark(args)
+		&"block":
+			if Game.world and Game.world.fx_root: Game.world.fx_root.add_child(Roadblock.build(args[0]))
+		&"say": Radio.say(StringName(args[0]), args[1], StringName(args[2]), args[3], StringName(args[4]), args[5])
 
 
 func on_ask(peer: int, what: StringName, _args: Array) -> void:
 	match what:
 		&"hide": pursuit.go_dark(peer)
+		&"spiked":
+			pursuit.stats.spiked += 1
+			chatter.say(&"spiked", pursuit._by_peer.get(peer))
 
 
 func _on_dark(args: Array) -> void:

@@ -15,10 +15,20 @@ var shot_t := 0.0
 var moves := {}
 var cost := 0.0
 var log_t := 0.0
+var lines := 0
 
 
 func _ready() -> void:
 	seed(int(Dev.opt("seed", "1")))
+	if Dev.has("car"): # e.g. --car=ronin --stage=2
+		var b := Db.default_car_build(StringName(Dev.opt("car")))
+		for k: String in b.upgrades: b.upgrades[k] = int(Dev.opt("stage", "0"))
+		Profile.data.cars[StringName(Dev.opt("car"))] = b
+		Profile.data.active_car = StringName(Dev.opt("car"))
+		Events.loadout_changed.emit()
+	Events.radio_started.connect(func(l: Dictionary) -> void:
+		lines += 1
+		if Dev.has("verbose") or Dev.has("radio"): print("  %5.1f %s: %s" % [chase, l.who, l.text]))
 	Events.busted.connect(func() -> void: busts += 1)
 	Events.pursuit_state_changed.connect(func(s: int) -> void:
 		if s == Heat.State.COOLDOWN: searches += 1
@@ -64,7 +74,9 @@ func _physics_process(dt: float) -> void:
 			moves[Hunter.Move.keys()[h.move] if h.job == Hunter.Job.HUNT else Hunter.Job.keys()[h.job]] = int(moves.get(Hunter.Move.keys()[h.move] if h.job == Hunter.Job.HUNT else Hunter.Job.keys()[h.job], 0)) + 1
 			if h.job == Hunter.Job.HUNT and h.car.linear_velocity.length() < 2.0 and me.speed() > 10.0: police_slow += 1
 			var w := h.drive.nav.locate(h.car.global_position, Vector3.FORWARD, 60.0)
-			if w.is_empty() or float(w.dist) > h.drive.nav.width(w.hop) * 0.5 + 5.0: police_off += 1
+			if w.is_empty() or float(w.dist) > h.drive.nav.width(w.hop) * 0.5 + 5.0:
+				police_off += 1
+				if Dev.has("verbose") and int(chase * 60.0) % 60 == 0: print("        off road %s at %s job %s/%s role %d v %.1f road dist %.1f dy %.1f tries %d lost %s fwd %s" % [h.car.display_name, h.car.global_position.round(), Hunter.Job.keys()[h.job], Hunter.Move.keys()[h.move], h.role, h.car.linear_velocity.length(), w.get("dist", 99.0), h.car.global_position.y - (w.pos.y if w.has("pos") else me.global_position.y), h.drive._tries, h.drive.lost, h.car.input.throttle])
 	unit_max = maxi(unit_max, d.pursuit.count())
 	if near < INF: near_sum += near * dt; near_n += 1
 	if near < 25.0: close_s += dt
@@ -72,6 +84,10 @@ func _physics_process(dt: float) -> void:
 	if Dev.has("verbose") and log_t > 3.0:
 		log_t = 0.0
 		print("  %5.1f v %4.1f near %5.1f lv %d+%.2f st %d ev %.2f bust %.2f units %s" % [chase, me.speed(), near, Heat.level, Heat.progress, Heat.state, Heat.evade, Heat.bust, d.pursuit.units.map(func(h: Hunter) -> String: return "%s:%s:%d@%d" % [Hunter.Role.keys()[h.role].left(2), (Hunter.Move.keys()[h.move] if h.job == Hunter.Job.HUNT else Hunter.Job.keys()[h.job]), int(h.dist), int(h.car.linear_velocity.length())])])
+		for h in d.pursuit.units:
+			if h.alive() and h.job == Hunter.Job.HUNT and h.car.linear_velocity.length() < 2.0 and h.dist > 20.0:
+				var r := h.drive
+				print("        stalled %s at %s age %.0f mode %d seg %d/%d cap %.0f hold %.1f limit %.0f by %s off %.1f tries %d stuck %.1f rev %s in %.1f/%.1f gnd %d up %.1f dis %s" % [h.car.display_name, h.car.global_position.round(), d.time - h.born, r.mode, r.seg, r.pts.size(), r.caps[r.seg] if r.seg < r.caps.size() else -1.0, r.hold, r.limit, r.blocked_by.display_name if is_instance_valid(r.blocked_by) else "-", r.off_line, r._tries, r.stuck_for, r.backing_out(), h.car.input.throttle, h.car.input.brake, h.car.grounded, h.car.global_basis.y.y, h.car.disabled()])
 	if Dev.has("shoot"):
 		shot_t += dt
 		if shot_t > float(Dev.opt("shoot")): shot_t = 0.0; Dev.shot("%05.1f" % chase)
@@ -83,7 +99,7 @@ func _done() -> void:
 	var want := Dev.opt("until", "clear")
 	var ok := cleared >= 0.0 and busts == 0 if want == "clear" else busts > 0
 	var n := maxf(police_n, 1.0)
-	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
+	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, blocks %d, spiked %d, radio %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
 		Dev.opt("heat", "2"), Dev.opt("seed", "1"), "BUSTED" if busts > 0 else "clear" if cleared >= 0.0 else "still going", chase, level_max, searches, speed_sum / maxf(chase, 0.1), top,
-		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits,
+		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits, GroundDirector.instance.pursuit.stats.blocks, GroundDirector.instance.pursuit.stats.spiked, lines,
 		100.0 * police_off / n, 100.0 * police_slow / n, 100.0 * (Game.player.car.armor_ratio() if Game.player.car else 0.0), cost, moves])
