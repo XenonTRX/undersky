@@ -134,6 +134,7 @@ func _physics_process(dt: float) -> void:
 	if Game.world == null or not Net.is_host(): return
 	_tick += dt
 	if _tick < 0.1: return
+	if airborne: _ask_the_lancers()
 	step(_tick)
 	_tick = 0.0
 	_sent += 0.1
@@ -141,6 +142,14 @@ func _physics_process(dt: float) -> void:
 		_sent = 0.0
 		airborne = level > 0 and _nobody_on_the_ground()
 		_sync_bars.rpc(progress, evade, last_seen, airborne)
+
+
+## In the air LawWing decides when they have lost us, and clears the Heat itself. As long as it has contact we are not being forgotten.
+func _ask_the_lancers() -> void:
+	var sky := AirDirector.instance
+	if not is_instance_valid(sky) or sky.law == null or not sky.law.active or not sky.law.contact: return
+	var flying := air_targets()
+	if not flying.is_empty(): sight(flying[0].global_position)
 
 
 func step(dt: float) -> void:

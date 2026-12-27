@@ -3,6 +3,7 @@ extends Node
 ## --do=truck    a bullion truck with an escort makes its delivery          --do=ram   the crew rams it until it spills
 ## --do=hide     lose them, hold still in a hideout, be forgotten sooner    --do=block a roadblock with spikes is set and driven through
 ## --do=emp      a heat 4 unit announces and fires its EMP                  --do=gang  road pirates come, chase, and give up
+## --do=lancers  the same with the real Lancers deciding when they have lost us
 ## --do=air      wanted, load up and take off: the level goes with us
 
 var what := Dev.opt("do", "truck")
@@ -33,7 +34,7 @@ func _physics_process(dt: float) -> void:
 	ground = GroundDirector.instance
 	if t < 3.0 or ground == null: return
 	if t > float(Dev.opt("secs", "110")): return _end(false, "ran out of time at step %d" % step)
-	if me == null and what != "air": return
+	if me == null and not what in ["air", "lancers"]: return
 	if isl == null: isl = Game.world.island(Db.island_at(me.global_position))
 	call(StringName("_" + what), dt, me)
 	if drive and what != "ram" and is_instance_valid(drive.car): drive.tick(dt)
@@ -187,6 +188,33 @@ func _gang(_dt: float, me: Car) -> void:
 		if h.gang and h.alive(): got.near = minf(got.get("near", INF), h.car.global_position.distance_to(me.global_position))
 	if step == 2 and pack == 0:
 		_end(Heat.level == 0 and not got.has("busted"), "%d runners for %.0f s, came within %.0f m, armour lost %.0f%%" % [got.most, t - mark, got.near, 100.0 * (float(got.armor) - me.armor_ratio())])
+
+
+## The real thing: nobody reports sightings but the Lancers themselves. They must keep the pursuit alive for as long as they have us, and
+## let go once we are far away.
+func _lancers(_dt: float, me: Car) -> void:
+	var law := AirDirector.instance.law if AirDirector.instance else null
+	var s := Game.player.ship
+	match step:
+		0:
+			Heat.add(2.4, &"test", me.global_position); step = 1; mark = t
+		1:
+			if t - mark < 1.0: return
+			Game.player.load_up(); step = 2; mark = t
+		2:
+			if t - mark < 0.5: return
+			Game.player.launch(); step = 3; mark = t
+		3:
+			if s: s.hull = maxf(s.hull, 100.0); s.input.throttle = 0.3
+			if law.contact: got.with = float(got.get("with", 0.0)) + _dt
+			if Heat.level == 0: return _end(false, "Heat ran out after %.0f s in the air, %.0f s of them with Lancers in contact" % [t - mark, got.get("with", 0.0)])
+			if t - mark > 50.0:
+				if float(got.get("with", 0.0)) < 20.0: return _end(false, "the Lancers had contact for only %.0f s" % got.get("with", 0.0))
+				s.global_position += Vector3(0, 400, 0) + s.global_position.direction_to(Vector3(9000, 300, 9000)) * 6000.0
+				step = 4; mark = t
+		4:
+			if s: s.hull = maxf(s.hull, 100.0)
+			if Heat.level == 0: _end(true, "Lancers held the pursuit for %.0f s in contact, let go %.0f s after we were gone" % [got.with, t - mark])
 
 
 func _air(_dt: float, me: Car) -> void:
