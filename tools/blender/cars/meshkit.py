@@ -340,11 +340,38 @@ class Mesh:
         return out
 
     def trim(self, amount, sel=None, keep=None, tags=None):
-        """Pulls the boundary of the selection inward along the surface, opening a gap."""
+        """Pulls the boundary of the selection inward along the surface, opening a gap. Vertices just inside it
+        are nudged ahead of the moving edge, or the sheet would fold over itself."""
+        segs, moved = [], {}
         for chain, closed in self.chains(sel, keep, tags):
             fr = self.frames(chain, closed, sel)
+            k = len(chain)
             for i, (_, o) in zip(chain, fr):
-                self.P[i] = self.P[i] - o * amount
+                moved[i] = o
+            for c in range(k if closed else k - 1):
+                segs.append((self.P[chain[c]].copy(), self.P[chain[(c + 1) % k]].copy(), fr[c][1], fr[(c + 1) % k][1]))
+        reach = amount * 3
+        ring = {i for f in self.F.values() if (sel is None or sel(f)) and any(v in moved for v in f.v) for i in f.v}
+        ring = {i for f in self.F.values() if (sel is None or sel(f)) and any(v in ring for v in f.v) for i in f.v} - set(moved)
+        push = {}
+        for i in ring:
+            p, best = self.P[i], None
+            for a, b, oa, ob in segs:
+                if min(abs(a.x - p.x), abs(b.x - p.x)) > 0.12 or min(abs(a.y - p.y), abs(b.y - p.y)) > 0.12:
+                    continue
+                ab = b - a
+                t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
+                d = (a + ab * t - p).length
+                if d < reach and (best is None or d < best[0]):
+                    best = (d, oa.lerp(ob, t))
+            if best:
+                push[i] = best[1] * amount * (1 - best[0] / reach)
+        for i, o in moved.items():
+            self.P[i] = self.P[i] - o * amount
+        for i, d in push.items():
+            if abs(self.P[i].x) < EPS:
+                d.x = 0
+            self.P[i] = self.P[i] - d
         return self
 
     def rim(self, profile, sel=None, keep=None, m="Trim", t="rim", into=None):
@@ -397,7 +424,7 @@ class Mesh:
                 self.P[i] = self.P[i] + n.normalized() * (d(self.P[i]) if callable(d) else d)
         return self
 
-    def move(self, fn, sel=None, fix_normals=True, angle=40):
+    def move(self, fn, sel=None, fix_normals=True, angle=85):
         """P += fn(P). Normals are corrected by the change in geometric normal, so untouched borders still match."""
         ids = None
         if sel:
