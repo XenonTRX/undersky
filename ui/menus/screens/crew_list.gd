@@ -15,7 +15,7 @@ func _ready() -> void:
 func _draw() -> void:
 	var ids: Array = Net.roster.keys()
 	ids.sort()
-	for i in Tuning.MAX_PLAYERS:
+	for i in Tuning.MAX_PLAYERS if Net.online else ids.size() + 1:
 		var r := Rect2(0, i * ROW, size.x, ROW - 8)
 		var here := i < ids.size()
 		MenuKit.slab(self, r, MenuKit.SLAB if here else Color(MenuKit.SLAB, 0.35))

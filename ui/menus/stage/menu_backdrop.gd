@@ -28,7 +28,7 @@ func _ready() -> void:
 		top = maxf(top, (mi.transform * mi.get_aabb()).end.y)
 	ModelLib.set_material(pad, "Neon", CarLook.glow(UiKit.HOT, 4.0))
 	var wet := StandardMaterial3D.new()
-	wet.albedo_color = Color(0.10, 0.09, 0.13); wet.roughness = 0.34; wet.metallic = 0.1; wet.metallic_specular = 0.45
+	wet.albedo_color = Color(0.10, 0.09, 0.13); wet.roughness = 0.42; wet.metallic = 0.0; wet.metallic_specular = 0.20   # the sun is low and straight ahead
 	ModelLib.set_material(pad, "Wall", wet)
 	ModelLib.set_material(pad, "LampGlow", CarLook.glow(Color("ffc98a"), 4.0))
 	ship = ShowShip.new()

@@ -88,7 +88,7 @@ func shot_for(n: StringName) -> Dictionary:
 	if String(n).begins_with("gun_") or String(n).begins_with("missile_"):
 		var at := ship.marker(String(n).get_slice("_", 0) + "_", int(String(n).get_slice("_", 1)))
 		return {yaw = 180.0 - signf(at.x) * 24.0, pitch = 3.0, dist = l * 0.42 + 2.2, look = at, spin = false}
-	return {yaw = 146.0, pitch = 7.0, dist = l * 1.62, look = mid, spin = true}
+	return {yaw = 146.0, pitch = 7.0, dist = l * 1.95, look = mid, spin = true}
 
 
 func items_for(id: StringName) -> Array[ShopItem]:

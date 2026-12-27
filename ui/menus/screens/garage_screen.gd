@@ -3,7 +3,7 @@ extends ShopScreen
 ## Bram's garage: cars, body, paint, performance.
 
 const SHOTS := {
-	&"cars": {yaw = 147.0, pitch = 5.5, dist = 7.4, look = Vector3(0, 0.55, 0), spin = true},
+	&"cars": {yaw = 147.0, pitch = 5.5, dist = 8.0, look = Vector3(0, 0.55, 0), spin = true},
 	&"front": {yaw = 158.0, pitch = 5.0, dist = 5.0, look = Vector3(0, 0.45, -1.2), spin = false},
 	&"rear": {yaw = 24.0, pitch = 6.0, dist = 5.0, look = Vector3(0, 0.52, 1.2), spin = false},
 	&"skirt": {yaw = 112.0, pitch = 3.0, dist = 5.6, look = Vector3(0, 0.40, 0), spin = false},
@@ -13,7 +13,7 @@ const SHOTS := {
 	&"paint": {yaw = 140.0, pitch = 9.0, dist = 7.0, look = Vector3(0, 0.55, 0), spin = true},
 	&"decal": {yaw = 122.0, pitch = 11.0, dist = 6.6, look = Vector3(0, 0.55, 0), spin = false},
 	&"neon": {yaw = 128.0, pitch = 4.0, dist = 7.2, look = Vector3(0, 0.45, 0), spin = true},
-	&"glass": {yaw = 130.0, pitch = 12.0, dist = 5.2, look = Vector3(0, 0.95, 0.1), spin = false},
+	&"glass": {yaw = 130.0, pitch = 11.0, dist = 6.0, look = Vector3(0, 0.62, 0.1), spin = false},
 	&"tune": {yaw = 140.0, pitch = 6.0, dist = 7.0, look = Vector3(0, 0.5, 0), spin = false},
 	&"exhaust": {yaw = 20.0, pitch = 3.0, dist = 4.0, look = Vector3(0, 0.35, 1.6), spin = false},
 	&"gadget": {yaw = 38.0, pitch = 8.0, dist = 6.4, look = Vector3(0, 0.5, 0.4), spin = false},

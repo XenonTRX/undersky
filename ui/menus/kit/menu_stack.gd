@@ -100,7 +100,7 @@ func toast(text: String, kind: StringName = &"info") -> void:
 	t.text = text
 	t.color = {&"good": UiKit.GOOD, &"bad": UiKit.BAD, &"money": UiKit.GOLD}.get(kind, UiKit.COLD)
 	_toasts.add_child(t)
-	while _toasts.get_child_count() > 3:
+	while _toasts.get_child_count() > 2:
 		var old := _toasts.get_child(0)
 		_toasts.remove_child(old); old.queue_free()
 

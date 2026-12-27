@@ -141,6 +141,7 @@ func _draw_row(f: float) -> void:
 		MenuKit.glow_line(self, Vector2(r.position.x + r.size.y * MenuKit.LEAN, r.position.y), Vector2(r.position.x, r.end.y), UiKit.COLD, 3.0)
 	var x := 24.0 + 6.0 * f
 	if swatch.a > 0.0:
+		MenuKit.slab(self, Rect2(x - 6, h * 0.5 - 13, 38, 26), Color(0.02, 0.012, 0.04))   # or it drowns in a lit row
 		MenuKit.slab(self, Rect2(x - 4, h * 0.5 - 11, 34, 22), swatch)
 		x += 42.0
 	var dim := locked and f < 0.5
@@ -170,4 +171,4 @@ func _draw_action(f: float) -> void:
 	MenuKit.edge(self, MenuKit.lean_poly(r), Color(base.lerp(Color.WHITE, 0.6 * f), 0.95), 2.0)
 	if _hit > 0.0:
 		MenuKit.slab(self, r, Color(1, 1, 1, 0.5 * _hit))
-	MenuKit.text(self, Vector2(0, MenuKit.mid(h, 24)), text.to_upper(), 24, UiKit.TEXT if not locked or f > 0.5 else UiKit.DIM, &"title", size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	MenuKit.text(self, Vector2(0, MenuKit.mid(h, 24)), text.to_upper(), 24, UiKit.DIM if locked and f <= 0.5 else UiKit.TEXT.lerp(UiKit.INK, f if base.get_luminance() > 0.55 else 0.0), &"title", size.x, HORIZONTAL_ALIGNMENT_CENTER)

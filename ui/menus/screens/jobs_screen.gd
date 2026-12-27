@@ -17,6 +17,7 @@ var _island: StringName
 var _blink := 2.5
 var _t := 0.0
 var _happy := 0.0
+var _faces := {}                         ## path -> Texture2D. Drawing does not keep a texture alive, so this does
 
 
 func _init() -> void:
@@ -120,6 +121,7 @@ func _show(m: Dictionary) -> void:
 	_go.locked = not mine and not Missions.active.is_empty()
 	_go.queue_redraw()
 	_card.queue_redraw()
+	refresh_hints()
 
 
 func act() -> void:
@@ -150,6 +152,11 @@ func _process(delta: float) -> void:
 	_card.queue_redraw()
 
 
+func _face(path: String) -> Texture2D:
+	if not _faces.has(path): _faces[path] = load(path) if ResourceLoader.exists(path) else null
+	return _faces[path]
+
+
 ## [text, small text] for how far away it is.
 func distance(m: Dictionary) -> Array:
 	if String(m.get("distance_text", "")) != "": return [m.distance_text, ""]
@@ -176,7 +183,7 @@ func _draw_card() -> void:
 	var frame := "happy" if _happy > 0.0 else ("blink" if _blink < 0.0 else "idle")
 	var tex: Texture2D = null
 	for f: String in [frame, "idle"]:
-		if tex == null and ResourceLoader.exists(PORTRAIT % [who, f]): tex = load(PORTRAIT % [who, f])
+		if tex == null: tex = _face(PORTRAIT % [who, f])
 	if tex:
 		var bob := Vector2(0, sin(_t * 1.3) * 2.0)
 		var uv := PackedVector2Array()
@@ -206,4 +213,6 @@ func _draw_card() -> void:
 	MenuKit.text(_card, Vector2(1220, 764), UiKit.money(int(job.get("payout", 0))), 34, UiKit.GOLD, &"mono")
 
 
-func hints() -> Array: return [["Up Down", "Choose", Callable()], ["Enter", "Take it", Callable()], ["Esc", "Back", go_back]]
+func hints() -> Array:
+	if job.is_empty(): return [["Esc", "Back", go_back]]
+	return [["Up Down", "Choose", Callable()], ["Enter", _go.text, Callable()], ["Esc", "Back", go_back]]

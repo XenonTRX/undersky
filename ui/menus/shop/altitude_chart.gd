@@ -56,7 +56,7 @@ func _draw() -> void:
 		if e > LO and e < HI: draw_dashed_line(Vector2(x0, _y(e)), Vector2(x1, _y(e)), Color(UiKit.GOLD, 0.5), 1.0, 7.0)
 	for a in range(-600, 601, 200):
 		draw_line(Vector2(x0 - 8, _y(a)), Vector2(x1, _y(a)), Color(1, 1, 1, 0.07), 1.0)
-		MenuKit.text(self, Vector2(14, _y(a) + 6), "%+d m" % a, 15, UiKit.DIM, &"mono", 72, HORIZONTAL_ALIGNMENT_RIGHT)
+		MenuKit.text(self, Vector2(14, _y(a) + 6), MapMenu.metres(a), 15, UiKit.DIM, &"mono", 72, HORIZONTAL_ALIGNMENT_RIGHT)
 	MenuKit.glow_line(self, Vector2(x0, _y(_at)), Vector2(x1, _y(_at)), UiKit.GOOD, 2.0)
 	for id: StringName in PLACES:
 		var d: Dictionary = Db.ISLANDS[id]

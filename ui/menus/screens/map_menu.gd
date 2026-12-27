@@ -50,6 +50,9 @@ func build() -> void:
 	show_streets(driving and here() != &"")
 
 
+static func metres(y: float) -> String: return "%+d m" % int(y) if int(y) != 0 else "0 m"
+
+
 ## The island whose streets we can show.
 func here() -> StringName:
 	if Game.world == null: return &""
@@ -87,7 +90,7 @@ func _list_sky() -> void:
 	for id: StringName in ids:
 		var d: Dictionary = Db.ISLANDS[id]
 		var free: bool = absf(d.pos.y - stats.float_altitude) <= stats.float_band
-		_row({name = d.name, pos = d.pos, kind = &"island", id = id}, "%+d m%s" % [int(d.pos.y), ", floats free" if free else ""])
+		_row({name = d.name, pos = d.pos, kind = &"island", id = id}, "%s%s" % ["You are here, " if id == here() else "", metres(d.pos.y) + (", floats free" if free else "")])
 	_head("Danger clouds")
 	for id: StringName in Db.CLOUDS:
 		var d: Dictionary = Db.CLOUDS[id]

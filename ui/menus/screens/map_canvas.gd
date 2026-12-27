@@ -10,6 +10,7 @@ var tilt := 0.86                         ## radians from edge-on
 var zoom := 0.062                        ## pixels per metre
 var centre := Vector3.ZERO
 var lift := LIFT
+var pan := Vector2.ZERO                  ## screen offset that centres what is drawn, set by _fit()
 var _drag := false
 var _moved := 0.0
 var _t := 0.0
@@ -20,6 +21,7 @@ var _hits: Array = []                    ## [screen pos, radius, place]
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	resized.connect(func() -> void: frame(map.streets))
 
 
 func frame(streets: bool) -> void:
@@ -27,25 +29,41 @@ func frame(streets: bool) -> void:
 	if streets:
 		var d: Dictionary = Db.ISLANDS[map.here()]
 		centre = d.pos; lift = 1.0; tilt = 1.05
-		zoom = r.size.y / (float(d.radius) * 2.05)
+		_fit([[d.pos, float(d.radius)]], Vector2(10, 14))
 	else:
-		centre = Vector3(700, 0, 300); lift = LIFT; tilt = 0.86
-		zoom = minf(r.size.x / 14600.0, r.size.y / 11200.0)
+		centre = Vector3.ZERO; lift = LIFT; tilt = 0.86
+		var all := []
+		for i: Dictionary in Db.ISLANDS.values() + Db.CLOUDS.values(): all.append([i.pos, float(i.radius)])
+		_fit(all, Vector2(24, 80))        # room for the names above
 	queue_redraw()
 
 
+## Zooms and pans so that every [position, radius] is inside the room, at whatever turn and tilt we have.
+func _fit(what: Array, margin: Vector2) -> void:
+	var room := _room().grow_individual(-margin.x, -margin.y, -margin.x, -10)
+	zoom = 1.0; pan = Vector2.ZERO
+	var o := _room().get_center()
+	var box := Rect2()
+	for i in what.size():
+		var e := Vector2(what[i][1], float(what[i][1]) * sin(tilt))
+		var b := Rect2(at(what[i][0]) - o - e, e * 2.0)
+		box = b if i == 0 else box.merge(b)
+	zoom = minf(room.size.x / box.size.x, room.size.y / box.size.y)
+	pan = room.get_center() - o - box.get_center() * zoom
+
+
 ## The part of the screen the list does not cover.
-func _room() -> Rect2: return Rect2(470, 84, maxf(size.x - 500, 100), maxf(size.y - 160, 100))
+func _room() -> Rect2: return Rect2(470, 70, maxf(size.x - 510, 100), maxf(size.y - 142, 100))
 
 
 func at(p: Vector3) -> Vector2:
 	var q := Vector2(p.x - centre.x, p.z - centre.z).rotated(turn) * zoom
-	return _room().get_center() + Vector2(q.x, q.y * sin(tilt) - (p.y - centre.y) * lift * zoom * cos(tilt))
+	return _room().get_center() + pan + Vector2(q.x, q.y * sin(tilt) - (p.y - centre.y) * lift * zoom * cos(tilt))
 
 
 ## Where a click lands on the plane at altitude y.
 func ground(s: Vector2, y: float) -> Vector3:
-	var q := s - _room().get_center()
+	var q := s - _room().get_center() - pan
 	q.y = (q.y + (y - centre.y) * lift * zoom * cos(tilt)) / sin(tilt)
 	q = (q / zoom).rotated(-turn)
 	return Vector3(q.x + centre.x, y, q.y + centre.z)
@@ -181,7 +199,7 @@ func _draw_island(id: StringName) -> void:
 		draw_polyline(rim, key.lerp(Color.WHITE, 0.4 if hot else 0.0), 2.0 if hot else 1.4, true)
 	var place := {name = d.name, pos = p, kind = &"island", id = id}
 	_hits.append([top, maxf(float(d.radius) * zoom, 26.0), place])
-	_label(top + Vector2(0, -float(d.radius) * zoom * sin(tilt) - 20.0), String(d.name), "%+d m" % int(p.y), key, hot, int(d.police))
+	_label(top + Vector2(0, -float(d.radius) * zoom * sin(tilt) - 20.0), String(d.name), MapMenu.metres(p.y), key, hot, int(d.police))
 
 
 func _draw_cloud(id: StringName) -> void:
@@ -244,6 +262,10 @@ func _draw_streets() -> void:
 	var d: Dictionary = Db.ISLANDS[id]
 	var isl := Game.world.island(id)
 	_cache(id)
+	for i in range(1, 5): _ring(d.pos + Vector3(0, -60, 0), float(d.radius) * (0.7 + i * 0.35), Color(d.key, 0.16 - i * 0.03), 1.0)
+	for a in 24:
+		var out := Vector3(cos(TAU * a / 24.0), 0, sin(TAU * a / 24.0)) * float(d.radius)
+		draw_line(at(d.pos + out * 1.12), at(d.pos + out * (1.22 if a % 6 else 1.34)), Color(d.key, 0.35), 1.0, true)
 	var xf := _plane(d.pos)
 	for c: PackedVector2Array in _coast[id]:
 		var rim := xf * c
