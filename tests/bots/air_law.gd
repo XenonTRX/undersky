@@ -131,7 +131,13 @@ func _physics_process(dt: float) -> void:
 			if d < 700.0 : pilot.detour_until = 0.0
 			var inside := 0
 			for id: int in sky.pilots:
-				if DangerClouds.cloud_at(sky.pilots[id].ship.global_position) != &"": inside += 1
+				var s := sky.pilots[id].ship as Ship
+				if DangerClouds.cloud_at(s.global_position) == &"": continue
+				inside += 1
+				if step % 40 == 0:
+					var f := sky.pilots[id] as FighterPilot
+					print("[in] %5.1f #%d %s %s v%d cruise %d, %.0f m from the heart, hull %.2f, heading in %.2f, wants in %.2f, prey %s" % [t, id, "hauler" if f == null else FighterPilot.Mode.keys()[f.mode], "" if f == null else AirSquad.Order.keys()[f.squad.order], s.speed(), s.cruise,
+						s.global_position.distance_to(c), s.hull_ratio(), s.velocity().normalized().dot(s.global_position.direction_to(c)), sky.pilots[id].want.dot(s.global_position.direction_to(c)), f != null and f.has_target()])
 			if inside > 0: step += 1
 			if Engine.get_physics_frames() % 300 == 0: _status(sky, me)
 			if most > 0 and Heat.level == 0: done(step < 60 and DangerClouds.cloud_at(p) != &"", "%d Lancers, gave up after %.0f s while we hid; %d ticks of theirs inside" % [most, t, step])

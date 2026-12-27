@@ -8,7 +8,7 @@ const CELL := 40.0
 const MARGIN := 26.0           ## m of air kept above roofs and below rock, on top of one cell sideways
 const ROCK_CELL := 400.0
 const ROCK_REACH := 260.0      ## a rock is listed in every cell this close to it
-const CLOUD_MARGIN := 1.02
+const CLOUD_MARGIN := 1.16        ## the haze starts a little outside the radius, and turning away takes room
 
 class Hull:
 	var id: StringName
