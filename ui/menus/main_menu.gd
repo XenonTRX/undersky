@@ -13,8 +13,7 @@ func _ready() -> void:
 	add_child(MenuBackdrop.new())
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var shade := ColorRect.new()        # keeps type readable over a bright horizon
-	var g := GradientTexture2D.new()
+	var g := GradientTexture2D.new()    # keeps type readable over a bright horizon
 	g.gradient = Gradient.new()
 	g.gradient.set_color(0, Color(0.05, 0.015, 0.09, 0.86)); g.gradient.set_color(1, Color(0.05, 0.015, 0.09, 0.0))
 	g.fill_to = Vector2(1, 0)

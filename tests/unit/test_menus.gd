@@ -82,3 +82,17 @@ func test_preview_cameras_not_smoothed() -> Array:
 			if c.is_physics_interpolated(): bad.append("%s: %s is smoothed" % [screen.get_script().get_global_name(), c.get_parent().name])
 		screen.free()
 	return bad
+
+
+## Whatever the title screen makes must go when it goes.
+func test_title_screen_leaves_nothing_behind() -> String:
+	var before := Node.get_orphan_node_ids()
+	var m := (load(Game.MENU) as PackedScene).instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.free()
+	await get_tree().process_frame
+	var left := []
+	for id in Node.get_orphan_node_ids():
+		if not id in before: left.append(instance_from_id(id).get_class())
+	return "" if left.is_empty() else "left behind: %s" % [left]
