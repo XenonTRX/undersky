@@ -3,9 +3,9 @@ extends Node3D
 ## One lightning strike. A hanging spark and a hair-thin leader show where it will land; after TELL seconds
 ## the bolt follows. Being anywhere else by then is enough.
 
-const TELL := 1.35
-const REACH := 40.0                 ## metres from the channel that still hurts
-const DAMAGE := 105.0
+const TELL := 1.5
+const REACH := 36.0                 ## metres from the channel that still hurts
+const DAMAGE := 230.0
 const AFTER := 0.55
 
 var cloud: StringName

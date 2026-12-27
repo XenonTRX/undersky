@@ -11,7 +11,7 @@ const STEP := 16.52                 ## metres between joints; LEV_LENGTH / 23 in
 const LURE_AT := Vector3(0, 34.2, -105.5)
 const BITE_AT := Vector3(0, -2, -48)
 const BITE_REACH := 40.0
-const BITE_DAMAGE := 340.0
+const BITE_DAMAGE := 430.0
 const TELL_TIME := 2.1
 const CHARGE_TIME := 3.4
 const CHARGE_SPEED := 215.0
@@ -109,9 +109,9 @@ func think(delta: float) -> void:
 		target_id = s.entity_id
 		d = s.global_position.distance_to(at)
 		var loud := CloudHazards.noise_of(s)
-		var hears := 170.0 + 620.0 * loud
+		var hears := 170.0 + 850.0 * loud
 		if d < hears:
-			alert = minf(alert + delta * (0.05 + 0.30 * loud) * (1.25 - d / hears), 1.0)
+			alert = minf(alert + delta * (0.04 + 0.42 * loud) * (1.25 - d / hears), 1.0)
 		else:
 			alert = maxf(alert - delta * 0.05, 0.0)
 	else:
@@ -149,7 +149,7 @@ func think(delta: float) -> void:
 				out = Vector3(out.x, 0, out.z).normalized() if out.length() > 1.0 else Vector3.RIGHT
 				var ring := 165.0 + 70.0 * sin(_life * 0.4)
 				goal = s.global_position + s.velocity() * 1.2 + out.rotated(Vector3.UP, 0.75 * _spin) * ring + Vector3.UP * sin(_life * 0.33) * 60.0
-				if _t > lerpf(12.0, 5.5, alert):
+				if _t > lerpf(12.0, 3.5, alert):
 					_go(S.TELL)
 		S.TELL:
 			turn = 75.0
@@ -175,9 +175,9 @@ func think(delta: float) -> void:
 			goal = heart + (at - heart).rotated(Vector3.UP, 0.9 * _spin).limit_length(float(c.radius) * 0.6)
 			if _t < 1.6:
 				goal = at + _dir * 300.0
-			if _t > 7.5:
+			if _t > lerpf(8.5, 4.5, alert):
 				alert *= 0.75
-				_go(S.STALK if alert > 0.35 and s else S.LURK)
+				_go(S.LURK if alert <= 0.35 or s == null else S.TELL if alert > 0.6 else S.STALK)
 		S.FLEE:
 			top = 150.0
 			turn = 45.0

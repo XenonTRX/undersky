@@ -1,12 +1,12 @@
 extends CreatureBody
-## Rust Veil drift mine. Wakes when a ship is near, leans towards it, blinks faster, goes off close by.
+## Rust Veil drift mine. Wakes to the noise of a ship, from further off the louder it is, leans towards it, blinks faster, goes off close by.
 ## Shooting it sets it off, which is the point.
 
-const WAKE := 280.0
+const WAKE := 320.0        ## m, for a ship on full burn; a creeping one gets to within a third of that
 const FUSE := 24.0
-const BLAST := 52.0
-const DAMAGE := 150.0
-const TOP := 21.0
+const BLAST := 58.0
+const DAMAGE := 180.0
+const TOP := 28.0
 
 var alarm := 0.0            ## 0 asleep .. 1 about to blow
 var _mat: ShaderMaterial
@@ -14,6 +14,7 @@ var _flare: MeshInstance3D
 var _spin := Vector3.UP
 var _t := 0.0
 var _armed_at := -1.0
+var _last_d := INF
 
 
 func _ready() -> void:
@@ -40,7 +41,7 @@ func _ready() -> void:
 
 
 func think(delta: float) -> void:
-	var near := prey(creature.global_position, WAKE)
+	var near := prey(creature.global_position, WAKE).filter(func(p: Array) -> bool: return p[1] < WAKE * (0.3 + CloudHazards.noise_of(p[0])))
 	var want := Vector3(sin(_t * 0.21), cos(_t * 0.17) * 0.5, sin(_t * 0.13 + 1.0)) * 2.0
 	if near.is_empty():
 		alarm = move_toward(alarm, 0.0, delta * 0.4)
@@ -48,9 +49,12 @@ func think(delta: float) -> void:
 		var s: Ship = near[0][0]
 		var d: float = near[0][1]
 		alarm = move_toward(alarm, clampf(1.15 - d / WAKE, 0.15, 1.0), delta * 1.5)
-		want = creature.global_position.direction_to(s.global_position + s.velocity() * 0.6) * TOP * alarm
+		want = creature.global_position.direction_to(s.global_position + s.velocity() * clampf(d / 110.0, 0.3, 2.5)) * TOP * alarm
 		if d < FUSE and _armed_at < 0.0:
 			_armed_at = _t + 0.35
+		if _armed_at > 0.0 and d > _last_d + 0.05: # going past: now or never
+			_armed_at = _t
+		_last_d = d
 	creature.motion = creature.motion.lerp(want, 1.0 - exp(-1.1 * delta))
 	creature.global_position += creature.motion * delta
 	if _armed_at > 0.0 and _t >= _armed_at:
@@ -59,6 +63,7 @@ func think(delta: float) -> void:
 
 func pose(delta: float) -> void:
 	_t += delta
+	if Engine.get_physics_frames() % 30 == 0: yield_to_ships()
 	rotate_object_local(_spin, delta * (0.25 + alarm * 1.5))
 	var rate := lerpf(0.7, 9.0, alarm * alarm)
 	var on := pow(0.5 + 0.5 * sin(_t * TAU * rate), 4.0)
