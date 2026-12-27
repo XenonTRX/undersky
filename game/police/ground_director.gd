@@ -243,6 +243,7 @@ func set_lod(c: Car, d: float, full: float) -> void:
 # ------------------------------------------------------------------ messages from the host's director / to it
 func on_net(what: StringName, args: Array) -> void:
 	match what:
+		&"doors": _open_doors(Entities.get_entity(int(args[0])))
 		&"dark": _on_dark(args)
 		&"block":
 			if Game.world and Game.world.fx_root: Game.world.fx_root.add_child(Roadblock.build(args[0]))
@@ -255,6 +256,14 @@ func on_ask(peer: int, what: StringName, _args: Array) -> void:
 		&"spiked":
 			pursuit.stats.spiked += 1
 			chatter.say(&"spiked", pursuit.suspect_of(peer))
+
+
+## The bullion truck gives up: its back doors swing out on their hinges and the gold is there to see.
+func _open_doors(truck: Node3D) -> void:
+	if truck == null: return
+	for side: Array in [["cargo_door_l", -1.9], ["cargo_door_r", 1.9]]:
+		var door := truck.find_child(side[0], true, false) as Node3D
+		if door: door.create_tween().tween_property(door, "rotation:y", door.rotation.y + float(side[1]), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_dark(args: Array) -> void:

@@ -14,13 +14,14 @@ const FORGET := 25.0                                    ## s unseen before a hun
 const BUST_SPEED := 3.6
 const BUST_RANGE := 9.5
 const BUST_TIME: Array[float] = [9.0, 7.0, 5.0, 4.2, 3.6] ## s to an arrest, by units within reach; longer at low heat
+const LIVERY := Color("141c30")
+const LIVERY_TRIM := Color("e8ecf2")
 ## How each kind of island polices. Anything not listed uses the defaults in style().
 const STYLES := {
-	&"port": {paint = Color("20365e"), paint2 = Color("e8ecf4")},
-	&"industrial": {paint = Color("4a3a24"), paint2 = Color("f0a030"), heavies = 1},
-	&"corporate": {paint = Color("0c0e14"), paint2 = Color("3fd8ff"), engine = 1},
-	&"mountain": {paint = Color("24443a"), paint2 = Color("e8ecf4"), tires = 1},
-	&"fortress": {paint = Color("141a3c"), paint2 = Color("ff3b3b"), heavies = 1, engine = 1},
+	&"industrial": {heavies = 1},
+	&"corporate": {engine = 1},
+	&"mountain": {tires = 1},
+	&"fortress": {heavies = 1, engine = 1},
 }
 
 
@@ -81,7 +82,7 @@ func _init(d: GroundDirector) -> void:
 
 
 static func style(island: StringName) -> Dictionary:
-	var out := {paint = Color("20365e"), paint2 = Color("e8ecf4"), heavies = 0, engine = 0, tires = 0}
+	var out := {heavies = 0, engine = 0, tires = 0}
 	out.merge(STYLES.get(Db.ISLANDS[island].theme, {}) if island != &"" else {}, true)
 	return out
 
@@ -430,7 +431,7 @@ func _reinforce() -> bool:
 func spawn(id: StringName, island: StringName, nav: RoadNav, hop: int, s: float, rolling: float, xform: Transform3D = Transform3D.IDENTITY) -> Hunter:
 	var look := style(island)
 	var b := Db.default_car_build(id)
-	b.paint = look.paint; b.paint2 = look.paint2; b.neon_on = false; b.tint = 0.75
+	b.paint = LIVERY; b.paint2 = LIVERY_TRIM; b.neon_on = false; b.tint = 0.75
 	# Later units are better prepared. The driving stays honest: same physics, stock parts from the shop.
 	b.upgrades.engine = clampi(int(look.engine) + (1 if Heat.level >= 4 else 0) + (1 if Heat.level >= 5 else 0), 0, 3)
 	b.upgrades.tires = clampi(int(look.tires) + (1 if Heat.level >= 4 else 0), 0, 3)

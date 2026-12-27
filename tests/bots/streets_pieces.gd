@@ -77,7 +77,17 @@ func _ram(_dt: float, me: Car) -> void:
 		return
 	if got.has("cracked"):
 		if step == 1: step = 2; got.when = t - mark
-		if t - mark < float(got.when) + 0.5: return
+		if t - mark < float(got.when) + 0.9: return
+		var box := Entities.get_entity(id)
+		var door := box.find_child("cargo_door_l", true, false) as Node3D if box else null
+		notes.append("doors %s" % ("open" if door and door.rotation.y < -1.0 else "shut" if door else "missing"))
+		if box and Dev.has("shoot") and not got.has("shot"): # from behind, at eye height
+			got.shot = true; notes.clear()
+			var cam := Camera3D.new(); add_child(cam)
+			cam.look_at_from_position(box.global_position + box.global_basis.z * 9.0 + box.global_basis.x * 2.5 + Vector3.UP * 2.2, box.global_position + Vector3.UP * 1.2); cam.current = true
+			mark = t - float(got.when) + 0.4
+			Dev.shot("truck")
+			return
 		var crates := get_tree().get_nodes_in_group(&"entities").filter(func(n: Node) -> bool: return n is Pickup).size()
 		return _end(got.cracked == id and (Heat.level > 0 or int(Db.ISLANDS[isl.id].police) == 0), "cracked after %.0f s and %d hits, heat %d, pickups %d" % [got.when, got.get("hits", 0), Heat.level, crates])
 	var truck := Entities.get_entity(id) as Car

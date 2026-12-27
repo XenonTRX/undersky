@@ -109,6 +109,7 @@ func _crack() -> void:
 	cracked = true
 	drive.stop()
 	boss.chatter.say(&"truck_cracked")
+	Heat.to_all(&"doors", [id])
 	var at := truck.global_position
 	if loot > 0:
 		Entities.spawn(&"pickup", {pos = at + truck.global_basis.z * 5.0 + Vector3.UP * 1.5, velocity = Vector3.UP * 3.0, loot = loot, label = "Bullion"})

@@ -18,7 +18,7 @@ const STYLE := {
 }
 const DEFAULT := [18, {&"sedan": 5, &"van": 2, &"taxi": 1}, 1.0]
 const SPEED := {&"highway": 26.0, &"bridge": 18.0, &"street": 14.0, &"alley": 7.0, &"dirt": 12.0}
-const PAINTS: Array[Color] = [Color("9aa3b5"), Color("2b2f3a"), Color("6d1f2f"), Color("1f3f5f"), Color("d8d4c8"), Color("40584a"), Color("7a5a2c"), Color("4b3f66"), Color("14161c")]
+const PAINTS: Array[Color] = [Color("9aa3b5"), Color("2b2f3a"), Color("6d1f2f"), Color("1f3f5f"), Color("d8d4c8"), Color("40584a"), Color("7a5a2c"), Color("5c6470"), Color("14161c")]
 const HORN_EVERY := 5.0
 
 
@@ -168,7 +168,7 @@ func _try_spawn() -> void:
 	var id := _weighted(style[1])
 	var b := Db.default_car_build(id)
 	b.paint = Color("f2b824") if id == &"taxi" else PAINTS[randi() % PAINTS.size()]
-	b.paint2 = b.paint; b.neon_on = false; b.tint = randf_range(0.2, 0.7)
+	b.paint2 = Color("0c0c0e") if id == &"taxi" else b.paint.darkened(0.25); b.neon_on = false; b.tint = randf_range(0.2, 0.7)
 	add(id, b, v.nav, spot, float(style[2]) * randf_range(0.88, 1.14))
 
 
