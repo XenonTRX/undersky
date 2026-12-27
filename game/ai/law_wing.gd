@@ -100,6 +100,9 @@ func _launch(prey: Ship, count: int, level: int) -> void:
 	var ids: Array = []
 	for k in count: ids.append(&"lancer")
 	var at := sky.entry_point(prey, 950.0 if launched == 0 else 1500.0)
+	if prey.cruise == Ship.Cruise.ON and level >= 2: # no use sending them after you at the same speed: head you off
+		var ahead := prey.global_position + prey.velocity().normalized() * 2600.0 + prey.global_basis.x * randf_range(-500.0, 500.0) + Vector3.UP * randf_range(-80.0, 160.0)
+		if not sky.map.blocked(ahead) and DangerClouds.density_at(ahead) <= 0.0: at = ahead
 	var top: float = SKILL[level]
 	var q := sky.make_squad({ids = ids, faction = Tuning.FACTION_LAW, pos = at, facing = at.direction_to(prey.global_position), skill = top, moving = true,
 		order = AirSquad.Order.HUNT, target = prey.entity_id, ace = level >= 5 and launched == 0, stopper = true})

@@ -52,6 +52,7 @@ var _burn := false
 var _lock := 0.0
 var _missile_ok := 0.0
 var _launch := false
+var _stopper := false          ## carries disruptors: its job is that nobody leaves
 var _flare := false
 var _handled: Dictionary = {}  ## missiles already reacted to
 var _shot_speed := 650.0
@@ -76,7 +77,8 @@ func _init(s: Ship, director: AirDirector, how_good: float) -> void:
 	_reach = lerpf(520.0, 800.0, skill) * (1.2 if heavy else 1.0)
 	_p1 = randf() * TAU; _p2 = randf() * TAU
 	_side = -1.0 if randf() < 0.5 else 1.0
-	_missile_ok = randf_range(3.0, 8.0)
+	_stopper = &"disruptor" in s.build.get("missiles", [])
+	_missile_ok = 0.8 if _stopper else randf_range(3.0, 8.0)
 	if not s.build.get("guns", []).is_empty():
 		_shot_speed = maxf(float(Db.gun(s.build.guns[0]).speed), 200.0)
 
@@ -103,7 +105,7 @@ func fly(dt: float) -> void:
 		Mode.HOLD: _fly_hold(dt)
 		Mode.FLEE: _fly_flee()
 		_:
-			i.cruise = i.cruise and mode == Mode.PURSUE
+			i.cruise = i.cruise and (mode == Mode.PURSUE or mode == Mode.FLANK)
 			var p := ship.global_position
 			var tp := target.global_position
 			_tv += (target.velocity() - _tv) * minf(dt / _lag, 1.0)
@@ -150,9 +152,10 @@ func _fly_pursue(line: Vector3, rel: Vector3, d: float) -> void:
 	want = line
 	var fwd := -ship.global_basis.z
 	var on := fwd.dot(line)
-	if d > 1500.0 and _tv.length() > 60.0 or d > 2200.0:
+	var leaving := _tv.dot(rel / d)
+	if leaving > -40.0 and (d > 1500.0 and leaving > 40.0 or d > 2200.0):
 		if on > 0.6: i.cruise = true
-	elif i.cruise and d < 800.0:
+	elif i.cruise and (d < 800.0 or leaving < -40.0):
 		i.cruise = false
 	if i.cruise:
 		set_speed(80.0)
@@ -169,6 +172,12 @@ func _fly_pursue(line: Vector3, rel: Vector3, d: float) -> void:
 
 ## Wait for a turn at the target: off to one side, level with it, visible.
 func _fly_flank(tp: Vector3, d: float) -> void:
+	if target.cruise == Ship.Cruise.ON and d > (900.0 if ship.input.cruise else 1500.0): # it is leaving: everybody after it
+		want = ship.global_position.direction_to(tp)
+		set_speed(80.0)
+		ship.input.cruise = true
+		return
+	ship.input.cruise = false
 	var side := _tv.cross(Vector3.UP)
 	side = side.normalized() if side.length_squared() > 25.0 else (ship.global_position - tp).cross(Vector3.UP).normalized()
 	var spot := tp + side * _side * 420.0 + Vector3.UP * 70.0 * (1.0 if slot % 2 == 0 else -1.0) - _tv * 1.2
@@ -364,7 +373,7 @@ func _missiles(dt: float) -> void:
 				_chaser = null
 				_break_from((ship.global_position - m.pos).normalized())
 			break
-	if not has_target() or mode != Mode.PURSUE or clock < _missile_ok or ship.input.cruise:
+	if not has_target() or clock < _missile_ok or ship.input.cruise or (mode != Mode.PURSUE and not (_stopper and mode == Mode.FLANK)):
 		_lock = 0.0
 		return
 	var left := 0
@@ -374,9 +383,8 @@ func _missiles(dt: float) -> void:
 	var rel := target.global_position - ship.global_position
 	var d := rel.length()
 	var on := (-ship.global_basis.z).dot(rel / maxf(d, 1.0))
-	var stopper: bool = &"disruptor" in ship.build.get("missiles", [])
-	if stopper: # kept for people trying to leave
-		if target.cruise == Ship.Cruise.OFF or d > 1300.0 or on < 0.8:
+	if _stopper: # kept for people trying to leave
+		if target.cruise == Ship.Cruise.OFF or d > 1300.0 or on < 0.8 or not sky.may_disrupt(target.entity_id):
 			_lock = 0.0
 			return
 		_lock += dt * 1.6
@@ -387,7 +395,8 @@ func _missiles(dt: float) -> void:
 	if _lock > lerpf(2.0, 0.8, skill):
 		_lock = 0.0
 		_launch = true
-		_missile_ok = clock + (lerpf(9.0, 5.0, skill) if stopper else lerpf(17.0, 9.0, skill)) * randf_range(0.8, 1.3)
+		if _stopper: sky.disrupted(target.entity_id)
+		_missile_ok = clock + (lerpf(9.0, 5.0, skill) if _stopper else lerpf(17.0, 9.0, skill)) * randf_range(0.8, 1.3)
 
 
 func _decide(dt: float) -> void:

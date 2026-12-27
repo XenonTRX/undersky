@@ -3,8 +3,8 @@ extends RefCounted
 ## The Undertow. Decides when a flight has been quiet for too long. Danger builds while a crew ship is out between
 ## islands, faster near Tumbledown, hardly at all beside a police station, and never while it already has company.
 
-const EVERY := 115.0           ## s of ordinary lane flying per ambush, on average
-const GRACE := 35.0            ## s of flight before the first one of the evening
+const EVERY := 5000.0          ## m of truly lawless sky per ambush, on average; about one crossing to Tumbledown
+const GRACE := 20.0            ## s of flight before the first one of the evening
 
 var sky: AirDirector
 var danger := 0.0
@@ -42,7 +42,7 @@ func think(dt: float) -> void:
 		_flown += dt
 		if _flown < GRACE or sky.trouble_near(p, 2500.0): continue
 		var wild := lawless(p)
-		danger += dt / EVERY * lerpf(0.25, 2.4, wild)
+		danger += s.speed() * dt / EVERY * lerpf(0.05, 1.1, wild)
 		if danger >= limit:
 			danger = 0.0
 			if sky.room_for(5): _lay(s, wild)

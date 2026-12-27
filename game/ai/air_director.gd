@@ -50,6 +50,7 @@ var seen_len := PackedFloat32Array()
 var _clock := 0.0
 var _tick := 0
 var _claims: Dictionary = {}       ## target id -> Array[FighterPilot] attacking it now
+var _stoppable: Dictionary = {}    ## target id -> when the next disruptor may be fired at it
 var _wrecks: Array = []            ## [time to remove, id]
 var _drifters: Array[int] = []     ## robbed freighters nobody has cleaned up
 var _offence: Dictionary = {}      ## victim id -> damage done by crew
@@ -362,6 +363,11 @@ func let_go(p: FighterPilot) -> void:
 	for id: int in _claims: (_claims[id] as Array).erase(p)
 
 
+## One disruptor at a time, then a breather: dodge or flare it and there is time to get away.
+func may_disrupt(target_id: int) -> bool: return _clock > float(_stoppable.get(target_id, -1.0))
+func disrupted(target_id: int) -> void: _stoppable[target_id] = _clock + (17.0 - Heat.level)
+
+
 ## How many squadmates are already busy with this one.
 func crowd(target_id: int, p: FighterPilot) -> int:
 	var n := 0
@@ -426,6 +432,7 @@ func remove(id: int) -> void:
 func _forget(id: int) -> void:
 	var p: AirPilot = pilots.get(id)
 	_offence.erase(id)
+	_stoppable.erase(id)
 	_claims.erase(id)
 	if p == null: return
 	pilots.erase(id)
