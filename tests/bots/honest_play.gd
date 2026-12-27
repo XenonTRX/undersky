@@ -16,6 +16,7 @@ var _dt := 0.0
 var stats := {air = 0.0, road = 0.0, fight = 0.0, chase = 0.0, deaths = 0, busts = 0, resets = 0, top_heat = 0}
 var stuck := 0.0
 var ram: Car
+var charging := true
 
 
 func _ready() -> void:
@@ -23,6 +24,11 @@ func _ready() -> void:
 		var k := int(Dev.opt("fast"))
 		Engine.physics_ticks_per_second = 60 * k; Engine.time_scale = k; Engine.max_physics_steps_per_frame = 8 * k
 	_go_shopping(int(Dev.opt("story", "0")))
+	Events.entity_damaged.connect(func(who: int, amount: float, _src: int, _pos: Vector3) -> void:
+		if ram and who == ram.entity_id and amount > 5.0: say("rammed for %.0f, truck at %.0f%%" % [amount, 100.0 * ram.armor_ratio()]))
+	Events.notify.connect(func(text: String, _kind: StringName) -> void: if text.begins_with("Hull patched"): stats.kits = int(stats.get("kits", 0)) + 1; say("%s, now %.0f%%" % [text, 100.0 * Game.player.ship.hull_ratio()]))
+	Events.race_finished.connect(func(r: Dictionary) -> void:
+		say("race over: P%d, %.1f s, I got to %.0f of %.0f m, %d resets" % [r.position, r.time, Races.tracker.run if Races.tracker else -1.0, Races.course.total if Races.course else -1.0, racer.resets if racer else -1]))
 	Events.entity_destroyed.connect(func(eid: int, _k: int) -> void:
 		if Game.player and Game.player.vehicle and is_instance_valid(Game.player.vehicle) and Game.player.vehicle.entity_id == eid: stats.deaths += 1)
 	Events.busted.connect(func() -> void: stats.busts += 1; say("BUSTED heat island '%s', here '%s'" % [Heat.island, Db.island_at(Game.vehicle().global_position) if Game.vehicle() else &"?"]))
@@ -77,6 +83,13 @@ func _hostile(o: Ship) -> bool:
 	return o.faction == Tuning.FACTION_PIRATE or (o.faction == Tuning.FACTION_LAW and Heat.level > 0)
 
 
+func _kit(s: Ship) -> Pickup:
+	if s.hull_ratio() > 0.8: return null
+	for q: Pickup in Entities.all_of(&"pickup"):
+		if q.repair > 0.0 and not q.taken and q.global_position.distance_to(s.global_position) < 1200.0: return q
+	return null
+
+
 func _hunting() -> bool: return Missions.objective.get("kind", &"") in [&"chase", &"kill"]
 
 
@@ -88,7 +101,10 @@ func _pilot(s: Ship, dt: float) -> void:
 		gunner.foes = func() -> Array: return _enemies(s, 1500.0)
 	var foes := _enemies(s, 1100.0)
 	var hunting := _hunting()
-	if not foes.is_empty() and (hunting or Heat.level == 0):
+	var kit := _kit(s)
+	if kit and (foes.is_empty() or foes.all(func(f: Ship) -> bool: return f.global_position.distance_to(s.global_position) > 450.0) or s.hull_ratio() < 0.35):
+		goal = kit.global_position # patch up first
+	elif not foes.is_empty() and (hunting or Heat.level == 0):
 		s.input.cruise = false
 		gunner.tick(dt); stats.fight += dt
 		return
@@ -151,9 +167,11 @@ func _drive(c: Car, dt: float) -> void:
 		driver.cruise = 44.0; driver.skill = 0.8; driver.nerve = 0.9; driver.polite = false # late for a heist, not on the way to work
 	replan -= dt
 	var d := c.global_position.distance_to(goal)
-	if ram and is_instance_valid(ram) and d < 60.0: # straight into the back of it, nitrous and all
-		driver.steer_at(ram.global_position + ram.linear_velocity * 0.3, 60.0, dt)
-		c.input.nitro = d < 30.0
+	if ram and is_instance_valid(ram) and d < 60.0: # a run-up, nitrous, bang, drop back, again
+		if charging and d < 8.5: charging = false
+		elif not charging and d > 36.0: charging = true
+		driver.steer_at(ram.global_position + ram.linear_velocity * 0.3, 60.0 if charging else maxf(ram.linear_velocity.length() - 9.0, 4.0), dt)
+		c.input.nitro = charging
 		return
 	if d > 45.0:
 		if replan <= 0.0 or driver.lost: replan = 6.0; driver.go(goal, 8.0)

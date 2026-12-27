@@ -131,7 +131,7 @@ func _enter(again: bool) -> void:
 	x.wing(step.wing if step.has("wing") else x.wing_on)
 	_say(step.get("retry", []) if again and step.has("retry") else step.get("say", []))
 	if step.has("heat"):
-		_alarm(float(step.heat), _crew_pos())
+		_alarm(heat_due(float(step.heat), Heat.level + Heat.progress), _crew_pos())
 	for g: Dictionary in step.get("foes", []):
 		x.spawn_group(_placed(g))
 	dirty = true
@@ -148,7 +148,7 @@ func _enter(again: bool) -> void:
 			_target(Transform3D(Basis.IDENTITY, Db.CLOUDS[step.cloud].pos), {prompt = "Listen to the rock", hold = 3.0, ship = true, radius = 62.0, owned = Db.CLOUDS[step.cloud].relic})
 		"truck":
 			var isl := Game.world.island(step.island)
-			focus = x.spawn_truck(step.island, spot({island = step.island, place = "truck_depot", i = int(step.get("from", 0))}).origin, spot({island = step.island, place = "truck_depot", i = int(step.get("to", 1))}).origin, {name = step.get("name", "Bullion truck"), loot = 0, wait_for = 320.0, speed = 17.0 - 1.2 * _mercy()})
+			focus = x.spawn_truck(step.island, spot({island = step.island, place = "truck_depot", i = int(step.get("from", 0))}).origin, spot({island = step.island, place = "truck_depot", i = int(step.get("to", 1))}).origin, {name = step.get("name", "Bullion truck"), loot = 0, wait_for = 320.0, speed = 17.0 - 1.2 * _mercy(), armor = 1.0 - 0.15 * _mercy()})
 			last_pos = isl.global_position
 		"convoy":
 			var spec: Dictionary = (step.get("spec", {}) as Dictionary).duplicate()
@@ -160,7 +160,7 @@ func _enter(again: bool) -> void:
 		"kill":
 			_next_wave()
 		"race":
-			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)))
+			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)), 0.05 * _mercy())
 
 
 func _next_wave() -> void:
@@ -169,7 +169,7 @@ func _next_wave() -> void:
 		if not g.get("ally", false): group.append_array(ids)
 	need = 0
 	for w: Array in step.waves:
-		for g: Dictionary in w: need += eased_count(int(g.get("count", 1)), Net.roster.size(), _mercy()) if not g.get("ally", false) else 0
+		for g: Dictionary in w: need += _how_many(g) if not g.get("ally", false) else 0
 	_wave += 1
 	dirty = true
 
@@ -179,9 +179,23 @@ func _placed(g: Dictionary) -> Dictionary:
 	var d := g.duplicate()
 	d.pos = spot(g.at).origin
 	if not g.get("ally", false):
-		d.count = eased_count(int(g.get("count", 1)), Net.roster.size(), _mercy())
+		d.count = _how_many(g)
 		d.skill = maxf(float(g.get("skill", 0.4)) - 0.07 * _mercy(), 0.15)
 	return d
+
+
+## A step says how hot it should be, not how much hotter: arriving with the law already behind you only adds a little.
+static func heat_due(want: float, have: float) -> float:
+	return maxf(want - have, 0.25) if want > 0.0 else 0.0
+
+
+static func brings_law(s: Dictionary) -> bool:
+	return s.get("do", "") == "kill" and (s.waves as Array).any(func(w: Array) -> bool: return w.any(func(g: Dictionary) -> bool: return g.get("faction", &"") == &"law"))
+
+
+func _how_many(g: Dictionary) -> int:
+	var alone := Net.roster.size() <= 1 and g.has("solo")
+	return eased_count(int(g.solo) if alone else int(g.get("count", 1)), 2 if alone else Net.roster.size(), _mercy())
 
 
 static func eased_count(n: int, crew: int, mercy: int) -> int:
@@ -251,7 +265,7 @@ func tick(dt: float) -> void:
 				done_n += group.size() - alive.size()
 				group = alive
 				dirty = true
-			if alive.size() <= int(step.get("overlap", 0)) and _wave < step.waves.size(): _next_wave()
+			if alive.size() <= (int(step.get("overlap", 0)) if Net.roster.size() > 1 else 0) and _wave < step.waves.size(): _next_wave()
 			elif alive.is_empty(): advance()
 		"race": _race()
 		"escape": _escape(dt)
@@ -446,7 +460,7 @@ func on_told(peer: int, what: StringName, arg: Variant) -> void:
 		&"race":
 			if step.do == "race": x.on_race(arg)
 		&"no_race":
-			if step.do == "race": x.race_refused(step)
+			if step.do == "race": x.race_refused(step, arg == true)
 		&"relic":
 			if step.do == "relic" and _dead_t < 0.0 and arg == Db.CLOUDS[step.cloud].relic:
 				done_n = 1

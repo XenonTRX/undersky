@@ -63,7 +63,7 @@ func think(dt: float) -> void:
 		sky.chatter.say(&"scramble", true)
 	_delay -= dt
 	var room: int = WAVE[level] + Net.roster.size() - 1 - alive()
-	if _delay <= 0.0 and room > 0 and _reserve > 0:
+	if _delay <= 0.0 and room > 0 and _reserve > 0 and not Missions.law_fight(): # the job brought its own Lancers
 		_launch(prey, mini(mini(room, _reserve), 3), level)
 		_delay = 7.0 if launched <= WAVE[level] else 13.0
 	_track(dt, flying, level)

@@ -502,6 +502,13 @@ func on_convoy_home(t: SkyTraffic.Trip) -> void:
 	t.pinned = false
 
 
+## Whoever is hurt can patch up from what is left of the ship they shot down. Bigger wreck, bigger kit.
+func _spares(s: Ship) -> void:
+	var prey := s.faction in [Tuning.FACTION_LAW, Tuning.FACTION_PIRATE]
+	if not prey or not crew.any(func(c: Ship) -> bool: return is_instance_valid(c) and c.hull_ratio() < 0.9 and c.global_position.distance_to(s.global_position) < 1800.0): return
+	Entities.spawn(&"pickup", {pos = s.global_position, velocity = s.velocity() * 0.2, label = "Repair kit", ttl = 75.0, repair = 0.4 if float(s.stats.hull) > 500.0 else 0.25})
+
+
 func _crate(at: Vector3, v: Vector3, loot: int, label: String, item: Dictionary = {}) -> void:
 	var d := {pos = at, velocity = v, loot = loot, label = label}
 	d.merge(item)
@@ -552,6 +559,7 @@ func _on_destroyed(id: int, killer: int) -> void:
 			for k in 2: _crate(s.global_position + Vector3(randf_range(-20, 20), -6, randf_range(-20, 20)), s.velocity() * 0.3, p.loot / 5, "Freight")
 			convoy_lost.emit(id)
 		traffic.write_off(id)
+	elif ours: _spares(s)
 	if s.faction == Tuning.FACTION_LAW: law.downed += 1
 	if ours:
 		if s.faction in [Tuning.FACTION_LAW, Tuning.FACTION_CIVIL]: Heat.add(0.5 if Heat.level > 0 else 1.0, &"murder", s.global_position)

@@ -14,7 +14,7 @@ const POPULATION := {
 const RESPAWN := {&"mine": 12.0, &"chorister": 60.0, &"scrapmoth": 60.0, &"splinter": 45.0, &"leviathan": 600.0}
 const DRAIN := 21.0                     ## energy/s anywhere properly inside Blackglass; a stock reactor makes 15
 const SURGE_DRAIN := 34.0
-const SURGE_SHOCK := 300.0               ## what a surge does to a ship that is burning or cruising when it breaks
+const SURGE_SHOCK := 380.0               ## what a surge does to a ship that is burning or cruising when it breaks
 const SHIELD_SAP := 0.9                 ## shield lost per unit of energy it could not get
 
 static var _noise: Dictionary = {}      ## ship entity id -> 0..1

@@ -2,10 +2,10 @@ extends CreatureBody
 ## Rust Veil drift mine. Wakes to the noise of a ship, from further off the louder it is, leans towards it, blinks faster, goes off close by.
 ## Shooting it sets it off, which is the point.
 
-const WAKE := 320.0        ## m, for a ship on full burn; a creeping one gets to within a third of that
+const WAKE := 360.0        ## m, for a ship on full burn; a creeping one gets to within a third of that
 const FUSE := 24.0
 const BLAST := 58.0
-const DAMAGE := 180.0
+const DAMAGE := 250.0
 const TOP := 28.0
 
 var alarm := 0.0            ## 0 asleep .. 1 about to blow

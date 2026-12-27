@@ -141,7 +141,7 @@ func has_arrived(id: int) -> bool: return _arrived.has(id) or _pilots.get(id, {}
 func adopt_crates(at: Vector3, most: int, taken: Callable) -> Array:
 	var ids: Array = []
 	for p: Pickup in Entities.all_of(&"pickup"):
-		if ids.size() < most and not p.taken and p.global_position.distance_to(at) < 400.0:
+		if ids.size() < most and not p.taken and p.repair <= 0.0 and p.global_position.distance_to(at) < 400.0:
 			p.collected.connect(taken)
 			p.ttl = 0.0
 			ids.append(p.entity_id); _mine.append(p.entity_id)
@@ -216,19 +216,25 @@ static func race_line(step: Dictionary) -> Transform3D:
 	return r.start if r.get("start") is Transform3D else Game.world.island(step.island).place(&"race_start", int(step.get("i", 0)))
 
 
-func start_race(step: Dictionary, starter: int) -> void:
+## ease: taken off the skill of everybody in it, after losing it before.
+func start_race(step: Dictionary, starter: int, ease := 0.0) -> void:
 	_race = {}
 	var r := find_race(step.island, step.get("rival", &""))
 	if r.is_empty() or starter == 0:
 		own_race(step)
 	else:
-		_race = {id = r.id, real = true, over = false, won = false, who = starter, tries = 0, again = 0.0}
+		_race = {id = r.id, real = true, over = false, won = false, who = starter, tries = 0, again = 0.0, ease = ease}
+		Races.host.ease = ease
 		Missions.ask_race(starter, r.id)
 
 
 ## The last race may still be showing its results, or the driver is rolling. Keep asking before settling for less.
-func race_refused(step: Dictionary) -> void:
+## patience: they are busy with the police or on foot, and will be ready when that is over.
+func race_refused(step: Dictionary, patience := false) -> void:
 	if not _race.get("real", false): return
+	if patience:
+		_race.again = 4.0
+		return
 	_race.tries += 1
 	if _race.tries > 14: own_race(step)
 	else: _race.again = 1.5
@@ -277,7 +283,9 @@ func _tick_race(dt: float) -> void:
 	if _race.real:
 		if _race.again > 0.0:
 			_race.again -= dt
-			if _race.again <= 0.0: Missions.ask_race(_race.who, _race.id)
+			if _race.again <= 0.0:
+				Races.host.ease = _race.ease
+				Missions.ask_race(_race.who, _race.id)
 		return
 	if _race.count > -1.0:
 		var was := ceili(_race.count)

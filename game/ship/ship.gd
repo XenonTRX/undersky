@@ -141,6 +141,13 @@ func velocity() -> Vector3:
 	return _vel if freeze else linear_velocity
 func speed() -> float: return velocity().length()
 func is_local_player() -> bool: return owner_peer == Net.my_id()
+## A repair kit: some hull, half a shield. Only on the peer that flies it, and never for a wreck.
+func patch(share: float) -> void:
+	if state == State.DEAD or not is_multiplayer_authority(): return
+	hull = minf(hull + share * float(stats.hull), float(stats.hull))
+	shield = maxf(shield, 0.5 * float(stats.shield))
+
+
 func hull_ratio() -> float: return hull / float(stats.hull)
 func shield_ratio() -> float: return shield / float(stats.shield)
 func energy_ratio() -> float: return energy / float(stats.energy)

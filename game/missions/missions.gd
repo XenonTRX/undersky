@@ -292,12 +292,16 @@ func _rpc_sound(id: StringName, pos: Vector3) -> void:
 
 
 ## Races start on the peer who is sitting at the line.
+## Host: the job itself has Lancers in the air right now, so the ones that come with Heat hold back until that fight is over.
+func law_fight() -> bool: return run != null and MissionRun.brings_law(run.step)
+
+
 func ask_race(peer: int, id: StringName) -> void: _rpc_race.rpc_id(peer, id)
 
 
 @rpc("authority", "reliable", "call_local")
 func _rpc_race(id: StringName) -> void:
-	if not Races.start(id): _tell(&"no_race")
+	if not Races.start(id): _tell(&"no_race", Heat.state == Heat.State.PURSUIT or Game.player == null or Game.player.mode != PlayerController.Mode.DRIVING)
 
 
 ## 3, 2, 1, 0 = go, for races this module runs itself.

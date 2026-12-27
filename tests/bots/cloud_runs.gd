@@ -1,6 +1,6 @@
 extends Node
 ## Four starter Kestrels, one per danger cloud, really flown: in from a random side, take the relic, out again.
-## Prints how many come back.  --style=careful|careless  --runs=N per cloud  --cloud=<id> only that one  --log=1
+## Prints how many come back.  --style=careful|careless  --runs=N per cloud  --cloud=<id> only that one  --log=1  --fast=8
 ## Careful: slow and quiet, dodges what it can see half a second late, shoots what is in front, turns back when badly hurt.
 ## Careless: cruises to the edge, burns straight in, looks at nothing but the relic and cruises out.
 
@@ -142,6 +142,8 @@ var runs: Array[Run] = []
 
 
 func _ready() -> void:
+	var fast := int(Dev.opt("fast", "1")) # the same 1/60 s steps, more of them
+	Engine.physics_ticks_per_second = 60 * fast; Engine.time_scale = fast; Engine.max_physics_steps_per_frame = 8 * fast
 	AirAverage.true_steps()
 	process_physics_priority = -100
 	if AirDirector.instance: AirDirector.instance.process_mode = Node.PROCESS_MODE_DISABLED # pirates are somebody else's test

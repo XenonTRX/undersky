@@ -8,6 +8,8 @@ enum Phase { IDLE, ENTRY, GRID, RUN, OVER }
 const FIELD := {1: 3, 2: 4, 3: 5}       ## computer drivers by tier
 const MOST := 8                         ## cars on a grid
 const DNF_AFTER := 40.0                 ## s everyone else gets once the winner is home
+var ease := 0.0                         ## off every rival's skill, for the next race only
+
 const BAND := 240.0                     ## metres of gap at which the rubber band is fully stretched
 
 
@@ -93,9 +95,12 @@ func _line_up() -> void:
 	if spec.kind in [&"circuit", &"sprint"]:
 		var i := 0
 		for card: Dictionary in RaceRivals.field(spec, mini(FIELD[int(spec.tier)], MOST - people.size())):
+			card = card.duplicate()
+			card.skill = maxf(float(card.skill) - ease, 0.3)
 			ai.append(_enter(card, i)); i += 1
 	elif spec.kind == &"drift":
 		for i in 3: roster.append({key = -1 - i, name = spec.targets[i].name, color = spec.targets[i].color, score = spec.targets[i].score})
+	ease = 0.0
 	entrants.assign(ai + people)
 	for e in entrants: roster.append({key = e.key, name = e.name, color = e.color, rival = e.card.get("id", &"")})
 	for i in entrants.size():

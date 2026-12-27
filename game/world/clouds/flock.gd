@@ -5,7 +5,7 @@ extends CreatureBody
 const KINDS := {
 	&"chorister": {mesh = "chorister", count = 8, scale = 1.7, roam = 34.0, tight = 13.0, fast = 62.0, bite = 7.0, rate = 0.55,
 		hide = Color(0.13, 0.09, 0.26), belly = Color(0.42, 0.34, 0.62), glow = Color(0.62, 0.48, 1.0), eye = Color(0.9, 0.85, 1.0), notice = 420.0},
-	&"splinter": {mesh = "splinter", count = 6, scale = 1.5, roam = 40.0, tight = 10.0, fast = 132.0, bite = 13.0, rate = 0.9,
+	&"splinter": {mesh = "splinter", count = 6, scale = 1.5, roam = 40.0, tight = 10.0, fast = 132.0, bite = 19.0, rate = 0.9,
 		hide = Color(0.02, 0.01, 0.03), belly = Color(0.10, 0.02, 0.06), glow = Color(1.0, 0.16, 0.40), eye = Color(1.0, 0.25, 0.45), notice = 340.0},
 	&"scrapmoth": {mesh = "scrapmoth", count = 7, scale = 1.35, roam = 26.0, tight = 11.0, fast = 55.0, bite = 6.0, rate = 0.7,
 		hide = Color(0.34, 0.15, 0.09), belly = Color(0.45, 0.24, 0.14), glow = Color(1.0, 0.48, 0.14), eye = Color(1.0, 0.55, 0.2), notice = 360.0},

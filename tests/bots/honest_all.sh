@@ -8,7 +8,7 @@ ALL=(first_drop smash_and_grab hot_metal cold_corners air_mail weeping_choir sof
 for m in "$@"; do
   while [ "$(jobs -rp | wc -l)" -ge "${N:-4}" ]; do sleep 0.3; done
   for i in "${!ALL[@]}"; do [ "${ALL[$i]}" = "$m" ] && s=$i; done
-  HEADLESS=1 tools/run.sh --bot=res://tests/bots/honest_play.gd --mission=$m --story=$s --fast=4 --max="${MAX:-170}" --limit=640 --profile=hp_$m $FLAGS >"$OUT/$m.log" 2>&1 &
+  HEADLESS=1 tools/run.sh --bot=res://tests/bots/honest_play.gd --mission=$m --story=$s --fast=4 --max="${MAX:-170}" --limit="${LIMIT:-640}" --profile=hp_$m $FLAGS >"$OUT/$m.log" 2>&1 &
 done; wait
 for m in "$@"; do
   printf '%-16s %s  errors=%s\n' "$m" "$(grep -hE '^\[dev\] (PASS|FAIL)' "$OUT/$m.log" | head -1)" "$(grep -cE 'SCRIPT ERROR' "$OUT/$m.log")"

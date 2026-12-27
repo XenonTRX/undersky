@@ -3,6 +3,7 @@ extends Node3D
 ## A floating loot crate. Spawn it on the host:
 ##   Entities.spawn(&"pickup", {xform or pos, velocity, loot: credits, label, item, category, ttl})
 ## item + category ("guns", "missiles", ...) hands over a part; loot is paid as well if both are set. ttl <= 0 never expires.
+## repair: 0..1 of a full hull, given to the ship that takes it, with half a shield on top.
 ## The nearest crew ship within TRACTOR_RANGE reels it in and whoever it reaches first is paid. The host decides
 ## who that is and emits collected(peer) so missions can count crates. Crates are in group "pickups".
 
@@ -18,6 +19,7 @@ var loot := 0
 var label := "Salvage"
 var item: StringName = &""
 var category := ""
+var repair := 0.0
 var ttl := 180.0
 var spawn_data: Dictionary = {}
 var vel := Vector3.ZERO
@@ -42,10 +44,12 @@ func setup(data: Dictionary) -> void:
 	item = StringName(data.get("item", &""))
 	category = String(data.get("category", ""))
 	label = String(data.get("label", "Salvage"))
+	repair = float(data.get("repair", 0.0))
 	ttl = float(data.get("ttl", 180.0))
 	vel = data.get("velocity", Vector3.ZERO)
 	transform = data.get("xform", Transform3D(Basis.IDENTITY, data.get("pos", Vector3.ZERO)))
 	if item != &"": _color = Color(0.36, 0.85, 1.0)
+	if repair > 0.0: _color = Color(0.4, 1.0, 0.5)
 
 
 func _ready() -> void:
@@ -197,6 +201,7 @@ func on_net_event(event_name: StringName, args: Array) -> void:
 
 func _pay() -> void:
 	var credits := loot
+	if repair > 0.0 and Game.player and Game.player.ship: Game.player.ship.patch(repair); Events.notify.emit("Hull patched  +%d%%" % roundi(repair * 100.0), &"good")
 	if item != &"" and category != "":
 		var info: Dictionary = (Db.MISSILES if category == "missiles" else Db.GUNS if category == "guns" else Db.SHARDS if category == "shards"
 			else Db.REACTORS if category == "reactors" else Db.SHIELDS if category == "shields" else Db.GADGETS).get(item, {})
