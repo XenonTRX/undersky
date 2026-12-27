@@ -26,10 +26,11 @@ PANELS = ("body", "front", "rear", "skirt", "hood")
 
 
 class Car:
-    def __init__(self, name, spec, axles, hubs, arch=0.385, level=2, wheel=1.0, cheap=False):
+    def __init__(self, name, spec, axles, hubs, arch=0.385, level=2, wheel=1.0, cheap=False, facet=False):
         self.name, self.sp, self.axles, self.hubs, self.arch, self.wheel, self.cheap = name, spec, axles, hubs, arch, wheel, cheap
         self.hub_z = 0.34 * wheel
-        self.skin = surface.build(spec, level)
+        self.facet = facet            # armour plate look: flat panels, eight-sided arches
+        self.skin = surface.build(spec, level, 0 if facet else 6, 12 if facet else 85)
         self.half = {}        # node -> list of half meshes
         self.whole = {}       # node -> list of full meshes
         self.marks = []       # (name, position, scale)
@@ -64,6 +65,13 @@ class Car:
         self.nose_y, self.tail_y, self.height = b[1].y, b[0].y, b[1].z
 
     # ------------------------------------------------------------ shape
+    def reach(self, dy, dz):
+        """Distance from a hub as the arch sees it: round, or octagonal on armoured cars."""
+        if not self.facet:
+            return math.hypot(dy, dz)
+        a, b = abs(dy), abs(dz)
+        return max(a, b, (a + b) * 0.7071) * 1.0
+
     def flare(self, axle, out, width=0.16, up=1.0, r=None):
         """Swells the skin around an arch."""
         cy = self.axles[axle]
@@ -81,11 +89,11 @@ class Car:
         s = self.skin
         for cy in self.axles:
             near = lambda f: s.centre(f).x > self.arch_x and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
-            s.cut(lambda p, q: math.hypot(p.y - cy, p.z - self.hub_z) - self.arch, near)
-            s.remove(lambda f: near(f) and math.hypot(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
+            s.cut(lambda p, q: self.reach(p.y - cy, p.z - self.hub_z) - self.arch, near)
+            s.remove(lambda f: near(f) and self.reach(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
 
     def on_arch(self, a, b):
-        return any(abs(math.hypot(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > self.arch_x for p in [(a + b) / 2] for cy in self.axles)
+        return any(abs(self.reach(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > self.arch_x for p in [(a + b) / 2] for cy in self.axles)
 
     def on_floor(self, a, b):
         """The open bottom edge of the skin."""
@@ -106,7 +114,10 @@ class Car:
 
     def close(self, mesh, joint=True, gutter=False):
         """Finishes the raw edges of a panel: shut lines get a gap, a lip and a return; arches get a rolled lip."""
-        jobs = [([(0, 0, 0), (0.005, 0.003, 45, "Paint"), (0.007, 0.014, 90, "Paint"), (0.006, 0.07, 90, "Trim")], self.on_arch)]
+        lip = [(0, 0, 0), (0.005, 0.003, 45, "Paint"), (0.007, 0.014, 90, "Paint"), (0.006, 0.07, 90, "Trim")]
+        if self.cheap:
+            lip = [(0, 0, 25), (0.012, 0.010, 70, "Trim"), (0.006, 0.07, 90, "Trim")]
+        jobs = [(lip, self.on_arch)]
         if joint:
             mesh.trim(GAP, None, self.is_joint, PANELS)
             prof = [(0, 0, 0), (0.0018, 0.0018, 50, "Paint"), (0.002, 0.016, 90, "Trim")]
@@ -173,10 +184,11 @@ class Car:
     def wells(self, inner=0.40, seg=20):
         for cy in self.axles:
             m = Mesh()
-            r = self.arch + 0.014
+            r0 = self.arch + 0.014
             rows = []
             for i in range(seg + 1):
                 a = math.radians(-32 + 244 * i / seg)
+                r = r0 / self.reach(math.cos(a), math.sin(a))
                 y, z = cy + r * math.cos(a), self.hub_z + r * math.sin(a)
                 h = self.ray.side(y + math.cos(a) * 0.02, max(z + math.sin(a) * 0.02, self.sp.fz["under"](y) + 0.03))
                 x = (h.x if h else 0.8) - 0.045
@@ -616,6 +628,13 @@ def build_scene():
     for blk in (bpy.data.meshes, bpy.data.materials):
         for d in list(blk):
             blk.remove(d)
+
+
+def split_node(name, mesh, uv, pivot=(0, 0, 0)):
+    """Extra node with its own origin (hinged doors)."""
+    ob = review.to_object(name, mesh.copy().shift(*[-c for c in pivot]), None)
+    ob.location = pivot
+    return ob
 
 
 def export(path):
