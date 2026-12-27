@@ -9,6 +9,7 @@ const EXTRA: Array[int] = [0, 0, 0, 1, 1, 2]              ## more of them, by Db
 const MAX_UNITS := 14
 const PATROLS: Array[int] = [0, 1, 1, 2, 2, 3]          ## by Db police factor
 const FRESH := 1.2                                      ## s for which a sighting counts as "we can see them"
+const FORGET := 25.0                                    ## s unseen before a hunted crewmate is left alone, if others are in sight
 const BUST_SPEED := 3.6
 const BUST_RANGE := 9.5
 const BUST_TIME: Array[float] = [9.0, 7.0, 5.0, 4.2, 3.6] ## s to an arrest, by units within reach; longer at low heat
@@ -39,6 +40,7 @@ class Suspect:
 	var u := 0.0                   ## metres right of the centre line, in road_right's sense
 	var road_right := Vector3.RIGHT
 	var seen_at := -99.0
+	var known := false             ## the law has seen this one, or it was at a crime. Crewmates elsewhere are left alone
 	var island: StringName = &""
 	var lawless := false
 	var bust := 0.0
@@ -131,7 +133,7 @@ func _track(dt: float, now: float) -> void:
 		if s.dark and (v.pos.distance_to(s.dark_at) > 7.0 or v.vel.length() > 3.0):
 			s.dark = false
 			Heat.to_all(&"dark", [s.peer, false])
-		if now - s.seen_at < FRESH or s.lawless or Heat.level == 0:
+		if now - s.seen_at < FRESH or s.lawless or Heat.level == 0 or not s.known:
 			s.pos = v.pos; s.vel = v.vel
 		else:
 			s.pos += s.vel * dt                    # dead reckoning along the road, for a moment
@@ -148,6 +150,28 @@ func _track(dt: float, now: float) -> void:
 			s.half = s.nav.width(w.hop) * 0.5
 			s.road_right = s.nav.right_at(w.hop, w.s)
 			s.ahead = s.nav.foresee(w.hop, w.s, 420.0)
+	_who_is_wanted(now)
+
+
+## Heat belongs to the whole crew, but only those the law knows about are hunted. Whoever stays out of sight long enough while the
+## others keep the police busy is forgotten; if nobody is known, anyone in the area will do.
+func _who_is_wanted(now: float) -> void:
+	var latest := -99.0; var any := false
+	for s in suspects:
+		if Heat.level == 0: s.known = false
+		elif s.known and not s.lawless: latest = maxf(latest, s.seen_at); any = true
+	for s in suspects:
+		if Heat.level == 0: continue
+		if not any: s.known = true
+		elif s.known and latest > now - FRESH and s.seen_at < now - FORGET: s.known = false
+
+
+## Somebody reported a crime: whoever was there is wanted now.
+func at_crime(pos: Vector3) -> void:
+	for s in suspects:
+		if s.car.global_position.distance_to(pos) < 160.0:
+			if not s.known: s.seen_at = maxf(s.seen_at, boss.time - FRESH)
+			s.known = true
 
 
 func spotted(h: Hunter, s: Suspect) -> void:
@@ -158,7 +182,7 @@ func spotted(h: Hunter, s: Suspect) -> void:
 	if s.dark:
 		s.dark = false
 		Heat.to_all(&"dark", [s.peer, false])
-	s.seen_at = boss.time
+	s.seen_at = boss.time; s.known = true
 	Heat.sight(s.car.global_position)
 
 
@@ -209,7 +233,7 @@ func box_slot(h: Hunter) -> int:
 
 # ------------------------------------------------------------------ states
 func _wanted() -> Array[Suspect]:
-	return suspects.filter(func(s: Suspect) -> bool: return not s.lawless)
+	return suspects.filter(func(s: Suspect) -> bool: return not s.lawless and (s.known or Heat.level == 0))
 
 
 func _change_of_state() -> void:

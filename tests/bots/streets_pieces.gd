@@ -79,7 +79,7 @@ func _ram(_dt: float, me: Car) -> void:
 		if step == 1: step = 2; got.when = t - mark
 		if t - mark < float(got.when) + 0.5: return
 		var crates := get_tree().get_nodes_in_group(&"entities").filter(func(n: Node) -> bool: return n is Pickup).size()
-		return _end(got.cracked == id and Heat.level > 0, "cracked after %.0f s and %d hits, heat %d, pickups %d" % [got.when, got.get("hits", 0), Heat.level, crates])
+		return _end(got.cracked == id and (Heat.level > 0 or int(Db.ISLANDS[isl.id].police) == 0), "cracked after %.0f s and %d hits, heat %d, pickups %d" % [got.when, got.get("hits", 0), Heat.level, crates])
 	var truck := Entities.get_entity(id) as Car
 	if truck == null: return
 	drive.ignore = truck

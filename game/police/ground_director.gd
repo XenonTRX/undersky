@@ -95,6 +95,7 @@ func alarm(pos: Vector3, amount: float = 1.0) -> void:
 
 ## Host, for every crime wherever it was reported from (see Heat.add).
 func on_crime(reason: StringName, pos: Vector3) -> void:
+	if Heat.level > 0: pursuit.at_crime(pos)
 	if reason in [&"alarm", &"truck"] and Heat.level > 0: chatter.crime(reason, null, pos)
 	elif reason == &"hit_and_run" and Heat.level > 0 and Heat.state != Heat.State.PURSUIT: chatter.crime(reason, chatter._lead(), pos)
 
