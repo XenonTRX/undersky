@@ -22,6 +22,13 @@ var _hull := 1.0
 var _flare_roll := {}
 
 
+## --time alone makes every physics step longer, and pilots who steer fifteen times a second prove nothing.
+## This keeps the steps at the game's own 1/60 s and takes more of them.
+static func true_steps() -> void:
+	Engine.physics_ticks_per_second = int(60.0 * maxf(Engine.time_scale, 1.0))
+	Engine.max_physics_steps_per_frame = 16
+
+
 func _init(s: Ship, sky: AirDirector) -> void:
 	ship = s
 	_pilot = AirPilot.new(s, sky)

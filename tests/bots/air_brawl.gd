@@ -23,6 +23,7 @@ class Bookend extends Node:
 
 
 func _ready() -> void:
+	AirAverage.true_steps()
 	secs = float(Dev.opt("secs", "60"))
 	var sky := AirDirector.instance
 	sky.ambient = false

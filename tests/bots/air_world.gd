@@ -15,6 +15,7 @@ var ticks := 0
 
 
 func _ready() -> void:
+	AirAverage.true_steps()
 	_check_routes.call_deferred()
 	secs = float(Dev.opt("secs", "160"))
 	Events.entity_damaged.connect(func(id: int, amount: float, source: int, pos: Vector3) -> void:

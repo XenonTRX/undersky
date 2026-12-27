@@ -9,7 +9,8 @@ extends Node
 ##     name, loot (credits per crate), item + category (a part in the first crate), bounty (credits per kill), tag,
 ##     leash (m, how far guards stray from pos), relentless (never flee or lose interest), raider (also attacks haulers),
 ##     low (Bottomfeeder shards), build (merged over the ships' builds)}) -> entity ids. group_cleared(tag) when all are dead or gone.
-##   convoy(from, to, {loot (total), crates, escorts, escort_ship, escort_faction, skill, tag, name, start (0..1 of the way)}) -> freighter id.
+##   convoy(from, to, {loot (total), crates, escorts, escort_ship, escort_faction, skill, tag, name, speed (0..1),
+##     start (0..1 of the way)}) -> freighter id.
 ##     convoy_disabled(id) once its engines are out and the crates are loose; convoy_arrived(id); convoy_lost(id) if it is blown up first.
 ##   spawn_ambush(ship id, spec) lays a gang in somebody's path. dismiss(tag or id) sends a group or convoy away.
 ##   quiet = true stops the ambient pirates for a while.
@@ -56,7 +57,6 @@ var _drifters: Array[int] = []     ## robbed freighters nobody has cleaned up
 var _offence: Dictionary = {}      ## victim id -> damage done by crew
 var _heat_was := 0
 var _surveyed := false
-var _open := false                 ## the lanes are open for business
 
 
 func _enter_tree() -> void: instance = self
@@ -92,7 +92,7 @@ func _physics_process(dt: float) -> void:
 		_look()
 	match _tick % 15: # the slow thinkers take turns
 		1: for q in squads: q.think(0.25, self)
-		3: if _open and ambient: traffic.think(0.25)
+		3: traffic.think(0.25)
 		5: law.think(0.25)
 		7: if ambient: ambushes.think(0.25)
 		9: _housekeeping(0.25)
@@ -137,8 +137,8 @@ func _housekeeping(dt: float) -> void:
 	if not _surveyed and map.ready() and Game.world:
 		_surveyed = true
 		await traffic.survey()
-		_open = true
 		if ambient: traffic.open()
+		await traffic.survey_rest()
 	for k in range(_wrecks.size() - 1, -1, -1):
 		if _clock > _wrecks[k][0]:
 			Entities.despawn(_wrecks[k][1])
@@ -275,12 +275,14 @@ func convoy(from_island: StringName, to_island: StringName, spec: Dictionary = {
 	var t := SkyTraffic.Trip.new()
 	t.kind = &"freighter"
 	t.pinned = true
+	t.guest = true
 	t.spec = spec.duplicate()
 	if not traffic.plan(t, from_island, to_island): # every berth taken: throw somebody out of one
 		for b: SkyTraffic.Berth in traffic.berths[to_island]:
-			if b.taken and b.taken.ship_id == 0: b.taken = null
+			if b.taken and ship_of(b.taken.ship_id) == null: b.taken = null
 		if not traffic.plan(t, from_island, to_island, false): return 0
 	t.s = clampf(float(spec.get("start", 0.12)), 0.0, 0.9) * t.length
+	t.speed = Tuning.SHIP_SPEED * clampf(float(spec.get("speed", 1.0)), 0.25, 1.0)
 	traffic.trips.append(t)
 	return traffic.materialise(t)
 

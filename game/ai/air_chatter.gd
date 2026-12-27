@@ -17,6 +17,10 @@ const LINES := {
 		["rook", "Slow down, sweetheart. There's a speed limit and it's me.", "happy"],
 		["pip", "Disruptor! They want you out of cruise! Don't let them!", "worried"],
 		["rook", "All that hurry, and look, you still ended up here.", "happy"]]},
+	&"ambush_cloud": {cool = 45.0, prio = 2, lines = [
+		["rook", "Whatever you found in there, thank you for carrying it out.", "happy"],
+		["rook", "We don't go in. We just wait for people who do.", "happy"],
+		["pip", "They're parked outside the cloud! That's cheating! I think!", "worried"]]},
 	&"taunt": {cool = 38.0, prio = 1, lines = [
 		["rook", "Keep the shiny bits intact, boys. Those are mine.", "happy"],
 		["rook", "My youngest nephew is out there. Do try to miss him.", "neutral"],

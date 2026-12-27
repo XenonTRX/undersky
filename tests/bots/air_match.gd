@@ -12,7 +12,7 @@ const SETUPS := {
 	&"ace1": {ids = [&"lancer"], skill = 1.0, law = true, ace = true, want = [0.2, 0.7]},
 	&"hulk1": {ids = [&"hulk"], skill = 0.4, want = [0.5, 1.0]},
 }
-const LIMIT := 150.0
+var limit := 150.0
 
 var sky: AirDirector
 var fights: Array = []
@@ -22,6 +22,7 @@ var why := {cone = 0.0, far = 0.0, pause = 0.0, early = 0.0, ok = 0.0}
 
 
 func _ready() -> void:
+	AirAverage.true_steps()
 	seed(int(Dev.opt("seed", str(Time.get_ticks_usec()))))
 	var root := Node3D.new()
 	add_child(root)
@@ -29,6 +30,7 @@ func _ready() -> void:
 	sky = (load("res://game/ai/air_director.tscn") as PackedScene).instantiate()
 	add_child(sky)
 	sky.ambient = false
+	limit = float(Dev.opt("limit", "150"))
 	var only := Dev.opt("only", "sloppy2").split(",")
 	var n := int(Dev.opt("n", "12"))
 	var k := 0
@@ -46,7 +48,7 @@ func _ready() -> void:
 				if p.ship.entity_id in ids: (p as FighterPilot).squad.hold_against(Tuning.FACTION_CREW, 9999.0)
 			var human := AirAverage.new(me, sky)
 			human.foes = func() -> Array: return ids.map(func(id: int) -> Ship: return Entities.get_entity(id) as Ship).filter(func(s: Ship) -> bool: return s != null)
-			fights.append({setup = name, me = me, my_id = me.entity_id, ids = ids, human = human, end = 0.0, won = false, flips = 0, fire = {}, modes = {}, taken = 0.0, dealt = 0.0, close = 0.0, seen = 0.0})
+			fights.append({setup = name, me = me, my_id = me.entity_id, ids = ids, human = human, end = 0.0, won = false, flips = 0, fire = {}, modes = {}, taken = 0.0, dealt = 0.0, first = {}, kills = {}})
 	Events.entity_damaged.connect(_damaged)
 	sky.convoy_lost.connect(func(_i: int) -> void: pass)
 
@@ -57,7 +59,9 @@ func _damaged(id: int, amount: float, source: int, _pos: Vector3) -> void:
 		if id == f.my_id:
 			f.taken += amount
 			if source == 0 or source == id: f.crash = f.get("crash", 0.0) + amount
-		elif id in f.ids: f.dealt += amount
+		elif id in f.ids:
+			f.dealt += amount
+			if not f.first.has(id): f.first[id] = t
 
 
 func _physics_process(dt: float) -> void:
@@ -70,7 +74,9 @@ func _physics_process(dt: float) -> void:
 		var left := 0
 		for id: int in f.ids:
 			var s := Entities.get_entity(id) as Ship
-			if s == null or s.state == Ship.State.DEAD: continue
+			if s == null or s.state == Ship.State.DEAD:
+				if f.first.has(id) and not f.kills.has(id): f.kills[id] = t - f.first[id]
+				continue
 			left += 1
 			var p: FighterPilot = sky.pilots.get(id)
 			if p:
@@ -86,7 +92,7 @@ func _physics_process(dt: float) -> void:
 						rad_to_deg((-s.global_basis.z).angle_to(s.global_position.direction_to(f.me.global_position))), p._stale, p._pressure, f.me.hull_ratio(), f.me.shield_ratio()])
 				f.flips = maxi(f.flips, p.stats_flips)
 				f.fire[id] = p.stats_fire
-		if f.me.state == Ship.State.DEAD or left == 0 or t > LIMIT:
+		if f.me.state == Ship.State.DEAD or left == 0 or t > limit:
 			f.end = t
 			f.won = left == 0 and f.me.state != Ship.State.DEAD
 			f.draw = left > 0 and f.me.state != Ship.State.DEAD
@@ -104,12 +110,15 @@ func _report() -> void:
 		var mine := fights.filter(func(f: Dictionary) -> bool: return f.setup == name)
 		var wins := 0; var draws := 0; var time := 0.0; var left := 0.0; var taken := 0.0; var dealt := 0.0; var flips := 0; var fire := 0.0; var crash := 0.0
 		var modes := {}
+		var kills: Array = []
 		for f: Dictionary in mine:
+			kills.append_array(f.kills.values())
 			wins += int(f.won); draws += int(f.draw); time += f.end; taken += f.taken; dealt += f.dealt; flips += f.flips
 			for x: float in f.fire.values(): fire += x
 			crash += f.get("crash", 0.0)
 			if f.won: left += f.left / 680.0
 			for m: String in f.modes: modes[m] = modes.get(m, 0.0) + f.modes[m]
+		kills.sort()
 		var n := float(mine.size())
 		var sum := 0.0
 		for m: String in modes: sum += modes[m]
@@ -119,6 +128,6 @@ func _report() -> void:
 		var want: Array = SETUPS[StringName(name)].want
 		var ok: bool = rate >= want[0] and rate <= want[1]
 		if not ok: bad += 1
-		print("[match] %-9s human wins %d%% (want %d-%d%%), draws %d, %.0f s each, health left %d%%, taken %.0f (crash %.0f), dealt %.0f, trigger %.1f s, flips %d |%s%s" % [name, 100 * rate, 100 * want[0], 100 * want[1], draws, time / n, 100 * left / maxf(wins, 1), taken / n, crash / n, dealt / n, fire / n, flips, line, "" if ok else "   <-- OFF"])
+		print("[match] %-9s human wins %d%% (want %d-%d%%), draws %d, %.0f s each, first hit to kill %.1f s (slowest %.1f, %d kills), health left %d%%, taken %.0f (crash %.0f), dealt %.0f, trigger %.1f s, flips %d |%s%s" % [name, 100 * rate, 100 * want[0], 100 * want[1], draws, time / n, kills[kills.size() / 2] if kills else 0.0, kills[-1] if kills else 0.0, kills.size(), 100 * left / maxf(wins, 1), taken / n, crash / n, dealt / n, fire / n, flips, line, "" if ok else "   <-- OFF"])
 	print("[match] pursuit seconds: ", why)
 	Dev.finish(bad == 0, "air matches")

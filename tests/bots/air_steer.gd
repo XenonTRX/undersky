@@ -5,6 +5,7 @@ var t := 0.0
 var pilots: Array = []
 
 func _ready() -> void:
+	AirAverage.true_steps()
 	var root := Node3D.new(); add_child(root); Entities.bind_world(root)
 	var x := 0.0
 	for id: StringName in [&"dart", &"lancer", &"hulk", &"kestrel", &"ferry"]:

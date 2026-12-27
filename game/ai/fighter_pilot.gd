@@ -65,10 +65,10 @@ func _init(s: Ship, director: AirDirector, how_good: float) -> void:
 	super(s, director)
 	skill = clampf(how_good, 0.0, 1.0)
 	heavy = s.stats.turn < 40.0
-	_lag = lerpf(0.36, 0.1, skill)
-	_wobble = deg_to_rad(lerpf(2.0, 0.64, pow(skill, 0.7))) * (1.25 if heavy else 1.0)
+	_lag = lerpf(0.36, 0.14, skill)
+	_wobble = deg_to_rad(lerpf(2.0, 0.85, pow(skill, 0.7))) * (1.25 if heavy else 1.0)
 	_burst = lerpf(0.8, 1.5, skill) * (1.3 if heavy else 1.0)
-	_pause = lerpf(0.9, 0.35, skill)
+	_pause = lerpf(0.9, 0.5, skill)
 	_cone = cos(deg_to_rad(26.0 if heavy else lerpf(16.0, 25.0, skill)))
 	_hands = lerpf(0.82, 1.0, skill)
 	_patience = lerpf(5.0, 10.0, skill)

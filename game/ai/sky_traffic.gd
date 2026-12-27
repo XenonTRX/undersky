@@ -29,7 +29,8 @@ class Trip:
 	var guards: AirSquad
 	var berth: Berth
 	var nose := Vector3.ZERO   ## which way it lies at that berth
-	var pinned := false
+	var pinned := false        ## a job is watching it
+	var guest := false         ## made for a job: not replaced when it is gone
 	var done := 0              ## trips completed
 	var spec: Dictionary = {}
 
@@ -65,6 +66,19 @@ func survey() -> void:
 	var ways: Array = []
 	for l: Array in SkyLanes.LANES:
 		ways.append([l[0], l[1]]); ways.append([l[1], l[0]])
+	await _survey_all(ways)
+
+
+## The ways nobody flies unless a job asks for them. Half a second each, which must not happen in the middle of a flight.
+func survey_rest() -> void:
+	var ways: Array = []
+	for a: StringName in Db.ISLANDS:
+		for b: StringName in Db.ISLANDS:
+			if a != b and not routes.has([a, b]): ways.append([a, b])
+	await _survey_all(ways)
+
+
+func _survey_all(ways: Array) -> void:
 	var found: Array = []
 	found.resize(ways.size())
 	_task = WorkerThreadPool.add_group_task(func(i: int) -> void: found[i] = _survey(ways[i][0], ways[i][1]), ways.size(), 3, false, "Air routes")
@@ -305,6 +319,7 @@ func _trouble(c: Curve3D) -> int:
 # ------------------------------------------------------------------ four times a second
 func think(dt: float) -> void:
 	for t in trips.duplicate():
+		if not sky.ambient and not t.guest: continue
 		if t.ship_id != 0:
 			_watch(t, dt)
 		elif t.kind == &"patrol" and t.guards != null:
@@ -324,6 +339,9 @@ func _drift(t: Trip, dt: float) -> void:
 
 
 func _arrived(t: Trip, dt: float) -> void:
+	if t.pinned: # a job is waiting to hear about this one
+		sky.trips_done += 1
+		sky.on_convoy_home(t)
 	if t.dwell <= 0.0 and t.kind != &"patrol":
 		t.dwell = _rng.randf_range(DWELL.x, DWELL.y)
 		return
@@ -331,9 +349,6 @@ func _arrived(t: Trip, dt: float) -> void:
 	if t.dwell > 0.0: return
 	t.done += 1
 	sky.trips_done += 1
-	if t.pinned:
-		sky.on_convoy_home(t)
-		return
 	for k in 5:
 		var next := _pick_lane(t.to, t.kind)
 		if plan(t, next[0], next[1], k < 4): return
@@ -388,10 +403,10 @@ func _watch(t: Trip, dt: float) -> void:
 		_arrived(t, dt)
 	if not t.pinned and sky.nearest_crew(s.global_position) > NEAR_BIG + KEEP:
 		sky.remove(t.ship_id)
+		if t.guards: sky.disband(t.guards)
+		t.guards = null
+		if t.guest: _lost(t)
 		t.ship_id = 0
-		if t.guards:
-			sky.disband(t.guards)
-			t.guards = null
 
 
 func _watch_patrol(t: Trip) -> void:
@@ -425,8 +440,8 @@ func _rest_of(t: Trip) -> PackedVector3Array:
 func _lost(t: Trip) -> void:
 	t.ship_id = 0
 	t.guards = null
-	if t.pinned:
-		if t.berth: t.berth.taken = null
+	if t.guest:
+		if t.berth and t.berth.taken == t: t.berth.taken = null
 		trips.erase(t)
 		return
 	var lane := _pick_lane(&"", t.kind)

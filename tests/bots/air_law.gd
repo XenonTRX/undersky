@@ -1,6 +1,6 @@
 extends Node
 ## Leaving with Heat. Each case flies one way of getting rid of the Lancers and checks that they came and that they gave up.
-##   HEADLESS=1 tools/run.sh --bot=res://tests/bots/air_law.gd --case=run|cloud|kill|none|ambush|convoy|patrol --time=4
+##   HEADLESS=1 tools/run.sh --bot=res://tests/bots/air_law.gd --case=run|cloud|kill|none|ambush|edge|convoy|api --time=4
 var t := 0.0
 var case := "run"
 var step := 0
@@ -13,16 +13,76 @@ var pilot: AirPilot
 var freighter := 0
 var cleared := []
 var disabled := []
+var friends: Array[int] = []
+var slowest := 0.0
 
 
 func _ready() -> void:
+	AirAverage.true_steps()
 	case = Dev.opt("case", "run")
 	hot = int(Dev.opt("heat", "3"))
 	Events.radio_started.connect(func(l: Dictionary) -> void: print("[law] %5.1f %s: %s" % [t, l.who, l.text]))
 	Events.heat_changed.connect(func(l: int, _p: float) -> void: print("[law] %5.1f heat %d" % [t, l]))
 	AirDirector.instance.group_cleared.connect(func(tag: StringName) -> void: cleared.append(tag); print("[law] %5.1f cleared %s" % [t, tag]))
 	AirDirector.instance.convoy_disabled.connect(func(id: int) -> void: disabled.append(id); print("[law] %5.1f convoy %d disabled" % [t, id]))
-	AirDirector.instance.ambient = case == "ambush"
+	AirDirector.instance.ambient = case in ["ambush", "edge"]
+
+
+## The calls the missions make, with the specs they use.
+func _api(sky: AirDirector, me: Ship) -> void:
+	step += 1
+	var isl := Db.ISLANDS.keys()
+	var pairs := []
+	for a: StringName in isl:
+		for b: StringName in isl:
+			if a != b: pairs.append([a, b])
+	if step <= pairs.size():
+		var before := Time.get_ticks_usec()
+		var id := sky.convoy(pairs[step - 1][0], pairs[step - 1][1], {loot = 0, start = 0.5, escort_ship = &"lancer", escort_faction = Tuning.FACTION_LAW, name = "Test Freight", escorts = 2, crates = 4, tag = &"job_convoy", speed = 0.45, skill = 0.3})
+		slowest = maxf(slowest, (Time.get_ticks_usec() - before) / 1000.0)
+		var f := sky.ship_of(id)
+		var with := 0
+		for p: AirPilot in sky.pilots.values():
+			if p is FighterPilot and p.squad.ward == id: with += 1
+		if f == null or with != 2 or sky.map.blocked(f.global_position) or f.display_name != "Test Freight": told.append("%s: ship %s, %d escorts" % [pairs[step - 1], f, with])
+		sky.dismiss(&"job_convoy")
+		for k: int in sky.pilots.keys(): sky.remove(k)
+	elif step == pairs.size() + 1:
+		if cleared.has(&"job_convoy"): told.append("dismissed escorts counted as a victory")
+		freighter = sky.convoy(&"halcyon", &"cinder", {loot = 0, start = 0.86, escorts = 1, crates = 4, tag = &"late", speed = 1.0, skill = 0.3})
+		sky.convoy_arrived.connect(func(id: int) -> void: disabled.append(id); print("[law] %5.1f convoy %d arrived" % [t, id]))
+		sky.convoy_lost.connect(func(id: int) -> void: told.append("convoy %d lost" % id))
+		Events.entity_despawned.connect(func(id: int) -> void:
+			if id == freighter: print("[law] %5.1f freighter %d despawned" % [t, id]); print_stack())
+		Heat.add(1.0, &"test", me.global_position)
+		for spec: Dictionary in [
+			{ship = &"lancer", count = 3, faction = &"law", tag = &"screen", skill = 0.45, alt = 480.0, pos = me.global_position + Vector3(0, 250, 1500)},
+			{ship = &"hulk", count = 1, faction = &"pirate", name = "Even-Handed", tag = &"boss", skill = 0.55, hull = 2.0, pos = me.global_position + Vector3(900, 300, 1400)},
+			{ship = &"dart", count = 3, faction = &"crew", name = "Rook's Finest", tag = &"rook", skill = 0.6, pos = me.global_position + Vector3(0, 250, 900)}]:
+			var full := {relentless = true, leash = 6000.0, ace = float(spec.get("hull", 1.0)) > 1.5, facing = (spec.pos as Vector3).direction_to(me.global_position), target = me.entity_id}
+			full.merge(spec, true)
+			var ids := sky.spawn_group(full)
+			if ids.size() != int(spec.count): told.append("%s: %d ships" % [spec.tag, ids.size()])
+			if spec.tag == &"rook": friends = ids
+	elif step < pairs.size() + 6000:
+		if step % 600 == 0:
+			var h := sky.pilots.get(freighter) as HaulerPilot
+			print("[law] %5.1f freighter %s" % [t, "gone" if h == null else "%.0f of %.0f m, v %.1f, hold %.2f, off %.0f m, trips %d" % [h.trip.s, h.trip.length, h.ship.speed(), h._hold, h._spot.distance_to(h.ship.global_position), sky.traffic.trips.size()] if h.trip else "no trip"])
+		for id: int in friends:
+			var f := sky.pilots.get(id) as FighterPilot
+			if f and f.has_target():
+				if f.target == me: told.append("Rook's Finest went for us")
+				else: at += 1.0
+		if step == pairs.size() + 1500:
+			for id: int in sky.pilots.keys():
+				if sky.pilots[id].ship.faction in [Tuning.FACTION_PIRATE, Tuning.FACTION_LAW] and sky.pilots[id].squad and sky.pilots[id].squad.tag in [&"boss", &"screen"]:
+					Entities.damage(id, {amount = 90000.0, source = me.entity_id, pos = me.global_position, type = &"pulse"})
+		if step > pairs.size() + 1600 and freighter in disabled:
+			for tag: StringName in [&"boss", &"screen"]:
+				if cleared.count(tag) != 1: told.append("%s cleared %d times" % [tag, cleared.count(tag)])
+			if at < 60.0: told.append("Rook's Finest never fought")
+			done(told.is_empty() and slowest < 60.0, "%d lanes, slowest call %.1f ms, arrived %s, cleared %s %s" % [pairs.size(), slowest, disabled, cleared, told])
+	else: done(false, "freighter never arrived %s %s" % [cleared, told])
 
 
 func done(ok: bool, why: String) -> void:
@@ -102,6 +162,28 @@ func _physics_process(dt: float) -> void:
 				if f and f.has_target() and f.target == me: step += 1
 			if step > 600: done(true, "ambushed after %.0f s, %d gangs" % [t, sky.ambushes.count])
 			elif t > 220.0: done(false, "nobody robbed us")
+		"edge": # to and fro on the doorstep of a danger cloud
+			var c: Dictionary = Db.CLOUDS[&"pale_maw"]
+			if step == 0:
+				step = 1
+				me.global_position = c.pos + Vector3(float(c.radius) + 700.0, 0, 0)
+				me.reset_physics_interpolation()
+			sky.ambushes._flown = 99.0
+			var out := (p - (c.pos as Vector3)) * Vector3(1, 0, 1)
+			var ring := float(c.radius) + 600.0
+			fly((out.normalized().cross(Vector3.UP) + out.normalized() * (ring - out.length()) / 500.0 + Vector3.UP * (c.pos.y - p.y) / 500.0).normalized(), false)
+			if Engine.get_physics_frames() % 300 == 0: _status(sky, me)
+			if sky.ambushes.gang and sky.ambushes.gang.order == AirSquad.Order.LURK:
+				for f in sky.ambushes.gang.pilots:
+					if DangerClouds.cloud_at(f.ship.global_position) != &"": told.append("waiting inside")
+			for id: int in sky.pilots:
+				var f := sky.pilots[id] as FighterPilot
+				if f and f.ship.faction == Tuning.FACTION_PIRATE and f.has_target() and f.target == me: step += 1
+			if step > 600: done(told.is_empty(), "ambushed after %.0f s beside %s, %d gangs %s" % [t, c.name, sky.ambushes.count, told.slice(0, 1)])
+			elif t > 220.0: done(false, "nobody robbed us")
+		"api":
+			fly(Vector3(0.7, 0.3, 0.7).normalized(), false, 0.3)
+			if step > 0 or sky.traffic.routes.size() >= 30: _api(sky, me)
 		"convoy":
 			fly(Vector3(0.7, 0.3, 0.7).normalized(), false, 0.3)
 			if step == 0:
