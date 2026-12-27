@@ -384,3 +384,16 @@ func test_look_applies_without_a_physics_car() -> Array:
 	if root.get_node_or_null(^"Neon") == null: bad.append("no neon")
 	root.queue_free()
 	return bad
+
+
+## The driver has to see the road over the roof of any car they can own.
+func test_camera_clears_every_roof() -> Array:
+	var bad := []
+	for id: StringName in Db.CARS:
+		var m := (load("res://assets/models/cars/%s.glb" % id) as PackedScene).instantiate() as Node3D
+		var roof := CarLook.bounds(m).end.y
+		m.free()
+		for v: int in [CarCameraRig.View.CHASE, CarCameraRig.View.FAR]:
+			var over := CarCameraRig.eye_height(roof, v) - roof
+			if over < 0.45: bad.append("%s, view %d: only %.2f m over the roof" % [id, v, over])
+	return bad

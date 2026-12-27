@@ -1,17 +1,18 @@
 class_name CarCameraRig
-## Low, close and wide. The camera follows where the car is GOING more than where it points, so a slide shows its angle; it
+## Close and wide, and just high enough to see the road over the roof. The camera follows where the car is GOING more than where it points, so a slide shows its angle; it
 ## falls back under acceleration, crowds in under braking, and never goes through a wall.
 ## C looks back, V cycles chase / far / bonnet.
 
 enum View { CHASE, FAR, BONNET }
 const DIST := [5.7, 8.2, 0.0]
-const HEIGHT := [1.3, 2.4, 0.0]     ## low enough to see tyres under the bumper, high enough to see the next bend
-const LOOK := [0.98, 1.1, 0.0]     ## height of the point we look at
+const ABOVE := [0.5, 1.1, 0.0]      ## over the roof, whatever the car: the road straight ahead has to stay in sight
+const LOOK := [0.8, 0.8, 0.0]       ## height of the point we look at, as a share of the roof
 const FOV_BASE := -15.0              ## the setting is tuned for the ship; the car sits closer and starts tighter
 const FOV_SPEED := 16.0             ## degrees added at 80 m/s
 const FOV_NITRO := 7.0
 
 static var view := View.CHASE
+static var _roof := 1.3
 static var _yaw := 0.0
 static var _pitch := 0.0
 static var _y := 0.0                ## smoothed car height, so kerbs shake the car and not the horizon
@@ -29,6 +30,7 @@ static func snap(cam: ChaseCamera, c: Car) -> void:
 	_yaw = atan2(-f.x, -f.z)
 	_pitch = 0.0; _stretch = 0.0; _roll = 0.0; _clear = 1.0; _back = false
 	_y = c.global_position.y
+	_roof = CarLook.bounds(c.model).end.y
 	_speed_was = c.speed()
 	_fov = float(Settings.get_v(&"fov")) + FOV_BASE
 	cam.global_transform = _pose(c.global_transform, _yaw)
@@ -80,6 +82,7 @@ static func follow(cam: ChaseCamera, c: Car, delta: float, look_back: bool) -> v
 	_fov = lerpf(_fov, goal, 1.0 - exp(-(7.0 if goal > _fov else 3.0) * delta))
 	cam.fov = clampf(_fov, 40.0, 118.0)
 
+	_roof = CarLook.bounds(c.model).end.y
 	var car_at := t
 	car_at.origin.y = _y
 	var pose: Transform3D
@@ -99,12 +102,17 @@ static func _near_for_fov() -> float:
 	return lerpf(1.0, tan(deg_to_rad(30.0)) / tan(deg_to_rad(_fov * 0.5)), 0.55)
 
 
+## A tall car hides more road, so the camera rises a little more than its roof does.
+static func eye_height(roof: float, i: int) -> float:
+	return roof + float(ABOVE[i]) + 0.5 * maxf(roof - 1.5, 0.0)
+
+
 static func _pose(at: Transform3D, yaw: float) -> Transform3D:
 	var i := 0 if view == View.BONNET else int(view)
 	var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var tilt := Basis(dir.cross(Vector3.UP).normalized(), _pitch)
-	var back := tilt * (-dir * (float(DIST[i]) * _near_for_fov() + _stretch) + Vector3.UP * float(HEIGHT[i]))
-	var target := at.origin + Vector3.UP * float(LOOK[i]) + tilt * dir * 3.2
+	var back := tilt * (-dir * (float(DIST[i]) * _near_for_fov() + _stretch) + Vector3.UP * eye_height(_roof, i))
+	var target := at.origin + Vector3.UP * _roof * float(LOOK[i]) + tilt * dir * 3.2
 	var pos := at.origin + back
 	return Transform3D(Basis.looking_at(target - pos), pos)
 
