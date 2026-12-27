@@ -29,6 +29,7 @@ class RNode:
 	var dir := Vector2.ZERO      ## direction of the first road that passes straight through
 	var pinned := false
 	var arms: Array = []         ## [road index, true if this is the road's b end]
+	var rails := false           ## high above its surroundings: rails go round its corners, joining those of the arms
 
 	func plane(at: Vector2) -> float: return h + g.dot(at - p)
 

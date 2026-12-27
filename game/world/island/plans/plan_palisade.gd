@@ -60,7 +60,8 @@ func roads() -> void:
 	# up to the Keep and around it
 	var ks := []
 	for k in 4: ks.append(N.call(polar(KEEP, 45.0 + 90.0 * k), 36.0))
-	net.path([ks[0], ks[1], ks[2], ks[3], ks[0]], &"street", 14.0, {r = 60.0, gaps = 0.0})
+	for k: int in ks: net.nodes[k].rails = true
+	net.path([ks[0], ks[1], ks[2], ks[3], ks[0]], &"street", 14.0, {r = 60.0, gaps = 0.0, fence = -1.0}) # nobody runs wide, over the bank and out through the breaches for the ramps
 	for u: Array in [[7, -45.0, 0], [3, 135.0, 2]]:
 		var a: float = u[1]
 		net.path([inn[u[0]], v3(polar(262, a + 17), 14.5), v3(polar(236, a + 45), 22.0), v3(polar(214, a + 74), 29.0), v3(polar(176, a + 98), 35.5), ks[u[2]]], &"street", 13.0, {r = 54.0, lift = 6.0, line = false, gaps = 0.0, guard = true})

@@ -156,6 +156,13 @@ func _junction(nd: RoadNet.RNode) -> void:
 				if pass_i == 0: inner.append(p); kh.append(lerpf(A.k, B.k, f)); solid.append(1 if q < K else 0)
 				else: outer.append(p)
 		# the loop appended B's left edge as the curve's last point; the next arm's own left edge repeats it harmlessly
+	if nd.rails:
+		for i in n:
+			if not (_fenced(arms[i], true) and _fenced(arms[(i + 1) % n], false)): continue
+			var line := []
+			for q in range(i * (K + 2) + 1, (i + 1) * (K + 2)):
+				var d := (outer[q] - inner[q]).normalized(); line.append([Vector3(outer[q].x, nd.plane(outer[q]) + kh[q], outer[q].y), Vector3(d.x, 0, d.y)])
+			_corner_rail(arms[i], arms[(i + 1) % n], line)
 	var g := nd.g
 	var up := Vector3(-g.x, 1.0, -g.y).normalized()
 	var road_c := Color(DIRT if dirt else ASPHALT, 0, 0.5); var walk_c := Color(DIRT if dirt else PAVEMENT, 0, 0.5); var side_c := Color(DIRT if dirt else CONCRETE, 0, 0.2)
@@ -209,7 +216,7 @@ func _rails(r: RoadNet.Road) -> void:
 		for i in range(i0, i1 + 2):
 			var on := i <= i1 and (style == &"both" or _drops(r, i, sgn))
 			var end := guard and _bridge_end(r, i) # where a bridge meets the land its rails are whole and reach past the edge
-			on = on or (end and i <= i1)
+			on = on or (end and i <= i1) or (i <= i1 and (sgn == float(r.opts.get("fence", 0.0)) or (guard and _railed_end(r, i))))
 			if on and not end and style != &"both" and r.mode[i] != RoadNet.AIR and hash(r.id * 131 + (i / 9) * 7 + int(sgn)) % 100 < int(holes * 100.0): on = false
 			if on and gaps.has(r.id):
 				for g: Array in gaps[r.id]:
@@ -218,6 +225,66 @@ func _rails(r: RoadNet.Road) -> void:
 			elif not on and from >= 0:
 				if i - 1 - from >= 2: _rail_run(r, from, i - 1, sgn, heavy)
 				from = -1
+
+
+## Within reach of a junction with rails round its corners.
+func _railed_end(r: RoadNet.Road, i: int) -> bool:
+	return (net.nodes[r.a].rails and i * r.step < r.trim_a + 70.0) or (net.nodes[r.b].rails and r.length - i * r.step < r.trim_b + 70.0)
+
+
+## A side whose rail is whole up to the junction.
+func _fenced(arm: Array, right: bool) -> bool:
+	var o := net.roads[arm[0]].opts
+	return o.get("guard", false) or float(o.get("fence", 0.0)) == (1.0 if right != bool(arm[1]) else -1.0)
+
+
+## The rail round one corner, from the last post of one arm's rail to the first of the next. `line` is the pavement's
+## outer edge as [place, direction away from the road].
+func _corner_rail(A: Array, B: Array, line: Array) -> void:
+	var ends := []
+	for arm: Array in [A, B]:
+		var r := net.roads[arm[0]]; var sgn := (-1.0 if arm[1] else 1.0) * (1.0 if ends.is_empty() else -1.0)
+		ends.append(_rail_end(r, (floorf((r.length - r.trim_b) / r.step) if arm[1] else ceilf(r.trim_a / r.step)) * r.step, sgn))
+	_rail_line([ends[0]] + line + [ends[1]])
+
+
+func _rail_end(r: RoadNet.Road, s: float, sgn: float) -> Array:
+	var sd := r.side_at(s) * sgn
+	return [r.point(s, r.half() * sgn, _kerb(r)), Vector3(sd.x, 0, sd.y)]
+
+
+## A light rail along [place, direction away from the cars].
+func _rail_line(line: Array) -> void:
+	var fine := [line[0]] # a post every few metres
+	for i in range(1, line.size()):
+		var a: Array = line[i - 1]; var b: Array = line[i]; var len: float = (a[0] as Vector3).distance_to(b[0])
+		if len < 0.2: continue
+		var n := ceili(len / 6.0)
+		for q in range(1, n + 1): fine.append([(a[0] as Vector3).lerp(b[0], float(q) / n), b[1] if q == n else ((a[1] + b[1]) as Vector3).normalized()])
+	var strip := metal.lightened(0.1); var cols := [metal, strip, strip, metal]; var prev := []
+	for i in fine.size():
+		var o: Vector3 = fine[i][1]; var c: Vector3 = fine[i][0] - o * 0.45; var inn := c - o * 0.08; var out := c + o * 0.08
+		var cur := [inn + Vector3.UP * 0.32, inn + Vector3.UP * 0.68, inn + Vector3.UP * 0.8, out + Vector3.UP * 0.8, out + Vector3.UP * 0.32]
+		if i > 0:
+			var left := ((cur[0] - prev[0]) as Vector3).cross(Vector3.UP).dot(o) < 0.0 # the cars are on the right of the way we walk
+			for j in 4:
+				if left: hard.face(prev[j + 1], cur[j + 1], cur[j], prev[j], cols[j])
+				else: hard.face(cur[j + 1], prev[j + 1], prev[j], cur[j], cols[j])
+		hard.box(Transform3D(Basis.IDENTITY, c + o * 0.12 + Vector3.DOWN * 0.1), Vector3(0.14, 0.85, 0.14), metal.darkened(0.3))
+		prev = cur
+
+
+## Where a lot opens a road's fence, the fence goes round the lot instead.
+func _lot_rail(lot: Dictionary, loop: PackedVector3Array) -> void:
+	var r: RoadNet.Road = lot.road; var line := []
+	for p in loop:
+		var v := Vector2(p.x, p.z) - (lot.front as Vector2); var u: float = v.dot(lot.right); var o := Vector2.ZERO
+		if absf(u) > lot.w * 0.5 - 0.3: o += lot.right * signf(u)
+		if v.dot(lot.back) > lot.d - 0.3: o += lot.back
+		line.append([p, Vector3(o.x, 0, o.y).normalized()])
+	var s0: float = floorf((lot.s - lot.w * 0.5 - 1.0) / r.step) * r.step; var s1: float = ceilf((lot.s + lot.w * 0.5 + 1.0) / r.step) * r.step
+	var first: bool = (loop[0] - r.point(s0, 0.0)).length() < (loop[0] - r.point(s1, 0.0)).length()
+	_rail_line([_rail_end(r, s0 if first else s1, lot.sgn)] + line + [_rail_end(r, s1 if first else s0, lot.sgn)])
 
 
 func _bridge_end(r: RoadNet.Road, i: int) -> bool:
@@ -472,6 +539,7 @@ func apron(lot: Dictionary) -> void:
 	for row: Array in grid: loop.append(row[0])
 	for i in range(1, cols + 1): loop.append(last[i])
 	for j in range(grid.size() - 2, -1, -1): loop.append(grid[j][cols])
+	if float(r.opts.get("fence", 0.0)) == sgn: _lot_rail(lot, loop)
 	for i in loop.size() - 1:
 		var a := loop[i]; var b := loop[i + 1]; var dn := Vector3.DOWN * skirt
 		var c := Vector3(lot.c.x, 0, lot.c.y)
