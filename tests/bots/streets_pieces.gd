@@ -84,7 +84,7 @@ func _ram(_dt: float, me: Car) -> void:
 		if box and Dev.has("shoot") and not got.has("shot"): # from behind, at eye height
 			got.shot = true; notes.clear()
 			var cam := Camera3D.new(); add_child(cam)
-			cam.look_at_from_position(box.global_position + box.global_basis.z * 9.0 + box.global_basis.x * 2.5 + Vector3.UP * 2.2, box.global_position + Vector3.UP * 1.2); cam.current = true
+			cam.look_at_from_position(box.global_position + box.global_basis.z * 8.0 + box.global_basis.x * 5.0 + Vector3.UP * 4.5, box.global_position + Vector3.UP * 1.2); cam.current = true
 			mark = t - float(got.when) + 0.4
 			Dev.shot("truck")
 			return

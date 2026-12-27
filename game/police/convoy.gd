@@ -99,8 +99,13 @@ func _damaged(who: int, amount: float, source: int, pos: Vector3) -> void:
 		if heat > 0.0: Heat.add(heat, &"truck", pos)
 		for h in escort:
 			if h.alive(): h.start(Hunter.Job.SEARCH)    # Pursuit gives them a target on its next pass
+	_more.call_deferred(amount * (RAM_BONUS - 1.0), source, pos)    # after this hit is done with, or one ram destroys the truck twice
+
+
+func _more(amount: float, source: int, pos: Vector3) -> void:
+	if cracked or not is_instance_valid(truck) or truck.dead: return
 	_bonus = true
-	Entities.damage(id, {amount = amount * (RAM_BONUS - 1.0), source = source, pos = pos, type = &"ram"})
+	Entities.damage(id, {amount = amount, source = source, pos = pos, type = &"ram"})
 	_bonus = false
 
 
