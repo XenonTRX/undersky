@@ -16,12 +16,15 @@ var build_times: Dictionary = {}
 var _outlines: Array[PackedVector2Array] = []
 
 
-func build(island_id: StringName, _world_seed: int) -> void:
-	id = island_id
-	def = Db.ISLANDS[island_id]
-	name = String(island_id)
+func build(island_id: StringName, _world_seed: int) -> void: raise(IslandBuilder.take(island_id))
+
+
+## Puts a computed island into the world.
+func raise(b: IslandBuilder) -> void:
+	id = b.id
+	def = b.def
+	name = String(id)
 	position = def.pos
-	var b := IslandBuilder.take(island_id)
 	b.commit(self)
 	b.plan.net.fill(roads, position)
 	_place(b)

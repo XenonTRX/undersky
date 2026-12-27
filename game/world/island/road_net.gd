@@ -276,7 +276,7 @@ func layout_junctions() -> void:
 				var j := (i + 1) % n
 				var th := fposmod(arms[j][2] - arms[i][2], TAU)
 				if th >= PI - 0.12: continue
-				if th < deg_to_rad(38.0): problems.append("node %d: arms only %d deg apart" % [ni, rad_to_deg(th)])
+				if th < deg_to_rad(38.0): problems.append("node %d at %v: arms only %d deg apart" % [ni, nd.p.round(), rad_to_deg(th)])
 				var ri := roads[arms[i][0]]; var rj := roads[arms[j][0]]
 				var wi := ri.half(); var wj := rj.half()
 				var rc := minf(KINDS[ri.kind].corner, KINDS[rj.kind].corner)
@@ -296,12 +296,13 @@ func layout_junctions() -> void:
 func solve_heights(nat: Callable, land: Callable) -> void:
 	for nd in nodes:
 		if is_nan(nd.h): nd.h = nat.call(nd.p.x, nd.p.y)
-	for it in 60:
+	for it in 200:
 		var moved := false
 		for r in roads:
 			if not r.anchors.is_empty(): continue
 			var A := nodes[r.a]; var B := nodes[r.b]
-			var lim: float = float(r.opts.get("grade", KINDS[r.kind].grade)) * 0.62 * maxf(r.length - (r.trim_a + r.trim_b) * 0.6, 5.0)
+			var g: float = r.opts.get("grade", KINDS[r.kind].grade); var vr: float = r.opts.get("vr", KINDS[r.kind].vr)
+			var lim := g * 0.8 * maxf(r.length - (r.trim_a + r.trim_b) * 0.9 - g * vr * 1.3, 6.0) # what is left after rounding both ends
 			var over := absf(B.h - A.h) - lim
 			if over <= 0.02 or (A.fixed and B.fixed): continue
 			over *= signf(B.h - A.h); moved = true
@@ -319,6 +320,21 @@ func solve_heights(nat: Callable, land: Callable) -> void:
 			var c := Vector2i((r.pts[i] / CELL).floor())
 			if not _hash.has(c): _hash[c] = PackedInt32Array()
 			_hash[c].append(r.id << 12 | i)
+	for r in roads:
+		if r.opts.get("over", false): _span_crossings(r)
+
+
+## Where this road passes well above another one it needs a deck, even if the hill itself is at its height.
+func _span_crossings(r: Road) -> void:
+	for i in r.pts.size():
+		var c := Vector2i((r.pts[i] / CELL).floor())
+		for x in range(c.x - 1, c.x + 2):
+			for z in range(c.y - 1, c.y + 2):
+				for key: int in _hash.get(Vector2i(x, z), PackedInt32Array()):
+					var o := roads[key >> 12]
+					if o == r: continue
+					var q := key & 4095
+					if r.h[i] - o.h[q] > 5.0 and r.pts[i].distance_to(o.pts[q]) < o.half() + 9.0: r.mode[i] = AIR
 
 
 ## Least-squares plane through the slopes the arms want, so a climbing road does not flatten at every crossing.
@@ -384,17 +400,45 @@ func _profile(r: Road, nat: Callable) -> void:
 			fx[i] = 1 if s <= sa else 0
 			y[i] = lerpf(A.plane(r.pts[i]), B.h, pow(clampf((s - sa) / maxf(r.length - sa, 1.0), 0.0, 1.0), float(r.opts.get("curl", 1.0))))
 			if s <= sa: y[i] = A.plane(r.pts[i])
-	var lim: float = r.step * r.step / (2.0 * float(r.opts.get("vr", k.vr)))
-	for it in 260:
+	var vr: float = r.opts.get("vr", k.vr)
+	if not r.ghost: y = _climb(y, fx, float(r.opts.get("grade", k.grade)) * r.step, ceili(float(r.opts.get("grade", k.grade)) * vr / r.step))
+	var lim: float = r.step * r.step / (2.0 * vr)
+	# Bend limit as constraints on three neighbours at a time, shared by whichever of them may move. Junction
+	# samples may not, so a road leaves each junction along its own slope.
+	for it in 700:
 		var worst := 0.0
-		for i in range(1, n - 1):
-			if fx[i]: continue
+		for q in range(1, n - 1):
+			var i := q if it % 2 == 0 else n - 1 - q
 			var d := (y[i - 1] + y[i + 1]) * 0.5 - y[i]
-			if absf(d) > lim:
-				y[i] += (d - signf(d) * lim) * 0.96
-				worst = maxf(worst, absf(d))
-		if worst < lim * 1.05: break
+			if absf(d) <= lim: continue
+			var w0 := 0.5 * (1 - fx[i - 1]); var w1 := 1.0 - fx[i]; var w2 := 0.5 * (1 - fx[i + 1])
+			var sum := w0 * 0.5 + w1 + w2 * 0.5
+			if sum <= 0.0: continue
+			var k2 := (d - signf(d) * lim) / sum * 1.3
+			y[i - 1] -= w0 * k2; y[i] += w1 * k2; y[i + 1] -= w2 * k2
+			worst = maxf(worst, absf(d))
+		if worst < lim * 1.1: break
 	r.h = y
+
+
+## Closest profile to y that never climbs more than `up` metres per sample between its fixed ends, corners rounded.
+func _climb(y: PackedFloat32Array, fx: PackedByteArray, up: float, soft: int) -> PackedFloat32Array:
+	var a := 0; var b := y.size() - 1
+	while a < b and fx[a + 1]: a += 1
+	while b > a and fx[b - 1]: b -= 1
+	if b - a < 3: return y
+	up = maxf(up * 0.94, absf(y[b] - y[a]) / (b - a) * 1.04) # when the ends are too far apart, spread it evenly
+	var lo := y.duplicate(); var hi := y.duplicate()
+	for i in range(a, b + 1):
+		var v := clampf(y[i], maxf(y[a] - up * (i - a), y[b] - up * (b - i)), minf(y[a] + up * (i - a), y[b] + up * (b - i)))
+		lo[i] = v; hi[i] = v
+	for i in range(a + 1, b + 1): lo[i] = minf(lo[i], lo[i - 1] + up); hi[i] = maxf(hi[i], hi[i - 1] - up)
+	for i in range(b - 1, a - 1, -1): lo[i] = minf(lo[i], lo[i + 1] + up); hi[i] = maxf(hi[i], hi[i + 1] - up)
+	var mid := PackedFloat32Array(); mid.resize(b - a + 1)
+	for i in mid.size(): mid[i] = (lo[a + i] + hi[a + i]) * 0.5
+	mid = _smooth(mid, soft, 2)
+	for i in mid.size(): y[a + i] = mid[i]
+	return y
 
 
 func _bank(r: Road) -> void:
@@ -405,15 +449,18 @@ func _bank(r: Road) -> void:
 	for i in range(1, n - 1):
 		var c := (r.pts[i - 1] + r.pts[i + 1] - r.pts[i] * 2.0) / (r.step * r.step)
 		e[i] = -emax * clampf(c.dot(r.side[i]) * rr, -1.0, 1.0)
-	e = _smooth(e, maxi(int(14.0 / r.step), 1), 2)
+	var fast := r.kind in [&"highway", &"bridge"]
+	e = _smooth(e, maxi(int((34.0 if fast else 16.0) / r.step), 1), 3)
 	var ga := nodes[r.a].g; var gb := nodes[r.b].g
 	var sa := r.trim_a + r.step; var sb := r.trim_b + r.step
-	var blend := clampf((r.length - sa - sb) * 0.45, 5.0, 32.0)
+	var blend := clampf((r.length - sa - sb) * 0.45, 5.0, 75.0 if fast else 34.0)
 	for i in n:
 		var s := i * r.step
 		e[i] = lerpf(e[i], ga.dot(r.side[i]), 1.0 - smoothstep(sa, sa + blend, s))
 		if not r.ghost: e[i] = lerpf(e[i], gb.dot(r.side[i]), 1.0 - smoothstep(sb, sb + blend, r.length - s))
-	r.bank = e
+	var fx := PackedByteArray(); fx.resize(n)
+	for i in n: fx[i] = 1 if i * r.step <= sa or (r.length - i * r.step <= sb and not r.ghost) else 0
+	r.bank = _climb(e, fx, (0.0011 if fast else 0.0026) * r.step, 3) # roll into a bank gently: the edges swing the most
 
 
 func _classify(r: Road, nat: Callable, land: Callable) -> void:
@@ -492,8 +539,14 @@ func fill(g: RoadGraph, origin: Vector3) -> void:
 	for i in nodes.size():
 		if nodes[i].arms.any(func(a: Array) -> bool: return not roads[a[0]].ghost):
 			map[i] = g.add_node(origin + Vector3(nodes[i].p.x, nodes[i].h, nodes[i].p.y))
+	var taken := {}
 	for r in roads:
 		if r.ghost: continue
 		var pts := PackedVector3Array(); pts.resize(r.pts.size() / 2 + 1)
 		for i in pts.size(): pts[i] = origin + Vector3(r.pts[i * 2].x, r.h[i * 2], r.pts[i * 2].y)
-		g.add_edge(map[r.a], map[r.b], pts, r.width, r.kind)
+		var pair := Vector2i(mini(r.a, r.b), maxi(r.a, r.b))
+		if taken.has(pair): # a second road between the same junctions gets a node halfway, so the pair stays unique
+			var m := pts.size() / 2; var mid := g.add_node(pts[m])
+			g.add_edge(map[r.a], mid, pts.slice(0, m + 1), r.width, r.kind); g.add_edge(mid, map[r.b], pts.slice(m), r.width, r.kind)
+		else: g.add_edge(map[r.a], map[r.b], pts, r.width, r.kind)
+		taken[pair] = true

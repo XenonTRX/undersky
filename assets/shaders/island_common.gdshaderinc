@@ -2,7 +2,7 @@
 // level (lamps, signs, shopfronts), baked at build time. Sampling it is how a wet street reflects neon and how
 // walls pick up colour without a single real light.
 uniform sampler2D glow_map : filter_linear, repeat_disable, hint_default_black;
-uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D noise_map : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform vec3 isl_pos;
 uniform float glow_half = 1000.0;
 uniform vec3 key : source_color = vec3(1.0, 0.2, 0.6);
@@ -32,7 +32,9 @@ vec3 wet_reflection(vec3 wpos, vec3 eye, float smear) {
 	v /= dist;
 	float slope = length(v.xz) / max(-v.y, 0.025);
 	vec2 dir = v.xz / max(length(v.xz), 0.001);
-	float jitter = (textureLod(noise_map, wpos.xz * 0.35, 0.0).g - 0.5) * smear * 1.6;
+	// ripples: mipmapped, and gone before they are smaller than a pixel, so nothing crawls at speed
+	float ripple = 1.0 - smoothstep(0.06, 0.3, max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))));
+	float jitter = (texture(noise_map, wpos.xz * 0.22).g - 0.5) * smear * 1.5 * ripple / (1.0 + slope * 0.12); // the lookup already reaches farther with slope
 	vec3 sum = street_glow(wpos.xz + dir * min(2.0 * slope, 40.0) * (1.0 + jitter)) * 0.55;
 	sum += street_glow(wpos.xz + dir * min(5.0 * slope, 70.0) * (1.0 + jitter)) * 0.85;
 	sum += street_glow(wpos.xz + dir * min(8.5 * slope, 100.0) * (1.0 + jitter)) * 0.75;

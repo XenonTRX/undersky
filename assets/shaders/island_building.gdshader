@@ -5,6 +5,8 @@ shader_type spatial;
 // z window style + share lit, w flags (1 shopfront, 2 crown light, 4 edge light, 8 use accent instead of key).
 // Mesh UV.x = 1 marks round shapes.
 uniform float night = 1.0;
+uniform sampler2D shops_color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shops_glow : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 lp;
 varying vec3 ln;
 varying flat vec3 size;
@@ -60,7 +62,8 @@ void fragment() {
 	glass *= inside;
 	float s = seed * 91.7 + face * 13.1;
 	float r1 = hash12(id + s); float r2 = hash12(vec2(floor(id.x / 3.0), id.y) + s * 1.7); float r3 = hash12(id * 1.3 + s + 5.0);
-	float on = step(1.0 - lit, r1 * 0.55 + r2 * 0.45);
+	bool curtain = style > 1.5 && style < 2.5; // all glass: fewer and dimmer rooms, or the tower turns into a white slab
+	float on = step(1.0 - (curtain ? lit * 0.72 : lit), r1 * 0.55 + r2 * 0.45);
 	on = mix(on, lit * 0.8, soft);
 	vec3 warm = vec3(1.0, 0.66, 0.34); vec3 cool = vec3(0.62, 0.8, 1.0);
 	float cold_share = style > 1.5 && style < 2.5 ? 0.75 : (style > 4.5 ? 0.8 : 0.28);
@@ -68,6 +71,15 @@ void fragment() {
 	wc = mix(wc, neon, step(0.93, fract(r3 * 7.0)));
 	wc = mix(wc, mix(warm, cool, cold_share), soft);
 	float bright = mix(0.35 + 1.1 * r1 * r3, 0.62, soft);
+	// Farther off, whole groups of windows are lit or dark together, sized to stay about two pixels wide: a tower
+	// at 3 km still sparkles instead of averaging out to beige.
+	float lv = clamp(log2(max(max(fw.x, fw.y) * 2.2, 1.0)), 0.0, 5.0); float l0 = floor(lv); float far_on = 0.0;
+	for (int q = 0; q < 2; q++) {
+		float l = l0 + float(q); float rr = hash12(floor(cell / exp2(l)) + s + l * 17.0);
+		far_on += (q == 0 ? 1.0 - (lv - l0) : lv - l0) * step(1.0 - lit * 0.62, rr) * (0.6 + 1.5 * fract(rr * 37.0));
+	}
+	on = mix(on, far_on * min(0.22 / (g.z * g.w), 1.0), soft); // all-glass towers would otherwise be white slabs
+	if (curtain) on *= mix(0.45, 1.0, soft);
 	float detail = near_fade(dist * 1.4) * (1.0 - soft);
 	if (detail > 0.01) { // a room behind the pane: ceiling light, back wall, blinds, furniture along the floor
 		vec2 q = clamp((f - 0.5) / g.zw + 0.5, 0.0, 1.0);
@@ -97,9 +109,11 @@ void fragment() {
 		float open = step(0.3, sr);
 		float pane = step(0.35, h) * step(h, 3.5) * step(0.05, bf) * step(bf, 0.95) * step(abs(u) + 0.5, hw);
 		vec3 sc = sr < 0.5 ? warm : (sr < 0.68 ? key : (sr < 0.86 ? accent : cool));
-		float goods = 0.45 + 0.55 * texture(noise_map, vec2(u * 0.13 + sr, h * 0.16)).r;
-		emit += sc * pane * open * goods * (0.55 + 0.5 * smoothstep(0.3, 3.5, h)) * 1.15 * night;
-		wall = mix(wall, vec3(0.03), pane);
+		vec2 tile = floor(vec2(hash12(vec2(sr, 11.0)), hash12(vec2(sr, 23.0))) * 4.0);
+		vec2 suv = (tile + clamp(vec2((bf - 0.05) / 0.9, 1.0 - (h - 0.35) / 3.15), 0.02, 0.98)) / 4.0; // one of 16 painted interiors
+		vec2 sx = dFdx(vec2(u / 25.2, -h / 12.6)); vec2 sy = dFdy(vec2(u / 25.2, -h / 12.6));
+		emit += textureGrad(shops_glow, suv, sx, sy).rgb * mix(vec3(1.0), sc, 0.35) * pane * open * 1.5 * night;
+		wall = mix(wall, textureGrad(shops_color, suv, sx, sy).rgb * 0.4 * open + 0.02, pane);
 		rough = mix(rough, 0.1, pane);
 		float fascia = step(3.85, h) * step(h, 4.6) * step(0.06, bf) * step(bf, 0.94) * step(abs(u) + 0.5, hw);
 		float glyph = step(0.42, hash12(floor(vec2(u * 3.4, h * 5.2)) + sr * 40.0));
