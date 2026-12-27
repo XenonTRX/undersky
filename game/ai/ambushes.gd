@@ -23,14 +23,15 @@ func _init(director: AirDirector) -> void:
 
 ## 0 beside a big police station .. 1 on Tumbledown's doorstep.
 static func lawless(p: Vector3) -> float:
-	var best := 0.45
+	var wild := 0.0
+	var calm := 0.0
 	for d: Dictionary in Db.ISLANDS.values():
 		var k := clampf(1.0 - (p.distance_to(d.pos) - 900.0) / 4200.0, 0.0, 1.0)
-		if int(d.police) == 0: best = maxf(best, 0.45 + 0.75 * k)
-		else: best = minf(best, 0.45 - 0.08 * int(d.police) * k) if best <= 0.45 else best
+		if int(d.police) == 0: wild = maxf(wild, 0.75 * k)
+		else: calm = maxf(calm, 0.14 * int(d.police) * k)
 	for c: Dictionary in Db.CLOUDS.values():
-		best = maxf(best, 0.45 + 0.6 * clampf(1.0 - (p.distance_to(c.pos) - float(c.radius)) / CLOUD_EDGE, 0.0, 1.0))
-	return clampf(best, 0.0, 1.0)
+		wild = maxf(wild, 0.6 * clampf(1.0 - (p.distance_to(c.pos) - float(c.radius)) / CLOUD_EDGE, 0.0, 1.0))
+	return clampf(0.45 + wild - calm, 0.0, 1.0)
 
 
 func think(dt: float) -> void:

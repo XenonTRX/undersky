@@ -29,7 +29,7 @@ func _ready() -> void:
 ## Every berth pair of every lane, on paper: does any curve touch rock or turn too tightly?
 func _check_routes() -> void:
 	var sky := AirDirector.instance
-	while not sky._open: await get_tree().physics_frame
+	while sky.traffic.trips.is_empty(): await get_tree().physics_frame
 	for id: StringName in Db.ISLANDS: print("[air] %s has %d berths %s" % [id, sky.traffic.berths[id].size(), sky.traffic.berths[id].map(func(b: SkyTraffic.Berth) -> Vector3: return (b.pos - Db.ISLANDS[id].pos).round())])
 	for way: Array in sky.traffic.routes:
 		var list: Array = sky.traffic.routes[way]
