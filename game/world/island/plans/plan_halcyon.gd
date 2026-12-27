@@ -66,14 +66,17 @@ func roads() -> void:
 		for iz in range(a[1], a[2] + 1): col.append(cut[Vector2(a[0], iz)])
 		net.path(col, &"alley", 8.0)
 	# arcs between the grid and the Loop
-	net.path([g[Vector2i(3, -3)], Vector2(575, -425), me[-2], me[0], me[2], Vector2(560, 430), g[Vector2i(3, 3)]], &"street", 14.0)
-	net.path([mw[0], mw[2], Vector2(-560, 430), g[Vector2i(-3, 3)]], &"street", 14.0)
+	net.path([g[Vector2i(3, -3)], Vector2(575, -425), me[-2], me[0], me[2], Vector2(532, 372), g[Vector2i(3, 3)]], &"street", 14.0)
+	net.path([mw[0], mw[2], Vector2(-530, 372), g[Vector2i(-3, 3)]], &"street", 14.0)
 	# the quay runs below the elevated Loop
 	var q := [net.node(560, 690), net.node(292, 800), net.node(0, 832), net.node(-292, 802), net.node(-556, 690)]
 	net.path([e2, Vector2(800, 400), Vector2(740, 560), q[0], q[1], q[2], q[3], q[4], Vector2(-735, 560), Vector2(-800, 420), w2], &"street", 18.0)
 	net.path([g[Vector2i(1, 3)], Vector2(190, 600), q[1]], &"street", 14.0)
 	net.path([g[Vector2i(-1, 3)], Vector2(-180, 600), q[3]], &"street", 14.0)
-	net.path([q[0], Vector2(480, 640), Vector2(380, 690), q[1]], &"alley", 9.0)
+	net.path([q[0], Vector2(470, 632), Vector2(336, 690), q[1]], &"alley", 9.0)
+	# two streets that stop at the edge of the upper city: over the Loop, down into the docks
+	jump_road(cut[Vector2(1.5, 3)], [], Vector2(266, 541), 7.0, 12.0, 70.0)
+	jump_road(cut[Vector2(-2.5, 3)], [], Vector2(-380, 520), 7.0, 12.0, 70.0)
 	# east terrace, more pads
 	net.path([e0, Vector2(868, -40), Vector2(872, -230), e1], &"street", 16.0)
 	# Lantern Hill: up through the old town and back
@@ -83,7 +86,7 @@ func roads() -> void:
 
 
 func places() -> void:
-	want(&"pad", [Vector2(150, 900), Vector2(-150, 900), Vector2(420, 850), Vector2(900, -130), Vector2(-430, 840)])
+	want(&"pad", [Vector2(150, 900), Vector2(420, 850), Vector2(900, -130), Vector2(-430, 840)])
 	want(&"vault", [Vector2(80, 90), Vector2(-250, -170)])
 	want(&"garage", [Vector2(-90, 480), Vector2(430, -90), Vector2(640, 150)], {kinds = [&"street"]})
 	want(&"police", [Vector2(260, -330), Vector2(-430, 230)], {kinds = [&"street"]})
@@ -134,4 +137,5 @@ func landmarks(c: IslandCity, _m: RoadMesher) -> void:
 		if not free or net.clearance(p) < 15.0: continue
 		c.claim(rc)
 		c.prop(&"crane", IslandCity.rect_xform(rc, c.ground(p.x, p.y)))
+		c.beacon(IslandCity.rect_xform(rc, c.ground(p.x, p.y)) * Vector3(0, 47, 0), Color(1, 0.2, 0.12), 2.0, 0.5)
 		for sx: float in [-9.0, 9.0]: c.boxes.append([IslandCity.rect_xform(rc, c.ground(p.x, p.y)).translated_local(Vector3(sx, 17, 0)), Vector3(2.4, 34, 18)])
