@@ -14,6 +14,7 @@ var net := RoadNet.new()
 var sites: IslandSites
 var noise := FastNoiseLite.new()
 var traffic_lights := true
+var billboards := true
 var look := {}               ## shader parameters that differ from the defaults
 var extra := {}              ## name -> MeshBuf of special surfaces (water, slag), not solid
 var extra_mat := {}          ## name -> material key
@@ -80,13 +81,39 @@ func want(kind: StringName, spots: Array, opts: Dictionary = {}) -> void:
 	for s: Vector2 in spots: sites.place(kind, s, opts)
 
 
-## A dead-end approach that ends in a launch lip `up` metres above its start. from = node, to = lip position.
-func jump_road(from: int, bend: Array, lip: Vector2, up: float, width: float, gap: float, kind: StringName = &"dirt", opts: Dictionary = {}) -> void:
-	var base := net.nodes[from]
-	var h: float = (base.h if not is_nan(base.h) else height(base.p.x, base.p.y)) + up
-	var end := net.node(lip.x, lip.y, h)
-	var items: Array = [from]; items.append_array(bend); items.append(end)
-	var o := {ghost = true, curl = 2.4, rail = &"none", lift = 3.0}
+## A run-up that ends in a launch lip `up` metres above its start and points at open ground `gap` metres on.
+## Not part of the road graph. The strip it lands on is kept clear of buildings.
+func jump_road(from: int, bend: Array, lip: Vector2, up: float, width: float, gap: float, kind: StringName = &"alley", opts: Dictionary = {}) -> void:
+	var o := {ghost = true, curl = 2.2, rail = &"none", lift = 3.0, lamps = 0.0, marks = 0.0, suspended = false}
 	o.merge(opts, true)
-	var made := net.path(items, kind, width, o)
-	jumps.append({road = made[-1], gap = gap})
+	jumps.append({road = _stub(from, bend, lip, up, width, kind, o), gap = gap})
+
+
+## The far half of a broken bridge: a deck that reaches out and stops.
+func landing_road(from: int, lip: Vector2, up: float, width: float, kind: StringName = &"alley") -> void:
+	_stub(from, [], lip, up, width, kind, {ghost = true, curl = 1.0, vr = 140.0, rail = &"none", lift = 3.0, lamps = 0.0, marks = 0.0, suspended = false})
+
+
+func _stub(from: int, bend: Array, lip: Vector2, up: float, width: float, kind: StringName, o: Dictionary) -> RoadNet.Road:
+	var base := net.nodes[from]
+	if is_nan(base.h): base.h = height(base.p.x, base.p.y)
+	base.fixed = true
+	var end := net.node(lip.x, lip.y, base.h + up)
+	var items: Array = [from]; items.append_array(bend); items.append(end)
+	return net.path(items, kind, width, o)[-1]
+
+
+## Called once heights are known: where to start the run-up, and the strip to keep free.
+func finish_jumps() -> void:
+	for j in jumps:
+		var r: RoadNet.Road = j.road
+		var s := maxf(r.length - 60.0, r.trim_a + 1.0)
+		var f := r.forward(s); f.y = 0.0
+		j.t = Transform3D(Basis.looking_at(f), r.point(s))
+		j.lip = r.point(r.length); j.dir = (r.point(r.length) - r.point(r.length - 1.5)).normalized()
+		var d2 := Vector2(j.dir.x, j.dir.z).normalized()
+		j.clear = IslandCity.rect_at(r.at(r.length) + d2 * (float(j.gap) * 0.5 + 45.0), d2, r.width + 16.0, float(j.gap) + 100.0)
+		sites.keep_clear.append(j.clear)
+
+
+static func v3(p: Vector2, h: float) -> Vector3: return Vector3(p.x, p.y, h)

@@ -65,6 +65,7 @@ func spawn_ship(at: LandingPad) -> void:
 
 
 func _on_spawned(e: Node3D) -> void:
+	if e.get("owner_peer") == null: return # crates and the like belong to nobody
 	if int(e.get("owner_peer")) != Net.my_id() or e.get_multiplayer_authority() != Net.my_id():
 		return
 	if e is Ship:

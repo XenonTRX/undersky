@@ -5,9 +5,11 @@ extends RefCounted
 
 const CHUNK := 300.0
 ## Draw distance per piece; 0 = always visible and batched for the whole island.
-const RANGE := {&"cone": 220.0, &"crate": 320.0, &"bench": 260.0, &"barrier": 420.0, &"traffic_light": 520.0, &"street_lamp": 800.0, &"container": 1500.0,
-	&"tree_a": 1600.0, &"tree_b": 1100.0, &"rock_a": 1100.0, &"rock_b": 1100.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1300.0, &"stilt_house": 0.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0}
-const MODEL_RANGE := 750.0
+const RANGE := {&"cone": 220.0, &"crate": 320.0, &"bench": 260.0, &"barrier": 420.0, &"traffic_light": 520.0, &"street_lamp": 700.0, &"container": 1300.0,
+	&"tree_a": 600.0, &"tree_b": 3600.0, &"rock_a": 1000.0, &"rock_b": 1200.0, &"terminal_kiosk": 500.0, &"scrap_pile": 1000.0, &"stilt_house": 2600.0, &"silo": 0.0, &"crane": 0.0, &"radar_dish": 0.0,
+	&"garage_building": 1800.0, &"police_station": 0.0, &"vault_building": 0.0, &"fortress_wall": 0.0, &"fortress_tower": 0.0, &"bridge_pylon": 0.0, &"gantry": 0.0}
+const MODEL_RANGE := 600.0
+const SHADE := {&"tower_a": Vector2(0.5, 0.86), &"tower_b": Vector2(0.6, 0.62), &"tower_c": Vector2(0.62, 0.95), &"factory_a": Vector2(0.7, 0.34)} ## share of width and height
 const WIN_OFFICE := 0.0
 const WIN_RIBBON := 1.0
 const WIN_GLASS := 2.0
@@ -73,16 +75,18 @@ func part(shape: StringName, t: Transform3D, off: Vector3, size: Vector3, tint: 
 func _chunk(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
 
 
-func prop(n: StringName, t: Transform3D, tint: Color = Color.WHITE, solid: bool = false) -> void:
-	if not IslandKit.pieces.has(n): return
-	var rg: float = RANGE.get(n, 700.0)
-	var key: Variant = n if rg <= 0.0 else [n, _chunk(t.origin)]
-	put(key, {piece = n, mat = &"prop", range = rg, at = _chunk(t.origin)}, t, tint, Color(rng.randf(), 0, 0, 0))
+## A Blender model. White means "as painted"; its neon takes the island's key colour unless told otherwise.
+func prop(n: StringName, t: Transform3D, tint: Color = Color.WHITE, solid: bool = false, neon: Color = plan.key) -> void:
+	var rg: float = RANGE.get(n, 900.0)
+	put([n, _chunk(t.origin)], {piece = n, mat = &"model", range = rg, at = _chunk(t.origin)}, t, IslandKit.pieces[n].tint if tint == Color.WHITE else tint, Color(rng.randf(), neon.r, neon.g, neon.b))
 	if solid: solid_piece(n, t)
 
 
 func solid_piece(n: StringName, t: Transform3D) -> void:
 	var p: Dictionary = IslandKit.pieces[n]; var s: Vector3 = p.size
+	if n in [&"tree_a", &"tree_b"]: # only the trunk stops a car
+		boxes.append([t * Transform3D(Basis.IDENTITY, Vector3.UP * 1.5), Vector3(0.6, 3.0, 0.6)])
+		return
 	boxes.append([Transform3D(t.basis.orthonormalized(), t * (p.offset + Vector3.UP * s.y * 0.5)), s * t.basis.get_scale()])
 
 
@@ -165,19 +169,20 @@ func fill() -> void:
 		if lot.kind == &"pad": # nothing in front of the nose
 			claim(rect_at(lot.front + lot.back * (lot.d + 30.0), lot.back, lot.w + 20.0, 60.0))
 		dress(lot)
+	for rc in plan.sites.keep_clear: claim(rc)
+	for r in net.roads: _billboards(r)
 	for r in net.roads:
 		if r.opts.get("line", r.kind in [&"street", &"alley", &"highway"]) and not r.ghost:
 			for sgn: float in [1.0, -1.0]: _line(r, sgn)
 	_infill()
+	for t in pylons: prop(&"bridge_pylon", t, Color.WHITE, false, plan.accent); for x: float in [-13.5, 13.5]: boxes.append([(t * Transform3D(Basis.IDENTITY, Vector3(x, 25.0, 0))).orthonormalized(), Vector3(2.4, 50.0 * t.basis.y.length(), 3.0)])
 	for r in net.roads: _furnish(r)
 	_junction_lights()
 
 
 func _pick(st: Dictionary) -> Dictionary:
 	var model: StringName = &""
-	if not (st.models as Array).is_empty():
-		var n: StringName = st.models[rng.randi() % st.models.size()]
-		if IslandKit.has_model(n): model = n
+	if not (st.models as Array).is_empty() and rng.randf() < float(st.get("model_share", 0.62)): model = st.models[rng.randi() % st.models.size()]
 	var k := rng.randf(); var out := {model = model, scale = 1.0}
 	out.w = lerpf(st.w[0], st.w[1], rng.randf()); out.d = lerpf(st.d[0], st.d[1], rng.randf()); out.h = lerpf(st.h[0], st.h[1], k * k)
 	if model != &"":
@@ -253,9 +258,16 @@ func erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: fl
 		var p: Dictionary = IslandKit.pieces[pk.model]
 		var neon := plan.key if rng.randf() < 0.6 else plan.accent
 		var m := Transform3D(Basis(t.basis.x * pk.scale, t.basis.y * pk.tall, t.basis.z * pk.scale), t * (-(p.offset as Vector3) * pk.scale))
-		put([pk.model, _chunk(t.origin)], {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}, m, neon, Color(_seed, 0, 0, 0))
-		part(&"box", t, Vector3.ZERO, Vector3(pk.w * 0.94, pk.h * 0.94, pk.d * 0.94), st.tints[0], st.win, st.lit, 0, found, true)
-		part(&"box", t, Vector3(0, -0.02, 0), Vector3(pk.w * 0.98, 0.02, pk.d * 0.98), st.tints[0], BLANK, 0.0, 0, found)
+		var tint: Color = (st.tints as Array)[rng.randi() % st.tints.size()]; tint = tint * rng.randf_range(0.85, 1.3); tint.a = 1.0
+		var info := {piece = pk.model, mat = &"model", range = MODEL_RANGE, at = _chunk(t.origin)}
+		# A plain box inside the walls throws the shadow, for 10 triangles instead of 2000 per cascade. It has to stay
+		# within the narrowest tier, or it would shade the model's own walls.
+		var fit: Vector2 = SHADE.get(pk.model, Vector2(0.84, 0.95)); info.proxy = true
+		put([&"shade", _chunk(t.origin)], {shape = &"box", mat = &"building", range = MODEL_RANGE, shadow = true, at = _chunk(t.origin)}, t * Transform3D(Basis.from_scale(Vector3(pk.w * fit.x, pk.h * fit.y, pk.d * fit.x)), Vector3.ZERO), Color.WHITE, Color(0, 0, 0, 0))
+		put([pk.model, _chunk(t.origin)], info, m, tint, Color(_seed, neon.r, neon.g, neon.b))
+		part(&"box", t, Vector3.ZERO, Vector3(pk.w * 0.94, pk.h * 0.94, pk.d * 0.94), tint, st.win, st.lit, CROWN | (ALT if neon == plan.accent else 0) if pk.h > 30.0 else 0, found, true)
+		part(&"box", t, Vector3(0, -0.02, 0), Vector3(pk.w * 0.98, 0.02, pk.d * 0.98), tint * 0.8, BLANK, 0.0, 0, found)
+		if front: glow(t * Vector3(0, 0, -pk.d * 0.5 - 4.0), neon.lerp(Color(1, 0.75, 0.5), 0.5), clampf(pk.w * 0.6, 8.0, 16.0))
 		if front and rng.randf() < float(st.sign): _blade(t, pk.w, pk.d, pk.h)
 		return
 	mass(t, pk.w, pk.d, pk.h, st, found, front)
@@ -304,7 +316,9 @@ func mass(t: Transform3D, w: float, d: float, h: float, st: Dictionary, found: f
 				for i in maxi(int(w / 11.0), 1):
 					var x := (i - (maxi(int(w / 11.0), 1) - 1) * 0.5) * 11.0
 					var open := rng.randf() < 0.45
-					hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.05), Vector3(6.0, 5.0, 0.2), RoadMesher.glow(Color(1, 0.74, 0.42), 0.35) if open else Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55))
+					var up_by := rng.randf_range(1.6, 3.4) if open else 0.0 # a roller door, left part way up
+					hard_box(t, Vector3(x, 0.1 + up_by, -d * 0.5 - 0.05), Vector3(6.0, 5.0 - up_by, 0.2), Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55))
+					if open: hard_box(t, Vector3(x, 0.1, -d * 0.5 - 0.03), Vector3(6.0, up_by, 0.1), RoadMesher.glow(Color(1, 0.56, 0.22), 0.26))
 					if open: glow(t * Vector3(x, 0, -d * 0.5 - 4.0), Color(1, 0.7, 0.4), 12.0)
 		&"factory":
 			part(&"box", t, Vector3.ZERO, Vector3(w, h, d), tint, WIN_PLANT, lit, (CROWN | alt) if neon else 0, found)
@@ -330,11 +344,9 @@ func mass(t: Transform3D, w: float, d: float, h: float, st: Dictionary, found: f
 		var c: Color = [plan.key, plan.accent, Color(1, 0.72, 0.42)][rng.randi() % 3]
 		glow(t * Vector3(0, 0, -d * 0.5 - 4.0), c, clampf(w * 0.6, 8.0, 18.0))
 	if front and rng.randf() < float(st.sign): _blade(t, w, d, h)
-	if front and h > 14.0 and rng.randf() < float(st.sign) * 0.35:
-		var c := plan.accent if rng.randf() < 0.5 else plan.key; var sw := w * rng.randf_range(0.45, 0.8)
-		if st.kind in [&"mid", &"low"]:
-			sign_box(t.translated_local(Vector3(0, h + 1.2, -d * 0.36)), Vector3(sw, rng.randf_range(3.0, 5.5), 0.5), c, 0.0)
-			for x: float in [-0.35, 0.35]: hard_box(t, Vector3(sw * x, h - 0.2, -d * 0.36 + 0.5), Vector3(0.3, 3.0, 0.3), Color(0.1, 0.1, 0.12))
+	if front and h > 8.0 and h < 60.0 and w > 13.0 and st.kind in [&"mid", &"low", &"factory", &"shed"] and rng.randf() < float(st.sign) * 0.4:
+		var k := clampf(w * 0.7 / 12.9, 0.8, 1.5)
+		prop(&"neon_sign_c", (t * Transform3D(Basis.IDENTITY, Vector3(0, h - 0.1, -d * 0.3))).scaled_local(Vector3.ONE * k), Color.WHITE, false, plan.accent if rng.randf() < 0.5 else plan.key)
 
 
 func _blade(t: Transform3D, w: float, d: float, h: float) -> void:
@@ -364,6 +376,7 @@ func stack(p: Vector3, h: float, r: float) -> void:
 	boxes.append([Transform3D(Basis.IDENTITY, p + Vector3.UP * h * 0.5), Vector3(r * 2.0, h, r * 2.0)])
 
 
+var pylons: Array[Transform3D] = [] ## from the road mesher
 var hard: MeshBuf ## vertex-coloured one-off geometry, shared with the road mesher
 func hard_box(t: Transform3D, off: Vector3, size: Vector3, c: Color) -> void: hard.box(t.translated_local(off), size, c)
 
@@ -389,31 +402,15 @@ func dress(lot: Dictionary) -> void:
 			block(hut, 9.0, 8.0, 4.4, Color(0.2, 0.2, 0.24), WIN_RIBBON, 0.9, CROWN)
 			for i in 3: prop(&"crate", t.translated_local(Vector3(-w * 0.5 + 4.0 + i * 1.5, 0, -27.0 + (i % 2) * 1.4)), Color.WHITE, true)
 		&"garage":
-			if not _landmark(&"garage_building", lot, t):
-				var d := 14.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 1.0))
-				block(bt, w - 4.0, d, 7.5, Color(0.17, 0.16, 0.2), BLANK, 0.0, CROWN)
-				hard_box(bt, Vector3(-3.0, 0.05, -d * 0.5 - 0.06), Vector3(9.0, 5.4, 0.2), RoadMesher.glow(warm, 0.42))
-				hard_box(bt, Vector3(7.0, 0.05, -d * 0.5 - 0.06), Vector3(3.4, 3.0, 0.2), RoadMesher.glow(a, 0.35))
-				text("GARAGE", bt.translated_local(Vector3(0, 6.1, -d * 0.5 - 0.3)), 1.5, k)
+			_landmark(&"garage_building", lot, t, k)
 			for i in 3: prop(&"cone", t.translated_local(Vector3(-w * 0.42, 0, -4.0 + i * 3.0)))
 			glow(t.origin, warm, 15.0); glow(t.origin, k, 12.0)
 		&"police":
-			if not _landmark(&"police_station", lot, t):
-				var d := 20.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 1.5))
-				block(bt, w - 6.0, d, 11.0, Color(0.2, 0.22, 0.28), WIN_RIBBON, 0.7, CROWN)
-				part(&"box", bt, Vector3(-w * 0.25, 11.0, 2), Vector3(12, 9, 11), Color(0.22, 0.24, 0.3), WIN_RIBBON, 0.8)
-				for i in 3: hard_box(bt, Vector3(3.0 + i * 6.0, 0.05, -d * 0.5 - 0.06), Vector3(4.6, 4.2, 0.2), Color(0.1, 0.11, 0.14))
-				text("CONSTABULARY", bt.translated_local(Vector3(2.0, 8.3, -d * 0.5 - 0.3)), 1.7, Color(0.45, 0.65, 1.0))
-				for x: float in [-1.0, 1.0]: hard_box(bt, Vector3(x * (w * 0.5 - 4.0), 11.2, -d * 0.5 + 0.8), Vector3(1.6, 0.7, 0.8), RoadMesher.glow(Color(1, 0.1, 0.12) if x < 0 else Color(0.15, 0.35, 1), 0.95))
+			_landmark(&"police_station", lot, t, Color(0.16, 0.34, 1.0))
 			glow(t.origin, Color(0.25, 0.45, 1.0), 24.0)
 		&"vault":
-			if not _landmark(&"vault_building", lot, t):
-				var d := 22.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 1.5))
-				block(bt, w - 6.0, d, 13.0, Color(0.24, 0.22, 0.24), WIN_SLIT, 0.5, CROWN | ALT)
-				for i in 6: hard_box(bt, Vector3((i - 2.5) * (w - 8.0) / 5.5, 0, -d * 0.5 - 1.4), Vector3(1.5, 10.0, 1.5), Color(0.3, 0.28, 0.3))
-				hard_box(bt, Vector3(0, 10.0, -d * 0.5 - 1.0), Vector3(w - 5.0, 2.2, 3.4), Color(0.26, 0.24, 0.27))
-				hard.tube(bt * Vector3(0, 0.1, -d * 0.5 + 0.0), 3.2, 3.2, 5.8, 20, RoadMesher.glow(Color(1, 0.8, 0.4), 0.3))
-				text(plan.vault_name(), bt.translated_local(Vector3(0, 10.4, -d * 0.5 - 2.9)), 1.3, a)
+			var m := _landmark(&"vault_building", lot, t, a)
+			text(plan.vault_name(), m * Transform3D(Basis.IDENTITY, Vector3(0, 27.0, -9.2)), 2.4, a)
 			glow(t.origin, Color(1, 0.8, 0.45), 20.0)
 		&"jobs":
 			var d := 13.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 0.5))
@@ -445,9 +442,7 @@ func dress(lot: Dictionary) -> void:
 			prop(&"crate", t.translated_local(Vector3(w * 0.36, 0, back - 3.0)), Color.WHITE, true); prop(&"crate", t.translated_local(Vector3(w * 0.36, 1.1, back - 3.1)), Color.WHITE)
 			glow(t.origin, a, 9.0)
 		&"truck_depot":
-			var d := 18.0; var bt := t.translated_local(Vector3(0, 0, back - d * 0.5 - 1.0))
-			var st := style({kind = &"shed", tints = [Color(0.2, 0.19, 0.22)], lit = 0.5})
-			mass(bt, w - 6.0, d, 10.0, st, 1.5, true); boxes.append([bt.translated_local(Vector3.UP * 5.0), Vector3(w - 6.0, 10, d)])
+			_landmark(&"warehouse_b", lot, t, a)
 			for i in 4: prop(&"container", Transform3D(t.basis, t * Vector3(-w * 0.5 + 3.0 + i * 3.0, 0, 5.0)), [Color(0.5, 0.18, 0.1), Color(0.14, 0.3, 0.42), Color(0.45, 0.36, 0.12), Color(0.2, 0.3, 0.2)][i], true)
 			glow(t.origin, warm, 24.0)
 		&"race_start":
@@ -456,15 +451,13 @@ func dress(lot: Dictionary) -> void:
 			for i in 10: hard.box(t.translated_local(Vector3((i - 4.5) * w * 0.084, 5.6, 3.6)), Vector3(w * 0.084, 0.6, 0.42), RoadMesher.glow(Color(1, 1, 1), 0.35) if i % 2 else Color(0.03, 0.03, 0.03))
 
 
-## Uses the Blender landmark when it exists. It stands at the back of the lot and is scaled to fit it.
-func _landmark(n: StringName, lot: Dictionary, t: Transform3D) -> bool:
-	if not IslandKit.has_model(n): return false
-	var p: Dictionary = IslandKit.pieces[n]; var s: Vector3 = p.size; var room: float = lot.d - lot.focus - 5.0
-	var k := clampf(minf((lot.w - 3.0) / s.x, room / s.z), 0.5, 1.4)
+## One of the big models at the back of its lot, scaled to fit.
+func _landmark(n: StringName, lot: Dictionary, t: Transform3D, neon: Color) -> Transform3D:
+	var p: Dictionary = IslandKit.pieces[n]; var s: Vector3 = p.size; var room: float = lot.d - lot.focus - 4.0
+	var k := clampf(minf((lot.w - 2.0) / s.x, room / s.z), 0.5, 1.4)
 	var m := Transform3D(t.basis.scaled_local(Vector3.ONE * k), t * (Vector3(0, 0, lot.d - lot.focus - s.z * k * 0.5 - 0.5) - (p.offset as Vector3) * k))
-	put(n, {piece = n, mat = &"model", range = 0.0}, m, plan.key, Color(rng.randf(), 0, 0, 0))
-	solid_piece(n, m)
-	return true
+	prop(n, m, Color.WHITE, true, neon)
+	return m
 
 
 ## A plain building with collision, for landmarks.
@@ -472,6 +465,24 @@ func block(t: Transform3D, w: float, d: float, h: float, tint: Color, win: float
 	part(shape, t, Vector3.ZERO, Vector3(w, h, d), tint, win, lit, flags, found)
 	boxes.append([t.translated_local(Vector3(0, (h - found) * 0.5, 0)), Vector3(w, h + found, d)])
 	claim({c = Vector2(t.origin.x, t.origin.z), right = Vector2(t.basis.x.x, t.basis.x.z), back = Vector2(t.basis.z.x, t.basis.z.z), w = w, d = d})
+
+
+## Advertising beside the fast roads, angled at oncoming traffic, wherever there is room.
+func _billboards(r: RoadNet.Road) -> void:
+	if r.ghost or r.width < 18.0 or r.opts.get("gantry", true) == false or not plan.billboards: return
+	var s := r.trim_a + rng.randf_range(20.0, 90.0)
+	while s < r.length - r.trim_b - 16.0:
+		var n: StringName = &"billboard_a" if rng.randf() < 0.6 else &"billboard_b"; var size := IslandKit.size(n)
+		var out := r.half() + 2.5 + size.x * 0.5; var sgn := 1.0 if rng.randf() < 0.5 else -1.0 # seen by whoever drives on that side
+		if r.mode_at(s) == RoadNet.GROUND:
+			var back := r.forward(s) * sgn; var side := r.side_at(s); var c := r.at(s) + side * out * sgn
+			var yaw := Vector2(back.x, back.z).rotated(0.3).normalized(); var rc := rect_at(c, yaw, size.x, size.z)
+			if is_free(rc, 1.0) and not fits(rc, 0.6).is_empty():
+				claim(rc)
+				var neon := plan.key if rng.randf() < 0.5 else plan.accent; var t := rect_xform(rc, ground(c.x, c.y) - 0.3)
+				prop(n, t, Color.WHITE, false, neon); boxes.append([t.translated_local(Vector3.UP * 3.0), Vector3(2.2 if n == &"billboard_a" else 5.0, 6.0, 2.0)])
+				glow(t * Vector3(0, 0, -6), neon, 16.0)
+		s += rng.randf_range(150.0, 280.0)
 
 
 # ------------------------------------------------------------------ street furniture
@@ -491,7 +502,7 @@ func _furnish(r: RoadNet.Road) -> void:
 				var z := Vector3(sd.x, 0, sd.y)
 				var t := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), p)
 				prop(&"street_lamp", t)
-				var head := t * Vector3(0, 8.0, -2.5)
+				var head := t * Vector3(0, 8.7, -3.4)
 				lamps.append(head); lamp_cols.append(lamp_color)
 				beacon(head, lamp_color, 1.1)
 				glow(head, lamp_color, 17.0)
@@ -499,6 +510,15 @@ func _furnish(r: RoadNet.Road) -> void:
 	if r.kind == &"highway" and r.length > 170.0 and r.opts.get("gantry", true):
 		var m := r.length * 0.5
 		if r.mode_at(m) != RoadNet.BORE: gantry(r, m)
+	if r.kind == &"street" and r.walk > 2.0 and r.width >= 13.0:
+		var at := r.trim_a + 16.0
+		while at < r.length - r.trim_b - 8.0:
+			var p := r.point(at, -side * (r.half() + 8.0)); var st := plan.district(p.x, p.z)
+			if r.mode_at(at) == RoadNet.GROUND and rng.randf() < float(st.get("sign", 0.0)) * 0.45:
+				var z := r.forward(at) * -side; z.y = 0.0; z = z.normalized(); var q := r.point(at, -side * (r.half() - 0.5), RoadNet.KERB); var free := true
+				for lot in plan.sites.lots: free = free and not (lot.road == r and lot.sgn == -side and absf(float(lot.s) - at) < lot.w * 0.5 + 3.0)
+				if free: prop(&"neon_sign_a" if rng.randf() < 0.55 else &"neon_sign_b", Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z).scaled_local(Vector3.ONE * 0.62), q), Color.WHITE, false, plan.key if rng.randf() < 0.5 else plan.accent); glow(q, plan.key, 9.0)
+			at += 24.0
 	if r.kind == &"street" and rng.randf() < 0.3 and r.length > 80.0: # roadworks and clutter to smash through
 		var m := r.length * rng.randf_range(0.35, 0.65); var u := (r.width * 0.5 - 1.2) * side
 		if r.mode_at(m) == RoadNet.GROUND:
@@ -528,7 +548,7 @@ func _junction_lights() -> void:
 			var s: float = r.length - r.trim_b + 0.5 if arm[1] else r.trim_a - 0.5
 			var sgn := 1.0 if arm[1] else -1.0 # right-hand side for traffic coming in
 			var u := sgn * (r.half() - 0.8)
-			var sd := r.side_at(s) * sgn; var z := Vector3(sd.x, 0, sd.y)
+			var z := r.forward(s) * sgn; z.y = 0.0; z = z.normalized() # the way traffic comes in; the arm reaches out over it
 			prop(&"traffic_light", Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), r.point(s, u, RoadNet.KERB)))
 
 
@@ -538,8 +558,8 @@ func scatter(n: StringName, count: int, where: Callable, scales: Array, tints: A
 	for i in count:
 		var x := rng.randf_range(-half, half); var z := rng.randf_range(-half, half); var k := rng.randf_range(scales[0], scales[1]); var yaw := rng.randf() * TAU
 		var c: Color = tints[rng.randi() % tints.size()]
-		if land.inside(x, z) < 8.0 or land.clear_at(x, z) < clear or not where.call(x, z): continue
-		var s := IslandKit.size(n) * k; var foot := minf(maxf(s.x, s.z), 3.0)
+		var s := IslandKit.size(n) * k; var foot := 1.0 if n in [&"tree_a", &"tree_b"] else maxf(s.x, s.z)
+		if land.inside(x, z) < 8.0 or land.clear_at(x, z) < clear + foot * 0.7 or not where.call(x, z): continue
 		if not is_free({c = Vector2(x, z), right = Vector2.RIGHT, back = Vector2.DOWN, w = foot, d = foot}, 0.5): continue
 		prop(n, on_ground(x, z, yaw, k, 0.15), c, solid)
 
