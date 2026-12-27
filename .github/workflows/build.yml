@@ -118,7 +118,9 @@ jobs:
           name: undersky
           path: zips
       - name: Unpack
-        run: unzip -q zips/undersky-*-${{ matrix.zip }}.zip -d game && ls -l game
+        run: | # the Windows machines have no unzip, the others no 7z
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y -ogame zips/undersky-*-${{ matrix.zip }}.zip >/dev/null; else unzip -q zips/undersky-*-${{ matrix.zip }}.zip -d game; fi
+          ls -l game
       - name: Is the app signed well enough to start
         if: matrix.name == 'macOS'
         run: codesign --verify --deep --strict --verbose=2 game/UNDERSKY.app && lipo -archs game/UNDERSKY.app/Contents/MacOS/UNDERSKY

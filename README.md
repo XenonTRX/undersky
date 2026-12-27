@@ -4,9 +4,17 @@ Fly between floating islands, roll your car out of the hold, rob something, get 
 
 ![A courier ship chases two pirates past the edge of a floating city at sunset](docs/pictures/sky.jpg)
 
-    tools/play.sh
+## Getting it
+Zips for Windows, Linux and macOS are on the [Releases page](https://github.com/XenonTRX/undersky/releases), once a
+version has been released. The game is not signed with a paid certificate, so the first start needs a click more:
 
-Needs Godot 4.8. If it is not where `tools/env.sh` expects it, start with `GODOT=/path/to/Godot tools/play.sh`.
+- **Windows** says it protected your PC: click *More info*, then *Run anyway*.
+- **macOS** refuses to open it: go to System Settings, Privacy & Security, scroll down and click *Open Anyway*.
+
+It needs a graphics card with Vulkan, or Metal on a Mac.
+
+To run it from the source instead, get Godot 4.8 and start `tools/play.sh`. If Godot is not where `tools/env.sh` expects
+it: `GODOT=/path/to/Godot tools/play.sh`.
 
 ![A purple hatchback drifts through a neon-lit street](docs/pictures/street.jpg)
 
@@ -53,6 +61,13 @@ Everywhere: **F** land, roll out, load up, pick up. **J** jobs. **M** map. **V**
     tests/bots/mission_all.sh           # every job, played by a bot that skips the travelling
     tests/bots/honest_all.sh            # the ten story jobs, played by a bot that skips nothing
     tests/bots/race_peers.sh --fast=2   # two players in one race
+    tests/export_check.sh <the game>    # does a packaged game start and find all its files
+
+`.github/workflows/build.yml` tests and packages the game on GitHub and starts each package on its own system. Start it by
+hand under Actions, *Build*, *Run workflow*: the zips are then under Artifacts of that run. To release a version, set
+`config/version` in `project.godot` and push a tag with the same number:
+
+    git tag v0.1.0 && git push origin v0.1.0
 
 ## Licence
 Copyright (C) 2026 XenonTRX
