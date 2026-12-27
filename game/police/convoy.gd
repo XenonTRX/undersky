@@ -2,7 +2,7 @@ class_name Convoy
 extends RefCounted
 ## A bullion truck and its escort, host only. The truck keeps to its route at a steady speed and speeds up once it is attacked.
 ## Ram it until the doors give: armour is Db's, but ramming by the crew counts for more here, so it takes about a dozen good hits
-## in a stock car. opts: {escort: 0..3, speed: m/s, armor: 0..1 share of full armour, heat: added at the first hit}
+## in a stock car. opts: {name, loot: credits in the crate it drops (0 = none), escort: 0..3, speed: m/s, armor: 0..1 share of full armour, heat: added at the first hit}
 
 const RAM_BONUS := 2.6
 
@@ -14,6 +14,7 @@ var escort: Array[Hunter] = []
 var goal: Vector3
 var speed := 17.0
 var heat := 1.0
+var loot := 0
 var alarmed := false
 var cracked := false
 var over := false
@@ -27,9 +28,13 @@ func _init(d: GroundDirector, island: StringName, from: Vector3, to: Vector3, op
 	speed = float(opts.get("speed", 17.0)); heat = float(opts.get("heat", 1.0))
 	var nav := RoadNav.of(Game.world.island(island).roads)
 	var way := nav.route(nav.locate(from, to - from, 400.0), nav.locate(to, to - from, 400.0), 0.0)
+	if way.is_empty():
+		over = true
+		return
+	loot = int(opts.get("loot", 0))
 	var hop: int = way.hops[0]
 	var s := clampf(way.s0, nav.cut[hop] + 1.0, maxf(nav.length(hop) - nav.cut[hop ^ 1], nav.cut[hop] + 1.0))
-	truck = Entities.spawn(&"car", {id = &"armored", faction = Tuning.FACTION_LAW, ai = &"truck", name = "Bullion truck", lod = Car.LOD_FULL,
+	truck = Entities.spawn(&"car", {id = &"armored", faction = Tuning.FACTION_LAW, ai = &"truck", name = String(opts.get("name", "Bullion truck")), lod = Car.LOD_FULL,
 		build = _paint(), xform = GroundDirector.on_road(nav, hop, s, nav.lane_offset(hop))})
 	id = truck.entity_id
 	truck.armor *= clampf(float(opts.get("armor", 1.0)), 0.1, 1.0)
@@ -104,7 +109,10 @@ func _crack() -> void:
 	cracked = true
 	drive.stop()
 	boss.chatter.say(&"truck_cracked")
-	boss.truck_cracked.emit(id, truck.global_position)
+	var at := truck.global_position
+	if loot > 0:
+		Entities.spawn(&"pickup", {pos = at + truck.global_basis.z * 5.0 + Vector3.UP * 1.5, velocity = Vector3.UP * 3.0, loot = loot, label = "Bullion"})
+	boss.truck_cracked.emit(id, at)
 	_finish()
 
 

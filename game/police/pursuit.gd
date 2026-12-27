@@ -125,7 +125,7 @@ func _track(dt: float, now: float) -> void:
 		if s.out: continue
 		if s.nav != v.nav: s.nav = v.nav; s.ahead = PackedInt32Array(); s.where = {}
 		s.island = v.island
-		s.lawless = int(Db.ISLANDS[v.island].police) == 0
+		s.lawless = int(Db.ISLANDS[v.island].police) == 0 and (Heat.level == 0 or Heat.island != v.island)
 		s.jammed = v.car.jammer_until > Car.now()
 		suspects.append(s)
 		if s.dark and (v.pos.distance_to(s.dark_at) > 7.0 or v.vel.length() > 3.0):

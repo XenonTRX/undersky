@@ -104,7 +104,7 @@ func on_crime(reason: StringName, pos: Vector3) -> void:
 func spawn_truck(island_id: StringName, from: Vector3, to: Vector3, opts: Dictionary = {}) -> int:
 	if not Net.is_host() or Game.world.island(island_id) == null: return 0
 	var c := Convoy.new(self, island_id, from, to, opts)
-	convoys.append(c)
+	if c.id != 0: convoys.append(c)
 	return c.id
 
 
