@@ -35,7 +35,8 @@ var _sent := 0.0
 var _tick := 0.0
 
 
-## Any peer. amount is in heat levels (0.2 = a scrape, 1.0 = alarm at a bank). Crimes on lawless islands do not count.
+## Any peer. amount is in heat levels (0.2 = a scrape, 1.0 = alarm at a bank). Crimes on lawless islands do not count, except
+## with the reason &"lancers": somebody there sent for the law, and it comes by air.
 func add(amount: float, reason: StringName, pos: Vector3) -> void:
 	_rpc_add.rpc_id(1, amount, reason, pos)
 
@@ -45,8 +46,8 @@ func _rpc_add(amount: float, reason: StringName, pos: Vector3) -> void:
 	if not Net.is_host(): return
 	var isl := Db.island_at(pos, 600.0)
 	if isl != &"":
-		if int(Db.ISLANDS[isl].police) == 0: return
-		island = isl
+		if int(Db.ISLANDS[isl].police) > 0: island = isl
+		elif reason != &"lancers": return
 	var total := clampf(level + progress + amount, 0.0, 5.0)
 	var to := State.PURSUIT if int(total) > 0 else State.CLEAR
 	_calm = 0.0

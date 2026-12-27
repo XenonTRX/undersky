@@ -89,5 +89,7 @@ func test_heat_states() -> Array:
 	if h.level != 0: bad.append("escaping should clear the level")
 	h._rpc_add(3.0, &"test", get_node("/root/Db").ISLANDS[&"tumbledown"].pos)
 	if h.level != 0: bad.append("no law on Tumbledown")
+	h._rpc_add(3.0, &"lancers", get_node("/root/Db").ISLANDS[&"tumbledown"].pos)
+	if h.level != 3 or h.state != h.State.PURSUIT or h.island == &"tumbledown": bad.append("Lancers should come when somebody sends for them")
 	h.reset()
 	return bad

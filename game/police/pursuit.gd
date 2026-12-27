@@ -85,6 +85,7 @@ static func style(island: StringName) -> Dictionary:
 
 
 func tick(dt: float) -> void:
+	_let_go()
 	_plans = 2
 	_beat += dt
 	if _beat >= 0.1:
@@ -166,8 +167,22 @@ func _who_is_wanted(now: float) -> void:
 		elif s.known and latest > now - FRESH and s.seen_at < now - FORGET: s.known = false
 
 
+## A car can go away between two looks at the world: loaded into the ship, wrecked, its driver gone home. Nobody may hold on to it.
+func _let_go() -> void:
+	for i in range(suspects.size() - 1, -1, -1):
+		if not is_instance_valid(suspects[i].car): suspects.remove_at(i)
+	for h in units:
+		if h.target and not is_instance_valid(h.target.car): h.target = null
+
+
+func suspect_of(peer: int) -> Suspect:
+	var s: Suspect = _by_peer.get(peer)
+	return s if s and is_instance_valid(s.car) else null
+
+
 ## Somebody reported a crime: whoever was there is wanted now.
 func at_crime(pos: Vector3) -> void:
+	_let_go()
 	for s in suspects:
 		if s.car.global_position.distance_to(pos) < 160.0:
 			if not s.known: s.seen_at = maxf(s.seen_at, boss.time - FRESH)
@@ -472,7 +487,7 @@ func _on_hit(impulse: float, other: Node, h: Hunter) -> void:
 	h.hit_at = now
 	h.struck += 1
 	if Heat.level == 0:
-		boss.chatter.crime(&"ramming", _by_peer.get(o.owner_peer))
+		boss.chatter.crime(&"ramming", suspect_of(o.owner_peer))
 		Heat.add(1.05 - minf(Heat.progress, 0.9), &"ramming", h.car.global_position)
 	else: Heat.add(0.06, &"ramming", h.car.global_position)
 
@@ -546,7 +561,7 @@ func _cooling() -> void:
 
 ## A player held still in a hideout. Works only if nobody watched them drive in.
 func go_dark(peer: int) -> void:
-	var s: Suspect = _by_peer.get(peer)
+	var s := suspect_of(peer)
 	if s == null or Heat.state == Heat.State.CLEAR: return
 	if boss.time - s.seen_at < 1.5:
 		Heat.to_all(&"dark", [peer, false, true])

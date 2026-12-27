@@ -74,7 +74,7 @@ func tick(dt: float) -> void:
 	if Heat.airborne and not _was_airborne: say(&"airborne")
 	_was_airborne = Heat.airborne
 	var s := _lead()
-	if s == null or boss.time - s.seen_at > 1.0 or s.ahead.is_empty(): return
+	if s == null or not is_instance_valid(s.car) or boss.time - s.seen_at > 1.0 or s.ahead.is_empty(): return
 	# In the air for real?
 	_air = _air + dt if s.car.grounded == 0 and s.speed > 15.0 else 0.0
 	if _air > 0.8: say(&"jump", s); _air = -5.0
@@ -142,6 +142,7 @@ func say(what: StringName, s: Pursuit.Suspect = null, info: Dictionary = {}) -> 
 
 func fill(line: String, s: Pursuit.Suspect, info: Dictionary) -> String:
 	if "{" not in line: return line
+	if s and not is_instance_valid(s.car): s = null
 	var out := line
 	if s == null and ("{car" in out or "{way" in out or "{kmh" in out): return ""
 	var pos: Vector3 = s.pos if s else info.get("pos", Heat.last_seen)

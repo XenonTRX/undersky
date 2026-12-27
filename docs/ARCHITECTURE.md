@@ -61,7 +61,7 @@ music (assets/audio/music/<id>.ogg, seamless loops): menu flight combat cloud is
 Interactables at places: menu_host owns `garage` and `jobs`; Missions owns `vault terminal stash truck_depot`; Races owns `race_start`; the ground director owns `hideout`.
 The streets, on the host (`GroundDirector.instance`, node `GroundDirector` under the world): `alarm(pos, amount)`; `spawn_truck(island_id, from, to, opts) -> int`
 (0 = no road; opts `name loot escort speed armor heat`, see `convoy.gd`), signals `truck_cracked(id, pos)` and `truck_arrived(id)`, `recall_truck(id)`; `set_quiet(bool)` thins traffic and calls off patrols for races.
-`Heat` (any peer reads): `level progress state evade island last_seen airborne`, `bust` 0..1 for the local player. Any peer: `add(amount, reason, pos)`. Host: `sight(pos)` whenever the law sees a wanted
+`Heat` (any peer reads): `level progress state evade island last_seen airborne`, `bust` 0..1 for the local player. Any peer: `add(amount, reason, pos)`. `add(amount, &"lancers", pos)` calls the sky police even to an island without law. Host: `sight(pos)` whenever the law sees a wanted
 crew vehicle, on the ground or in the air; that alone keeps a pursuit alive. `air_targets()`, `clear()`. Drive any NPC car with `RoadDriver`.
 HUD and menus share `UiKit` (colours, fonts, panels). The `Music` autoload picks tracks from game state; do not call `Sfx.music` yourself.
 Damage info may carry `shield_mult` and `hull_mult`; use `Combat.split_damage(info, shield)` to apply them.

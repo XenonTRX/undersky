@@ -254,7 +254,7 @@ func on_ask(peer: int, what: StringName, _args: Array) -> void:
 		&"hide": pursuit.go_dark(peer)
 		&"spiked":
 			pursuit.stats.spiked += 1
-			chatter.say(&"spiked", pursuit._by_peer.get(peer))
+			chatter.say(&"spiked", pursuit.suspect_of(peer))
 
 
 func _on_dark(args: Array) -> void:
