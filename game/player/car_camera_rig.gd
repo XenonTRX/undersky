@@ -4,10 +4,10 @@ class_name CarCameraRig
 ## C looks back, V cycles chase / far / bonnet.
 
 enum View { CHASE, FAR, BONNET }
-const DIST := [4.9, 7.6, 0.0]
-const HEIGHT := [1.55, 2.5, 0.0]
-const LOOK := [0.95, 1.05, 0.0]     ## height of the point we look at
-const FOV_BASE := -10.0              ## the setting is tuned for the ship; the car sits closer and starts tighter
+const DIST := [5.7, 8.2, 0.0]
+const HEIGHT := [1.3, 2.4, 0.0]     ## low enough to see tyres under the bumper, high enough to see the next bend
+const LOOK := [0.98, 1.1, 0.0]     ## height of the point we look at
+const FOV_BASE := -15.0              ## the setting is tuned for the ship; the car sits closer and starts tighter
 const FOV_SPEED := 16.0             ## degrees added at 80 m/s
 const FOV_NITRO := 7.0
 
@@ -96,7 +96,7 @@ static func follow(cam: ChaseCamera, c: Car, delta: float, look_back: bool) -> v
 
 ## Wider lens, closer camera: the car keeps most of its size and the world stretches past it.
 static func _near_for_fov() -> float:
-	return lerpf(1.0, tan(deg_to_rad(32.5)) / tan(deg_to_rad(_fov * 0.5)), 0.55)
+	return lerpf(1.0, tan(deg_to_rad(30.0)) / tan(deg_to_rad(_fov * 0.5)), 0.55)
 
 
 static func _pose(at: Transform3D, yaw: float) -> Transform3D:

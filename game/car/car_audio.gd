@@ -49,13 +49,10 @@ func update(delta: float, _dist: float, sp: float) -> void:
 	if _traffic():
 		_mix(_low, lerpf(-14.0, -5.0, clampf(sp / 20.0, 0.0, 1.0)) if not dead else OFF, lerpf(0.75, 1.35, clampf(sp / float(car.stats.top), 0.0, 1.0)), t)
 	else:
-		var r := car.rpm
-		# Equal-power crossfade so the middle of the rev range does not sag.
-		var x := smoothstep(0.3, 0.72, r)
-		var gain := lerpf(-9.0, -2.0, _load) - _dip * 8.0 + (0.0 if car.is_local_player() else -2.0)
-		if dead: gain = OFF
-		_mix(_low, gain + linear_to_db(maxf(cos(x * PI * 0.5), 0.001)), _voice * lerpf(0.62, 1.55, r) * (1.0 - _dip * 0.08), t)
-		_mix(_high, gain + linear_to_db(maxf(sin(x * PI * 0.5), 0.001)), _voice * lerpf(0.5, 1.28, r) * (1.0 - _dip * 0.08), t)
+		_low.stream_paused = dead; _high.stream_paused = dead
+		if not dead:
+			# On a shift the load falls away for a moment and the pitch sags: that is what sells the gear change.
+			Sfx.engine_mix(_low, _high, car.rpm, _load * (1.0 - _dip * 0.9), (-3.0 if car.is_local_player() else -5.0) - _dip * 4.0, _voice * (1.0 - _dip * 0.06))
 	if fx.screech > 0.08 or _loops.has(&"tire_screech"):
 		_mix(_loop(&"tire_screech"), linear_to_db(maxf(fx.screech * 0.75, 0.001)), lerpf(0.82, 1.18, clampf(sp / 45.0, 0.0, 1.0)) * (1.0 - 0.08 * fx.screech), t)
 	if fx.scrape > 0.05 or _loops.has(&"car_scrape"):

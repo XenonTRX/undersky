@@ -26,14 +26,17 @@ PANELS = ("body", "front", "rear", "skirt", "hood")
 
 
 class Car:
-    def __init__(self, name, spec, axles, hubs, arch=0.385, level=2, wheel=1.0, cheap=False):
+    def __init__(self, name, spec, axles, hubs, arch=0.385, level=2, wheel=1.0, cheap=False, facet=False):
         self.name, self.sp, self.axles, self.hubs, self.arch, self.wheel, self.cheap = name, spec, axles, hubs, arch, wheel, cheap
         self.hub_z = 0.34 * wheel
-        self.skin = surface.build(spec, level)
+        self.facet = facet            # armour plate look: flat panels, eight-sided arches
+        self.skin = surface.build(spec, level, 0 if facet else 6, 12 if facet else 85)
         self.half = {}        # node -> list of half meshes
         self.whole = {}       # node -> list of full meshes
         self.marks = []       # (name, position, scale)
         self.order = []
+        self.arch_x = 0.45            # arches only cut skin further out than this (low bonnets dip below the arch top)
+        self.diet = (0.0007, 4.5)     # see slim.py
 
     # ------------------------------------------------------------ bookkeeping
     def add(self, node, *meshes, whole=False):
@@ -62,6 +65,13 @@ class Car:
         self.nose_y, self.tail_y, self.height = b[1].y, b[0].y, b[1].z
 
     # ------------------------------------------------------------ shape
+    def reach(self, dy, dz):
+        """Distance from a hub as the arch sees it: round, or octagonal on armoured cars."""
+        if not self.facet:
+            return math.hypot(dy, dz)
+        a, b = abs(dy), abs(dz)
+        return max(a, b, (a + b) * 0.7071) * 1.0
+
     def flare(self, axle, out, width=0.16, up=1.0, r=None):
         """Swells the skin around an arch."""
         cy = self.axles[axle]
@@ -78,12 +88,17 @@ class Car:
     def cut_arches(self):
         s = self.skin
         for cy in self.axles:
-            near = lambda f: s.centre(f).x > 0.45 and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
-            s.cut(lambda p, q: math.hypot(p.y - cy, p.z - self.hub_z) - self.arch, near)
-            s.remove(lambda f: near(f) and math.hypot(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
+            near = lambda f: s.centre(f).x > self.arch_x and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
+            if self.cheap:      # long bodies have cells wide enough for the arch to slip between two vertices
+                for k in range(-3, 4):
+                    s.cut(lambda p, q: p.y - cy - k * self.arch * 0.31, near)
+                for k in (0.45, 0.8, 0.95):
+                    s.cut(lambda p, q: p.z - self.hub_z - k * self.arch, near)
+            s.cut(lambda p, q: self.reach(p.y - cy, p.z - self.hub_z) - self.arch, near)
+            s.remove(lambda f: near(f) and self.reach(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
 
     def on_arch(self, a, b):
-        return any(abs(math.hypot(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > 0.45 for p in [(a + b) / 2] for cy in self.axles)
+        return any(abs(self.reach(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > self.arch_x for p in [(a + b) / 2] for cy in self.axles)
 
     def on_floor(self, a, b):
         """The open bottom edge of the skin."""
@@ -104,7 +119,10 @@ class Car:
 
     def close(self, mesh, joint=True, gutter=False):
         """Finishes the raw edges of a panel: shut lines get a gap, a lip and a return; arches get a rolled lip."""
-        jobs = [([(0, 0, 0), (0.005, 0.003, 45, "Paint"), (0.007, 0.014, 90, "Paint"), (0.006, 0.07, 90, "Trim")], self.on_arch)]
+        lip = [(0, 0, 0), (0.005, 0.003, 45, "Paint"), (0.007, 0.014, 90, "Paint"), (0.006, 0.07, 90, "Trim")]
+        if self.cheap:
+            lip = [(0, 0, 25), (0.012, 0.010, 70, "Trim"), (0.006, 0.07, 90, "Trim")]
+        jobs = [(lip, self.on_arch)]
         if joint:
             mesh.trim(GAP, None, self.is_joint, PANELS)
             prof = [(0, 0, 0), (0.0018, 0.0018, 50, "Paint"), (0.002, 0.016, 90, "Trim")]
@@ -171,15 +189,23 @@ class Car:
     def wells(self, inner=0.40, seg=20):
         for cy in self.axles:
             m = Mesh()
-            r = self.arch + 0.014
+            r0 = self.arch + 0.014
             rows = []
             for i in range(seg + 1):
                 a = math.radians(-32 + 244 * i / seg)
+                r = r0 / self.reach(math.cos(a), math.sin(a))
                 y, z = cy + r * math.cos(a), self.hub_z + r * math.sin(a)
                 h = self.ray.side(y + math.cos(a) * 0.02, max(z + math.sin(a) * 0.02, self.sp.fz["under"](y) + 0.03))
                 x = (h.x if h else 0.8) - 0.045
                 n = Vector((0, -math.cos(a), -math.sin(a)))
-                rows.append((m.vert((x, y, z)), m.vert((inner, y, z)), n))
+                if self.cheap:
+                    z = max(z, self.sp.fz["under"](y) + 0.01)
+                zi = z
+                for xx in (inner, (inner + x) / 2, x - 0.03):       # stay under a bonnet that is lower than the arch
+                    top = self.ray.down(xx, y)
+                    if top and z > self.hub_z:
+                        zi = min(zi, top.z - 0.02)
+                rows.append((m.vert((x, y, z)), m.vert((inner, y, zi)), n))
             c = m.vert((inner, cy, self.hub_z))
             for i in range(seg):
                 a, b = rows[i], rows[i + 1]
@@ -301,8 +327,9 @@ class Car:
         g = lerp(top, side, w)
         return (max(0.0, min(1.0, u)), 1.0 - (0.5 + math.copysign(g, p.x)))
 
-    def finish(self, tol=0.0007, turn=4.5):
-        """Creates the Blender objects. Returns {node: triangles}. tol/turn: see slim.py."""
+    def finish(self):
+        """Creates the Blender objects. Returns {node: triangles}."""
+        tol, turn = self.diet
         sc = {}
         for node in self.order:
             thin = [slim.slim(h, tol, turn) for h in self.half.get(node, [])]
@@ -395,7 +422,7 @@ def emboss(mesh, tag, height, bevel=0.003, mat=None, wall=None):
     if mat:
         top.paint(mat)
     m = mat or next(iter(top.F.values())).m
-    top.copy().rim([(0, 0, 0), (bevel, bevel, 45, m), (bevel, height, 90, wall or m)], None, None, m, tag, top)
+    top.copy().rim([(0, 0, 0), (bevel, bevel, 45, m), (bevel, height, 90, wall or m)], None, None, m, tag + "_e", top)
     mesh.add(top)
     return top
 
@@ -542,7 +569,7 @@ def plate(y, z, rear=True, w=0.44, h=0.12):
     return merge(box((0, y, z), (w, 0.012, h), 0.004, "Trim"), box((0, y + s * 0.006, z), (w - 0.03, 0.008, h - 0.03), 0.003, "Metal"))
 
 
-def exhaust(p, r=0.045, length=0.16, m="Metal", ry=None, seg=16, flare_=1.0, tilt=0.0):
+def exhaust(p, r=0.045, length=0.16, m="Metal", ry=None, seg=13, flare_=1.0, tilt=0.0):
     """Tip pointing backwards (-Y) with a dark bore. p is the rear lip centre."""
     o = lathe([(r * 0.82, -length), (r * 0.9, -length * 0.5), (r * flare_, -0.012), (r * flare_, -0.004), (r * flare_ - 0.004, 0.0), (r * flare_ - 0.009, -0.004), (r * 0.80, -0.03), (r * 0.76, -length * 0.9, "Trim"), (0.0, -length * 0.9, "Trim")],
               (0, 0, 0), (0, -1, 0), seg, m)
@@ -608,6 +635,13 @@ def build_scene():
     for blk in (bpy.data.meshes, bpy.data.materials):
         for d in list(blk):
             blk.remove(d)
+
+
+def split_node(name, mesh, uv, pivot=(0, 0, 0)):
+    """Extra node with its own origin (hinged doors)."""
+    ob = review.to_object(name, mesh.copy().shift(*[-c for c in pivot]), lambda p, n: uv(p + Vector(pivot), n))
+    ob.location = pivot
+    return ob
 
 
 def export(path):

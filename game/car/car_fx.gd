@@ -18,6 +18,7 @@ var _flame_light: OmniLight3D
 var _flame := 0.0
 var _pop := 0.0
 var _heads: SpotLight3D
+var _pool: Node3D
 var _siren_mats: Array = []
 var _siren_lights: Array[OmniLight3D] = []
 var _siren_on := false
@@ -33,6 +34,8 @@ func _ready() -> void:
 	_wheels = CarLook.wheels(car.model)
 	var holder := car.model.get_node_or_null(^"Wheels") as Node3D
 	if holder: holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_pool = car.model.get_node_or_null(^"Neon/pool") as Node3D
+	if _pool: _pool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var box := CarLook.bounds(car.model)
 	_heads = SpotLight3D.new()
 	_heads.position = Vector3(0, 0.68, box.position.z + 0.1)
@@ -65,6 +68,7 @@ func _process(delta: float) -> void:
 	_lights()
 	_sirens()
 	_turn_wheels(delta, v, sp)
+	_level_neon()
 	_tyres(delta, v, sp)
 	_nitro(delta)
 	if car.armor_ratio() < 0.35 and _tick & 3 == 0:
@@ -105,6 +109,19 @@ func _turn_wheels(delta: float, v: Vector3, sp: float) -> void:
 			elif car.wheelspin > 0.0: rate = lerpf(turn, SPIN_CAP, car.wheelspin * 0.8)
 		_roll[i] = fposmod(_roll[i] + rate * delta, TAU)
 		(_wheels[i] as Node3D).transform = CarLook.wheel_pose(car.hubs[i], clampf(car.wheel_offset[i], -0.12, 0.16), _steer if i < 2 else 0.0, _roll[i])
+
+
+## The neon spill belongs to the road, not to the body: tilt it back by however much the springs have moved.
+func _level_neon() -> void:
+	if _pool == null:
+		return
+	var o := car.wheel_offset
+	var front := (o[0] + o[1]) * 0.5; var rear := (o[2] + o[3]) * 0.5
+	var left := (o[0] + o[2]) * 0.5; var right := (o[1] + o[3]) * 0.5
+	var base := car.hubs[2].z - car.hubs[0].z; var track := car.hubs[1].x - car.hubs[0].x
+	_pool.visible = car.grounded >= 2
+	_pool.position.y = (front + rear) * 0.5 + 0.035
+	_pool.rotation = Vector3(atan2(front - rear, base), 0.0, atan2(right - left, track))
 
 
 func _tyres(delta: float, v: Vector3, sp: float) -> void:
@@ -227,7 +244,7 @@ func _sirens() -> void:
 		var on := car.siren and (ph < 0.12 or (ph > 0.2 and ph < 0.36))
 		for e: Array in _siren_mats:
 			if e[2] == (i == 0):
-				(e[0] as MeshInstance3D).set_surface_override_material(e[1], CarLook.glow(_siren_color(i == 0), 14.0 if on else 0.25))
+				(e[0] as MeshInstance3D).set_surface_override_material(e[1], CarLook.glow(_siren_color(i == 0), 4.5 if on else 0.25))
 		if i < _siren_lights.size():
 			_siren_lights[i].light_energy = 9.0 if on else 0.0
 
