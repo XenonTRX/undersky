@@ -2,9 +2,13 @@
 
 Fly between floating islands, roll your car out of the hold, rob something, get out. For 1 to 4 players.
 
+![A courier ship chases two pirates past the edge of a floating city at sunset](docs/pictures/sky.jpg)
+
     tools/play.sh
 
 Needs Godot 4.8. If it is not where `tools/env.sh` expects it, start with `GODOT=/path/to/Godot tools/play.sh`.
+
+![A purple hatchback drifts through a neon-lit street](docs/pictures/street.jpg)
 
 ## Playing together
 One person hosts, the others join with the host's IP address, on the same network or over the internet. Over the
@@ -49,3 +53,11 @@ Everywhere: **F** land, roll out, load up, pick up. **J** jobs. **M** map. **V**
     tests/bots/mission_all.sh           # every job, played by a bot that skips the travelling
     tests/bots/honest_all.sh            # the ten story jobs, played by a bot that skips nothing
     tests/bots/race_peers.sh --fast=2   # two players in one race
+
+## Licence
+Copyright (C) 2026 XenonTRX
+
+UNDERSKY is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It
+comes without any warranty. That covers the code, models, pictures, music and sounds. The full text is in
+[LICENSE](LICENSE).
