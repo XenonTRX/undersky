@@ -57,7 +57,7 @@ func _physics_process(dt: float) -> void:
 			elif waiting > 5.0: bad.append("%s would not start" % r.id); todo.pop_front(); waiting = 0.0
 		"countdown":
 			if driver == null and Races.tracker:
-				driver = RaceDriver.new(); driver.skill = skill; driver.aggression = 0.5; driver.flair = float(Dev.opt("flair", "0.2"))
+				driver = RaceDriver.new(); driver.skill = skill; driver.aggression = 0.5; driver.flair = float(Dev.opt("flair", "0.2")); driver.show = Races.course.spec.kind == &"drift"
 				driver.setup(Game.player.car, Races.course, Races.tracker, 99)
 				driver.stuck.connect(func() -> void: Races.reset_to_track())
 				add_child(driver)

@@ -17,6 +17,7 @@ var coasting := false              ## past the finish: roll home, brake gently
 var skill := 0.7                   ## how much of the tyres and brakes gets used, and how often it goes wrong
 var aggression := 0.5              ## how small a gap is a gap; how much the door gets closed
 var flair := 0.4                   ## taste for going sideways
+var show := false                  ## drift trial: points, not seconds
 var pace := 1.0                    ## set by the race: gentle rubber band, 0.93..1.05
 
 # --- bookkeeping for tests
@@ -59,7 +60,7 @@ func take(c: Car) -> void:
 	car = c
 	_grip = float(c.stats.grip) * Tuning.CAR_GRAVITY
 	_brake = float(c.stats.brake)
-	var use := lerpf(0.66, 0.93, skill)
+	var use := lerpf(0.66, 0.93, skill) * (0.85 if show else 1.0)
 	_plan = _track.speeds(_grip * use, Car.DOWNFORCE * use, _brake * lerpf(0.5, 0.86, skill), 200.0)
 	# Never crawl: a kink in the data must not look like a parking space.
 	for i in _plan.size(): _plan[i] = maxf(_plan[i], 7.5)
@@ -186,12 +187,12 @@ func _drift_entry(dt: float, s: float, sp: float) -> bool:
 	if _hand_t > 0.0:
 		_hand_t -= dt
 		return not car.drifting and sp > 10.0
-	if car.drifting or _track.corners.is_empty() or float(car.stats.drift) < 0.5 or flair < 0.4: return false
+	if car.drifting or _track.corners.is_empty() or (not show and (float(car.stats.drift) < 0.5 or flair < 0.4)): return false
 	var c := _track.corners[_corner]
 	var here := fposmod(s, _track.length) if _track.closed else s
 	var gap := float(c.from) - here
-	if c.angle < 0.9 or c.radius > 60.0 or gap > sp * 0.2 or gap < -3.0: return false
-	if sp < 13.0 or sp > 27.0 or sp * sp * float(c.bend) > _slide_bend(sp) * 0.76 or absf(_shift) > 1.5 or not is_inf(_slow_for): return false
+	if c.angle < (0.45 if show else 0.9) or c.radius > (110.0 if show else 60.0) or gap > sp * (0.35 if show else 0.2) or gap < (-12.0 if show else -3.0): return false
+	if sp < 13.0 or sp > (36.0 if show else 27.0) or sp * sp * float(c.bend) > _slide_bend(sp) * (1.2 if show else 0.76) or (not show and (absf(_shift) > 1.5 or not is_inf(_slow_for))): return false
 	_hand_t = 0.35
 	return true
 

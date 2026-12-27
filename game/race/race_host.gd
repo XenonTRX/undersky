@@ -374,7 +374,7 @@ func quiet(on: bool) -> void:
 static func drift_targets(c: RaceCourse, p_spec: Dictionary) -> Array:
 	var bends := 0.0
 	for k in c.track.corners: bends += k.angle
-	var base: float = bends * float({1: 170.0, 2: 260.0, 3: 380.0}[int(p_spec.tier)])
+	var base: float = bends * float({1: 110.0, 2: 200.0, 3: 320.0}[int(p_spec.tier)])
 	var out := []
 	var cards := RaceRivals.field(p_spec, 3)
 	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.flair > b.flair)
