@@ -34,6 +34,8 @@ class Car:
         self.whole = {}       # node -> list of full meshes
         self.marks = []       # (name, position, scale)
         self.order = []
+        self.arch_x = 0.45            # arches only cut skin further out than this (low bonnets dip below the arch top)
+        self.diet = (0.0007, 4.5)     # see slim.py
 
     # ------------------------------------------------------------ bookkeeping
     def add(self, node, *meshes, whole=False):
@@ -78,12 +80,12 @@ class Car:
     def cut_arches(self):
         s = self.skin
         for cy in self.axles:
-            near = lambda f: s.centre(f).x > 0.45 and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
+            near = lambda f: s.centre(f).x > self.arch_x and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
             s.cut(lambda p, q: math.hypot(p.y - cy, p.z - self.hub_z) - self.arch, near)
             s.remove(lambda f: near(f) and math.hypot(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
 
     def on_arch(self, a, b):
-        return any(abs(math.hypot(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > 0.45 for p in [(a + b) / 2] for cy in self.axles)
+        return any(abs(math.hypot(p.y - cy, p.z - self.hub_z) - self.arch) < 0.02 and p.x > self.arch_x for p in [(a + b) / 2] for cy in self.axles)
 
     def on_floor(self, a, b):
         """The open bottom edge of the skin."""
@@ -179,7 +181,12 @@ class Car:
                 h = self.ray.side(y + math.cos(a) * 0.02, max(z + math.sin(a) * 0.02, self.sp.fz["under"](y) + 0.03))
                 x = (h.x if h else 0.8) - 0.045
                 n = Vector((0, -math.cos(a), -math.sin(a)))
-                rows.append((m.vert((x, y, z)), m.vert((inner, y, z)), n))
+                zi = z
+                for xx in (inner, (inner + x) / 2, x - 0.03):       # stay under a bonnet that is lower than the arch
+                    top = self.ray.down(xx, y)
+                    if top and z > self.hub_z:
+                        zi = min(zi, top.z - 0.02)
+                rows.append((m.vert((x, y, z)), m.vert((inner, y, zi)), n))
             c = m.vert((inner, cy, self.hub_z))
             for i in range(seg):
                 a, b = rows[i], rows[i + 1]
@@ -301,8 +308,9 @@ class Car:
         g = lerp(top, side, w)
         return (max(0.0, min(1.0, u)), 1.0 - (0.5 + math.copysign(g, p.x)))
 
-    def finish(self, tol=0.0007, turn=4.5):
-        """Creates the Blender objects. Returns {node: triangles}. tol/turn: see slim.py."""
+    def finish(self):
+        """Creates the Blender objects. Returns {node: triangles}."""
+        tol, turn = self.diet
         sc = {}
         for node in self.order:
             thin = [slim.slim(h, tol, turn) for h in self.half.get(node, [])]

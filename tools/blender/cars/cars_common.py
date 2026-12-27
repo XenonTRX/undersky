@@ -160,7 +160,7 @@ def main(build):
             review.contact(base + "_dusk.png", ["rear34", "front34", "chase", "rearlow", "frontlow", "cabin"], "dusk")
         elif sh == "close":
             show_kit(K(int(os.environ.get("KIT", "0"))))
-            review.contact(base + "_close.png", ["rearlow", "frontlow", "cabin", "front34hi"], "studio", 2, (960, 600))
+            review.contact(base + "_close.png", ["rearlow", "frontlow", "cabin", "front34hi"], "studio", 2, (760, 475))
         elif sh == "zebra":
             show_kit(K(0))
             review.contact(base + "_zebra.png", ["rear34hi", "front34hi", "side", "top"], "zebra")

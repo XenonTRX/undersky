@@ -245,6 +245,7 @@ def spoiler(car, i):
 
 def build():
     car = Car("magnate", spec(), AX, (.838, .865), arch=.385)
+    car.diet = (.0009, 5.5)
     car.flare(0, .022, .18)
     car.flare(1, .030, .22)
     car.freeze()

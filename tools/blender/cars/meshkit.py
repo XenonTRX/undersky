@@ -424,7 +424,7 @@ class Mesh:
                 self.P[i] = self.P[i] + n.normalized() * (d(self.P[i]) if callable(d) else d)
         return self
 
-    def move(self, fn, sel=None, fix_normals=True, angle=40):
+    def move(self, fn, sel=None, fix_normals=True, angle=85):
         """P += fn(P). Normals are corrected by the change in geometric normal, so untouched borders still match."""
         ids = None
         if sel:

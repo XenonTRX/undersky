@@ -18,7 +18,7 @@ def spec():
            "mid": k([.785, .885, .932, .938, .905, .875, .855, .85, .87, .925, .98, .992, .955, .895]),
            "shoulder": k([.765, .87, .92, .928, .90, .88, .868, .868, .885, .93, .978, .99, .952, .895]),
            "belt": k([.70, .79, .835, .845, .825, .805, .795, .795, .805, .83, .865, .875, .845, .80]),
-           "rail": k([.46, .53, .58, .61, .635, .655, .585, .515, .475, .465, .485, .52, .55, .55]),
+           "rail": k([.44, .49, .52, .54, .585, .645, .585, .515, .475, .465, .485, .52, .55, .55]),
            "top": k([.23, .265, .29, .30, .32, .345, .315, .285, .26, .25, .25, .26, .275, .275])},
         z={"under": k([.15, .13, .13, .13, .13, .13, .13, .13, .13, .13, .14, .155, .185, .22]),
            "sill": k([.165, .145, .145, .145, .145, .145, .145, .145, .145, .145, .155, .17, .20, .24]),
@@ -26,9 +26,9 @@ def spec():
            "mid": k([.40, .44, .48, .50, .49, .48, .48, .49, .50, .52, .55, .57, .57, .57]),
            "shoulder": k([.49, .575, .655, .69, .67, .655, .655, .665, .685, .725, .77, .785, .775, .75]),
            "belt": k([.535, .635, .725, .765, .755, .745, .748, .76, .785, .83, .875, .885, .87, .84]),
-           "rail": k([.545, .605, .655, .685, .705, .745, .905, 1.005, 1.03, .995, .93, .88, .85, .83]),
-           "top": k([.55, .60, .640, .672, .705, .765, .95, 1.055, 1.078, 1.04, .965, .895, .855, .832]),
-           "centre": k([.552, .60, .640, .675, .710, .772, .96, 1.065, 1.088, 1.05, .975, .90, .858, .834])},
+           "rail": k([.55, .612, .668, .698, .715, .745, .905, 1.005, 1.03, .995, .93, .88, .85, .83]),
+           "top": k([.553, .608, .655, .685, .712, .765, .95, 1.055, 1.078, 1.04, .965, .895, .855, .832]),
+           "centre": k([.554, .608, .653, .685, .716, .772, .96, 1.065, 1.088, 1.05, .975, .90, .858, .834])},
         nose={"under": (2.13, 1.93), "sill": (2.20, 1.975), "low": (2.235, 2.0), "mid": (2.22, 2.0), "shoulder": (2.18, 1.995)},
         tail={"under": (-2.10, -2.03), "sill": (-2.13, -2.06), "low": (-2.19, -2.11), "mid": (-2.215, -2.13), "shoulder": (-2.20, -2.125)},
         bow=[(1.98, .16), (1.62, .15), (1.06, .19), (.84, .22), (.42, .16), (.02, .08), (-.36, .02), (-.74, 0), (-1.08, 0), (-1.42, -.03), (-1.82, -.06), (-2.10, -.08)],
@@ -65,6 +65,10 @@ def front(car, base, i):
     dr = rounded(duct, .025)
     v.imprint(dr, FACE, lambda f: v.normal(f).y > .15, "duct")
     carve(v, "duct", .12, (-.12, -1, 0), .006)
+    if i < 2:
+        lip = rounded([(-1, .185), (.17, .185), (.21, .24), (-1, .24)], [0, .012, .012, 0])
+        v.imprint(lip, FACE, lambda f: f.t == "front" and v.normal(f).y > .3, "mouth")
+        carve(v, "mouth", .06, (0, -1, 0), .005)
     if i == 0:
         out.append(slats(ray, dr, [.25, .31], .05, .05, .010, n=4))
         out.append(blade(plan(ray, .155, 1.66, 90, 4, 14), .132, .018, .10, .014, "Trim"))
@@ -107,7 +111,7 @@ def rear(car, base, i):
     v.imprint(rounded(dif, [0, 0, .03, 0]), FACE, lambda f: f.t == "rear" and (v.normal(f).y < -.2 or v.centre(f).z < .28), "dif")
     v.remove(lambda f: f.t == "dif")
     y1 = diffuser(car, node, ray, dif, [[0, .15, .30, .44], [0, .12, .24, .36, .50], [0, .11, .22, .33, .45, .58]][i], -1.76, .125, (.0, .04, .09)[i], .135 - .012 * i)
-    car.add(node, plate(y1 - .008, dif[2][1] + .062 + .012, w=.36, h=.085), whole=True)
+    car.add(node, plate(ray.back(.1, .425).y - .008, .496, w=.38, h=.09), whole=True)
     # Titanium pair, high and central.
     z = .395 if i == 0 else .42
     ex = [(.115, y1 - .035, .275)] if i == 0 else [(.12, y1 - .065, .285)] if i == 1 else [(.095, y1 - .10, .30), (.225, y1 - .10, .30)]
@@ -171,7 +175,7 @@ def hood(car, base, i):
     if i == 2:
         # Spine blade up the middle.
         ray = Ray(v)
-        pts = [(1.72, ray.down(0, 1.72).z - .01), (1.05, ray.down(0, 1.05).z - .01), (1.05, ray.down(0, 1.05).z + .05), (1.18, ray.down(0, 1.18).z + .05)]
+        pts = [(1.74, ray.down(0, 1.74).z - .01), (1.14, ray.down(0, 1.14).z - .01), (1.14, ray.down(0, 1.14).z + .05), (1.26, ray.down(0, 1.26).z + .05)]
         car.add(node, fin(rounded(pts, [0, 0, .01, .02]), 0, .010, "Paint2"), whole=True)
     car.close(v)
     car.add(node, v, *out)
@@ -213,11 +217,12 @@ def spoiler(car, i):
 
 def build():
     car = Car("seraph", spec(), AX, (.825, .855), arch=.375)
+    car.arch_x = .74
     car.flare(0, .018, .16)
     car.flare(1, .022, .20)
     # Scallop that feeds the side intake: the flank is pulled in behind the door.
     def scallop(p):
-        k = bump(p.y, -.62, .46) * bump(p.z, .52, .24) * smooth(-1.02, -.86, p.y)
+        k = bump(p.y, -.62, .46) * bump(p.z, .50, .205) * smooth(-1.02, -.86, p.y)
         return (-.085 * k if p.x > .6 else 0, 0, 0)
     car.skin.move(scallop)
     car.freeze()
@@ -260,17 +265,17 @@ def build():
     for q in range(3):
         u = -1.30 + .135 * q
         z = .497 + .030 * q + .010 * q * q
-        s.imprint([(u, z), (u + .235, z + .047 + .012 * q), (u + .245, z + .060 + .012 * q), (u + .02, z + .016)], NOSE, lambda f: f.t == "lampfloor", "drl")
+        s.imprint([(u, z), (u + .235, z + .047 + .012 * q), (u + .242, z + .056 + .012 * q), (u + .015, z + .010)], NOSE, lambda f: f.t == "lampfloor", "drl")
     emboss(s, "drl", .020, .0015, "LightFront", "LightFront")
     p = car.ray.front(.60, .520)
     car.add("Body", ring_lamp(p + Vector((0, -.016, 0)), .019, (.15, 1, 0), seg=12))
     # Tail: razor line across, three feathers a side.
-    s.imprint(rounded([(-3, .640), (-1.52, .640), (-1.14, .625), (-1.12, .790), (-1.42, .775), (-3, .765)], [0, .04, .02, .02, .04, 0]), TAIL, lambda f: body(f) and s.centre(f).y < -1.75 and s.normal(f).z < .6, "lamp")
+    s.imprint(rounded([(-3, .618), (-1.52, .618), (-1.14, .605), (-1.12, .790), (-1.42, .775), (-3, .765)], [0, .04, .02, .02, .04, 0]), TAIL, lambda f: body(f) and s.centre(f).y < -1.75 and s.normal(f).z < .6, "lamp")
     carve(s, "lamp", .040, (0, 1, 0), .004, "Trim", "Trim", new="lampfloor")
     lf = lambda f: f.t == "lampfloor"
     s.imprint([(-3, .738), (-1.72, .738), (-1.72, .748), (-3, .748)], TAIL, lf, "bar")
     for q in range(3):
-        z = .752 - q * .040
+        z = .752 - q * .043
         u = -1.72 + q * .11
         s.imprint([(u, z - .014), (u + .24, z - .024), (-1.14 - .012 * q, z + .012), (-1.14 - .012 * q, z + .020), (u + .24, z - .010), (u, z - .004)], TAIL, lf, "bar")
     emboss(s, "bar", .024, .0015, "LightRear", "LightRear")
@@ -288,8 +293,8 @@ def build():
     car.add("Body", loft([[Vector((x * k, y, y0.z - .01 + z * k)) for x, z in ((.07, 0), (.055, .055), (-.055, .055), (-.07, 0))] for y, k in ((-.20, .85), (-.26, 1.0), (-.52, .55), (-.62, .2))], "Paint", True, True, 40), whole=True)
     th = box((0, -.199, y0.z + .013), (.085, .006, .026), .0, "Trim")
     car.add("Body", th, whole=True)
-    car.wells(.44)
-    car.floor(inner=.44)
+    car.wells(.62)
+    car.floor(inner=.62)
     car.cabin(.62, -.66, ((-.12, .33),), z_floor=.17, shelf=-.78, seat_scale=.92)
     neon(car, .105, .14)
     for i in range(3):
