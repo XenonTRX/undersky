@@ -123,9 +123,9 @@ const CARS := {
 const CAR_UPGRADES := {
 	&"engine": {name = "Engine", price = [2500, 6000, 14000], desc = "Acceleration and top speed."},
 	&"nitro": {name = "Nitrous", price = [1800, 4500, 10000], desc = "Bigger bottle, harder kick."},
-	&"tires": {name = "Tires", price = [1500, 4000, 9000], desc = "Grip and braking."},
+	&"tires": {name = "Tyres", price = [1500, 4000, 9000], desc = "Grip and braking."},
 	&"weight": {name = "Weight reduction", price = [2000, 5000, 11000], desc = "Quicker everything, lighter hits."},
-	&"armor": {name = "Armor", price = [1500, 4000, 9500], desc = "Survive the ramming."},
+	&"armor": {name = "Armour", price = [1500, 4000, 9500], desc = "Survive the ramming."},
 }
 const GADGETS := {
 	&"none": {name = "Empty slot", price = 0, cooldown = 0.0, desc = ""},
