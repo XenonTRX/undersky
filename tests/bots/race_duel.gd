@@ -9,6 +9,7 @@ var t := 0.0
 var step := 0
 var wait := 0.0
 var log_t := 0.0
+var said := ""
 
 
 func _ready() -> void:
@@ -20,6 +21,7 @@ func _ready() -> void:
 	Profile.data.cars[id] = Db.default_car_build(id); Profile.data.active_car = id
 	Profile.data.erase("races")
 	Events.race_finished.connect(_over)
+	Events.notify.connect(func(text: String, _k: StringName) -> void: said = text)
 
 
 func _road(length: float) -> void:
@@ -66,6 +68,7 @@ func _physics_process(dt: float) -> void:
 				var tr := RaceDuel.wander(Game.world.island(Db.island_at(c.global_position)).roads, d.car.global_position + v * 0.5, v, 400.0, rng, line)
 				if not tr.is_empty():
 					var course := RaceCourse.make({loop = false, laps = 1, id = &"bot"}, tr, false); driver.reroute(course, RaceTracker.new(course, 0.0))
+			Heat.clear() # nobody gets a duel with the police behind them, and this one speeds
 			if c.global_position.distance_to(d.car.global_position) < 30.0 and d.spot:
 				print("[duel] caught up after %.0f s, prompt '%s'" % [wait, d.spot.prompt])
 				d.spot.used.emit(p); step = 3; wait = 0.0
@@ -73,7 +76,8 @@ func _physics_process(dt: float) -> void:
 			if Races.state.phase == "running":
 				step = 4; wait = 0.0; _road(5000.0)
 				if Dev.has("park"): driver.active = false
-			elif wait > 10.0: _end(false, "the duel did not start")
+			elif wait > 10.0: _end(false, "the duel did not start: said '%s', duel phase %d, race state %s, busy '%s', law %d, %.0f m apart" % [said, d.phase, Races.state.phase, Races.busy, Heat.state,
+				c.global_position.distance_to(d.car.global_position) if is_instance_valid(d.car) else -1.0])
 		4:
 			# behind: take the road the rival takes, like anyone would. In front: go where the road goes.
 			var after := d.lead < 12.0

@@ -52,6 +52,7 @@ var trips: Array[Trip] = []
 var berths: Dictionary = {}    ## island -> Array[Berth]
 var routes: Dictionary = {}    ## [from, to] -> Array, see _survey
 var _task := -1
+var _closed := false           ## the world is going: workers drop what they are doing, nobody starts more
 var _rng := RandomNumberGenerator.new()
 
 
@@ -61,35 +62,44 @@ func _init(director: AirDirector) -> void:
 
 
 ## Needs the air map, so it happens a moment after the world is up; the routes take a worker another moment.
-func survey() -> void:
+## False when the world went away meanwhile.
+func survey() -> bool:
 	for id: StringName in Db.ISLANDS: berths[id] = _find_berths(id)
 	var ways: Array = []
 	for l: Array in SkyLanes.LANES:
 		ways.append([l[0], l[1]]); ways.append([l[1], l[0]])
-	await _survey_all(ways)
+	return await _survey_all(ways)
 
 
 ## The ways nobody flies unless a job asks for them. Half a second each, which must not happen in the middle of a flight.
-func survey_rest() -> void:
+func survey_rest() -> bool:
 	var ways: Array = []
 	for a: StringName in Db.ISLANDS:
 		for b: StringName in Db.ISLANDS:
 			if a != b and not routes.has([a, b]): ways.append([a, b])
-	await _survey_all(ways)
+	return await _survey_all(ways)
 
 
-func _survey_all(ways: Array) -> void:
+func _survey_all(ways: Array) -> bool:
+	if _closed: return false
 	var found: Array = []
 	found.resize(ways.size())
 	_task = WorkerThreadPool.add_group_task(func(i: int) -> void: found[i] = _survey(ways[i][0], ways[i][1]), ways.size(), 3, false, "Air routes")
 	while not WorkerThreadPool.is_group_task_completed(_task):
 		await sky.get_tree().process_frame
-		if not is_instance_valid(sky) or not sky.is_inside_tree() or _task < 0: return
-	finish()
+		if _closed: return false
+	_join()
 	for i in ways.size(): routes[ways[i]] = found[i]
+	return true
 
 
+## The world is going away: no worker may look at it after this.
 func finish() -> void:
+	_closed = true
+	_join()
+
+
+func _join() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_task)
 		_task = -1
@@ -206,6 +216,7 @@ func _survey(from: StringName, to: StringName) -> Array:
 	var pts := lane_points(from, to)
 	for a: Berth in berths[from]:
 		for b: Berth in berths[to]:
+			if _closed: return out
 			for sa: float in [1.0, -1.0]:
 				for sb: float in [1.0, -1.0]:
 					# Stand off from the quay before turning away, like any ship.

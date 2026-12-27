@@ -136,9 +136,9 @@ func _look() -> void:
 func _housekeeping(dt: float) -> void:
 	if not _surveyed and map.ready() and Game.world:
 		_surveyed = true
-		await traffic.survey()
+		if not await traffic.survey(): return
 		if ambient: traffic.open()
-		await traffic.survey_rest()
+		if not await traffic.survey_rest(): return
 	for k in range(_wrecks.size() - 1, -1, -1):
 		if _clock > _wrecks[k][0]:
 			Entities.despawn(_wrecks[k][1])

@@ -80,7 +80,8 @@ func _lay_plan() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if car == null or course == null or not is_instance_valid(car) or car.dead:
+	# Leaving for the title takes the world away at once, and this node gets one more turn after that.
+	if car == null or course == null or not is_instance_valid(car) or car.dead or not car.is_inside_tree():
 		return
 	if not active:
 		_out(0.0, 0.0, 0.0, not coasting, false, dt)
