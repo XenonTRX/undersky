@@ -217,9 +217,9 @@ func test_relic() -> void:
 		else: other.input.fire = true
 		await secs(1.0)
 		var fired: bool = other.ammo[0] < int(Db.MISSILES[relic].ammo) if missile else other.energy < other.stats.energy - 1.0
-		if missile: foe.global_position = other.global_position + Vector3(0, 0, -70) # it is a mine: let them come to it
+		if missile: foe.global_position = other.global_position + Vector3(0, 0, 45) # it drops astern: whoever is chasing finds it
 		await secs(7.0)
-		ok("%s: %s fires and hurts" % [id, relic], fired and is_instance_valid(foe) and foe.hull + foe.shield < full - 20.0, "%d of %d left" % [foe.hull + foe.shield, full])
+		ok("%s: %s fires and hurts" % [id, relic], fired and is_instance_valid(foe) and foe.hull + foe.shield < full - 20.0, "%d of %d left, fired %s, rack %s, %.0f m off" % [foe.hull + foe.shield, full, fired, other.ammo, foe.global_position.distance_to(other.global_position)])
 		Entities.despawn(other.entity_id); Entities.despawn(foe.entity_id)
 
 
