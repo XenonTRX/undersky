@@ -217,6 +217,57 @@ func test_heavy_shoves_light() -> Array:
 	return bad
 
 
+## Two players driving into each other bump, but it costs neither of them any armour.
+func test_crewmates_bump_without_damage() -> Array:
+	var bad := []
+	_open()
+	var a := _car(&"magnate", 0.0, {owner_peer = 7})
+	var b := _car(&"stray", 0.0, {owner_peer = 8})
+	b.global_position = Vector3(0.4, 0.05, -60.0)
+	await _step(30)
+	a.linear_velocity = Vector3(0, 0, -40.0); a._v_set = a.linear_velocity
+	a.input.throttle = 1.0
+	var thrown := 0.0
+	for i in 150:
+		await _step()
+		thrown = maxf(thrown, b.speed())
+	_say("crewmate rammed at 40: thrown at %.0f m/s, armour %.0f/%.0f and %.0f/%.0f" % [thrown, a.armor, a.stats.armor, b.armor, b.stats.armor])
+	if thrown < 8.0: bad.append("no bump: only %.1f m/s" % thrown)
+	if a.armor < a.stats.armor or b.armor < b.stats.armor: bad.append("crewmates hurt each other: %.0f and %.0f" % [a.armor, b.armor])
+	await _close()
+	return bad
+
+
+## Spawned or placed on one spot, cars must slide out of each other: no launch, no damage, and solid again afterwards.
+func test_cars_on_one_spot_part_gently() -> Array:
+	var bad := []
+	_open()
+	var pairs := []
+	var gaps := [Vector3.ZERO, Vector3(0.3, 0.2, 0.5), Vector3(-0.8, 0.0, -1.5), Vector3(0.0, 0.0, 2.5)]
+	for i in gaps.size():
+		var a := _car(&"stray", i * 30.0, {owner_peer = 7})
+		var b := _car(&"magnate", i * 30.0, {owner_peer = 8})
+		b.global_position += gaps[i]
+		pairs.append([a, b])
+	var fastest := 0.0; var highest := 0.0
+	for k in 180:
+		await _step()
+		for p: Array in pairs:
+			for c: Car in p:
+				fastest = maxf(fastest, c.speed()); highest = maxf(highest, c.global_position.y)
+	for i in pairs.size():
+		var a: Car = pairs[i][0]; var b: Car = pairs[i][1]
+		var apart := a.global_position.distance_to(b.global_position)
+		if apart < 1.7: bad.append("pair %d still %.1f m apart" % [i, apart])
+		if a.armor < a.stats.armor or b.armor < b.stats.armor: bad.append("pair %d lost armour" % i)
+		if a._inside or b._inside or not a.get_collision_exceptions().is_empty() or not b.get_collision_exceptions().is_empty(): bad.append("pair %d stayed ghosts" % i)
+	_say("on one spot: fastest %.1f m/s, highest %.2f m" % [fastest, highest])
+	if fastest > 6.0: bad.append("thrown apart at %.1f m/s" % fastest)
+	if highest > 0.8: bad.append("thrown %.1f m up" % highest)
+	await _close()
+	return bad
+
+
 func test_walls_scrub_but_do_not_stick() -> Array:
 	var bad := []
 	_open()

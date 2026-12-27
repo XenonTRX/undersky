@@ -228,6 +228,8 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(_inside) or not _overlaps(_inside, 0.15):
 			if is_instance_valid(_inside): remove_collision_exception_with(_inside)
 			_inside = null
+	elif _human:
+		_feel_inside()
 	if _promoted > 0.0:
 		_promoted -= delta
 	if lod == LOD_SIMPLE and _promoted <= 0.0:
@@ -749,18 +751,34 @@ func _overlaps(o: Car, margin: float) -> bool:
 	return absf(to.y) < 1.1 and absf(to.x) < 1.6 + margin * 3.0 and absf(to.z) < 3.7 + margin * 6.0
 
 
+func _sits_in(o: Car, v: Vector3) -> bool:
+	return (v - o._velocity_before()).length_squared() < 64.0 and _overlaps(o, 0.0)
+
+
+## The solver parts buried bodies by shifting them, usually one onto the roof of the other, and never tells us through
+## the velocity. So look at what we touch, and if it is a car we are inside of, ghost through it and slide out.
+func _feel_inside() -> void:
+	var st := PhysicsServer3D.body_get_direct_state(get_rid())
+	for i in st.get_contact_count():
+		var o := st.get_contact_collider_object(i) as Car
+		if o and _sits_in(o, linear_velocity):
+			_inside = o
+			add_collision_exception_with(o)
+			return
+
+
 ## Sideways, whichever side is nearer. Exactly on one spot the older car takes the left.
 func _way_out(o: Car) -> Vector3:
 	var side := global_basis.x
 	var d := side.dot(global_position - o.global_position)
-	return side * (signf(d) if absf(d) > 0.05 else (-1.0 if entity_id < o.entity_id else 1.0))
+	if absf(d) > 0.05:
+		return side * signf(d)
+	var older := entity_id < o.entity_id if entity_id != o.entity_id else get_instance_id() < o.get_instance_id()
+	return side * (-1.0 if older else 1.0)
 
 
 func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, before: Vector3, point: Vector3) -> Vector3:
-	if (before - o._velocity_before()).length_squared() < 64.0 and _overlaps(o, 0.0):
-		if _inside == null:
-			_inside = o
-			add_collision_exception_with(o)
+	if _inside == o or _sits_in(o, before):
 		return before                 # we were put here; nobody drove into anybody
 	if o.freeze:
 		# Someone else simulates that car, so the solver saw an immovable object. Take back what its mass
@@ -774,7 +792,10 @@ func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, bef
 	var theirs := maxf(o._velocity_before().dot(away), 0.0)
 	var attacker := mine > theirs
 	var j := mass * hit
-	if attacker:
+	var crew := Entities.same_crew(self, o)      # crewmates bump like billiard balls: no extra punt, no damage
+	if crew:
+		pass
+	elif attacker:
 		v -= dv * 0.38                # ramming is meant to be worth it: keep most of your speed
 		_rattle = maxf(_rattle, clampf((hit - 12.0) / 40.0, 0.0, 0.3))
 	else:
@@ -787,7 +808,7 @@ func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, bef
 			angular_velocity += Vector3.UP * clampf(arm * 0.12, -4.5, 4.5)
 	if stunts: stunts.crashed(hit * 0.4)
 	_report_hit(j, o, point, hit)
-	if j > 4500.0 and not Entities.same_crew(self, o):   # crewmates may bump, never hurt
+	if j > 4500.0 and not crew:
 		var cost := (j - 4500.0) / 1000.0 * (0.8 if attacker else 3.2)
 		take_damage({amount = cost, source = o.entity_id, pos = point, type = &"ram", dir = away})
 	return v
