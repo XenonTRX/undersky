@@ -8,7 +8,8 @@ enum Phase { IDLE, ENTRY, GRID, RUN, OVER }
 const FIELD := {1: 3, 2: 4, 3: 5}       ## computer drivers by tier
 const MOST := 8                         ## cars on a grid
 const DNF_AFTER := 40.0                 ## s everyone else gets once the winner is home
-var ease := 0.0                         ## off every rival's skill, for the next race only
+var ease := 0.0                         ## off every rival's skill and pace, for the next race only
+var _soft := 0.0                        ## and what that does to the pace of this one
 
 const BAND := 240.0                     ## metres of gap at which the rubber band is fully stretched
 
@@ -100,6 +101,7 @@ func _line_up() -> void:
 			ai.append(_enter(card, i)); i += 1
 	elif spec.kind == &"drift":
 		for i in 3: roster.append({key = -1 - i, name = spec.targets[i].name, color = spec.targets[i].color, score = spec.targets[i].score})
+	_soft = ease * 0.45     # skill alone changes little: whoever falls behind gets a tow from the rubber band
 	ease = 0.0
 	entrants.assign(ai + people)
 	for e in entrants: roster.append({key = e.key, name = e.name, color = e.color, rival = e.card.get("id", &"")})
@@ -251,13 +253,13 @@ func _stretch_band() -> void:
 	for e: Entrant in humans():
 		if not e.out: best = maxf(best, e.run)
 	if best == -INF: return
-	var ease := {1: 0.075, 2: 0.06, 3: 0.06}[int(spec.tier)] as float
+	var wait := {1: 0.075, 2: 0.06, 3: 0.06}[int(spec.tier)] as float
 	var chase := {1: 0.015, 2: 0.03, 3: 0.035}[int(spec.tier)] as float
-	var usual := float(RaceRivals.TIER_PACE[int(spec.tier)])
+	var usual := float(RaceRivals.TIER_PACE[int(spec.tier)]) - _soft
 	for e in entrants:
 		if e.driver == null: continue
 		var d := clampf((e.run - best) / BAND, -1.0, 1.0)
-		e.driver.pace = usual - d * ease if d > 0.0 else usual - d * chase
+		e.driver.pace = usual - d * wait if d > 0.0 else usual - d * chase
 
 
 func _share_table(sure: bool) -> void:
@@ -289,6 +291,12 @@ func _recover(e: Entrant) -> void:
 
 
 # ------------------------------------------------------------------ results
+## Ids of the rivals who came in behind e, or have yet to.
+static func beaten(e: Entrant, field: Array) -> Array:
+	if e.out or e.time < 0.0: return []
+	return field.filter(func(o: Entrant) -> bool: return o != e and o.card.has("id") and (o.time < 0.0 or o.time > e.time)).map(func(o: Entrant) -> StringName: return StringName(o.card.id))
+
+
 func _report(e: Entrant, reason: String) -> void:
 	e.reported = true
 	var r := {position = 1, won = false, reason = reason}
@@ -304,6 +312,7 @@ func _report(e: Entrant, reason: String) -> void:
 	elif spec.kind == &"time":
 		r.medal = &"gold" if e.time <= spec.medals.gold else (&"silver" if e.time <= spec.medals.silver else (&"bronze" if e.time <= spec.medals.bronze else &""))
 		r.position = {&"gold": 1, &"silver": 2, &"bronze": 3}.get(r.medal, 4)
+	r.beat = beaten(e, entrants)
 	r.won = not e.out and (r.position == 1 or (spec.kind == &"time" and r.position <= 3))
 	Races._rpc_result.rpc_id(e.key, r)
 	var note := r.duplicate(); note.id = spec.id; note.time = e.time

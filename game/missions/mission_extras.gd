@@ -223,7 +223,7 @@ func start_race(step: Dictionary, starter: int, ease := 0.0) -> void:
 	if r.is_empty() or starter == 0:
 		own_race(step)
 	else:
-		_race = {id = r.id, real = true, over = false, won = false, who = starter, tries = 0, again = 0.0, ease = ease}
+		_race = {id = r.id, real = true, over = false, won = false, who = starter, tries = 0, again = 0.0, ease = ease, against = StringName(step.get("rival", &"nobody"))}
 		Races.host.ease = ease
 		Missions.ask_race(starter, r.id)
 
@@ -272,7 +272,7 @@ func race_state() -> Dictionary:
 func on_race(r: Dictionary) -> void:
 	if _race.get("real", false) and (not r.has("id") or r.id == _race.id):
 		_race.over = true
-		_race.won = r.get("won", false)
+		_race.won = r.get("won", false) or _race.get("against", &"") in r.get("beat", []) # it is them we came to beat, not the whole field
 
 
 func end_race() -> void: _race = {}

@@ -42,7 +42,7 @@ func _ready() -> void:
 	Events.entity_destroyed.connect(_on_destroyed)
 	Events.entity_damaged.connect(func(id: int, amount: float, source: int, _p: Vector3) -> void:
 		if run: run.on_damaged(id, amount, source))
-	Events.race_finished.connect(func(r: Dictionary) -> void: _tell(&"race", {id = r.get("id", &""), won = r.get("won", false)}))
+	Events.race_finished.connect(func(r: Dictionary) -> void: _tell(&"race", {id = r.get("id", &""), won = r.get("won", false), beat = r.get("beat", [])}))
 	Events.busted.connect(func() -> void: _tell(&"busted"))
 	Events.relic_found.connect(func(id: StringName) -> void: _tell(&"relic", id))
 	Events.roster_changed.connect(func() -> void: if run: run.on_roster())

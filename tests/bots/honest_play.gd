@@ -104,7 +104,7 @@ func _pilot(s: Ship, dt: float) -> void:
 	var kit := _kit(s)
 	if kit and (foes.is_empty() or foes.all(func(f: Ship) -> bool: return f.global_position.distance_to(s.global_position) > 450.0) or s.hull_ratio() < 0.35):
 		goal = kit.global_position # patch up first
-	elif not foes.is_empty() and (hunting or Heat.level == 0):
+	elif not foes.is_empty() and (hunting or Heat.level == 0 or (foes.size() <= 2 and s.hull_ratio() > 0.3)): # one or two on your tail: turn and deal with them
 		s.input.cruise = false
 		gunner.tick(dt); stats.fight += dt
 		return

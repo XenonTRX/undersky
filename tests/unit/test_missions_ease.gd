@@ -14,7 +14,7 @@ func test_counts() -> Array:
 func test_law_fights() -> Array:
 	var bad := []
 	for c: Array in [["law picket", {do = "kill", waves = [[{ship = &"dart", faction = &"pirate"}], [{ship = &"lancer", faction = &"law"}]]}, true],
-			["pirates", {do = "kill", waves = [[{ship = &"dart", faction = &"pirate"}]]}, false], ["escape", {do = "escape", far = 3000.0}, false], ["nothing", {}, false]]:
+			["pirates", {do = "kill", waves = [[{ship = &"dart", faction = &"pirate"}]]}, false], ["guarded freighter", {do = "convoy", spec = {escorts = 2}}, true], ["lone freighter", {do = "convoy", spec = {}}, false], ["escape", {do = "escape", far = 3000.0}, false], ["nothing", {}, false]]:
 		if MissionRun.brings_law(c[1]) != c[2]: bad.append("%s: %s, wanted %s" % [c[0], not c[2], c[2]])
 	return bad
 

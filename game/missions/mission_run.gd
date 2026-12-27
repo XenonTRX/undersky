@@ -160,7 +160,7 @@ func _enter(again: bool) -> void:
 		"kill":
 			_next_wave()
 		"race":
-			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)), 0.05 * _mercy())
+			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)), 0.03 + 0.08 * _mercy())
 
 
 func _next_wave() -> void:
@@ -190,6 +190,7 @@ static func heat_due(want: float, have: float) -> float:
 
 
 static func brings_law(s: Dictionary) -> bool:
+	if s.get("do", "") == "convoy": return int(s.get("spec", {}).get("escorts", 0)) > 0 # the lane patrol turns up once the robbery is done
 	return s.get("do", "") == "kill" and (s.waves as Array).any(func(w: Array) -> bool: return w.any(func(g: Dictionary) -> bool: return g.get("faction", &"") == &"law"))
 
 
