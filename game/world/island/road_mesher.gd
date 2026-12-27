@@ -19,6 +19,7 @@ var hard := MeshBuf.new()
 var far := MeshBuf.new()
 var concrete := Color(0.2, 0.2, 0.235)
 var metal := Color(0.34, 0.35, 0.4)
+var pylons: Array[Transform3D] = [] ## where bridge_pylon models go; the city places them
 var gaps: Dictionary = {}   ## road id -> Array of [from, to, side]: driveways through the rails
 
 
@@ -36,6 +37,7 @@ func run() -> void:
 		_far_ribbon(r)
 		if r.mode.has(RoadNet.AIR): _supports(r)
 		if r.mode.has(RoadNet.BORE): _tunnel(r)
+		if r.ghost: _lip(r)
 	for nd in net.nodes:
 		if nd.arms.size() > 1: _junction(nd)
 
@@ -82,6 +84,7 @@ func _ribbon(r: RoadNet.Road) -> void:
 		surf.vert(c - rt * (hw + 0.35) + ku, (up + out * 0.35).normalized(), walk_c, Vector2(-hw - 0.35, s), t2)
 		surf.vert(c - rt * hw, (up + out * 0.35).normalized(), walk_c, Vector2(-hw, s), t2)
 		surf.vert(c - rt * hw, up, road_c, Vector2(-hw, s), t2)
+		for m: float in [-0.5, 0.0, 0.5]: surf.vert(c + rt * hw * m, up, road_c, Vector2(hw * m, s), t2) # narrow strips: a wide quad humps where the bank changes
 		surf.vert(c + rt * hw, up, road_c, Vector2(hw, s), t2)
 		surf.vert(c + rt * hw, (up - out * 0.35).normalized(), walk_c, Vector2(hw, s), t2)
 		surf.vert(c + rt * (hw + 0.35) + ku, (up - out * 0.35).normalized(), walk_c, Vector2(hw + 0.35, s), t2)
@@ -93,9 +96,20 @@ func _ribbon(r: RoadNet.Road) -> void:
 			surf.vert(c - rt * W + skirt, Vector3.DOWN, side_c, Vector2(-W, s), t2)
 			surf.vert(c + rt * W + skirt, Vector3.DOWN, side_c, Vector2(W, s), t2)
 		if prev >= 0:
-			for j in range(0, 14, 2): surf.quad(i + j, i + j + 1, prev + j + 1, prev + j)
-			if air and i - prev == 16: surf.quad(prev + 14, prev + 15, i + 15, i + 14)
+			for j: int in [0, 2, 4, 6, 7, 8, 9, 11, 13, 15]: surf.quad(i + j, i + j + 1, prev + j + 1, prev + j)
+			if air and i - prev == 19: surf.quad(prev + 17, prev + 18, i + 18, i + 17)
 		prev = i
+
+
+## The broken end of a jump: a lit edge to aim for, and faces closing the deck.
+func _lip(r: RoadNet.Road) -> void:
+	var s := r.length; var W := r.half(); var kb := _kerb(r)
+	var a := r.point(s, -W, kb); var b := r.point(s, W, kb); var dn := Vector3.DOWN; var f := r.forward(s) * 0.05
+	hard.face(b, a, a + dn * 1.9, b + dn * 1.9, concrete)
+	hard.face(b + f, a + f, a + f + dn * 0.5, b + f + dn * 0.5, glow(accent, 0.9))
+	for sgn: float in [-1.0, 1.0]:
+		for q in 5:
+			hard.box(Transform3D(Basis.IDENTITY, r.point(s - 6.0 - q * 9.0, sgn * (W - 0.25), kb)), Vector3(0.18, 1.1 - q * 0.12, 0.18), glow(accent if q % 2 == 0 else key, 0.8))
 
 
 func _far_ribbon(r: RoadNet.Road) -> void:
@@ -268,14 +282,11 @@ func _suspension(r: RoadNet.Road, s0: float, s1: float) -> void:
 	var towers := [s0 + l * 0.2, s0 + l * 0.8] if l > 110.0 else [s0 + l * 0.5]
 	var u := r.half() + 0.9
 	for ts: float in towers:
-		var sd := r.side_at(ts); var b := Basis(Vector3(sd.x, 0, sd.y), Vector3.UP, Vector3(-sd.y, 0, sd.x))
-		for sgn: float in [-1.0, 1.0]:
-			var p := r.point(ts, u * sgn, -20.0)
-			hard.box(Transform3D(b, p), Vector3(1.8, 20.0 + hgt + 2.0, 2.4), concrete.lightened(0.05))
-			hard.box(Transform3D(b, p + Vector3.UP * (22.0 + hgt)), Vector3(1.0, 1.4, 1.0), glow(Color(1, 0.12, 0.1), 0.9))
-		for k: float in [0.45, 0.95]:
-			var m := r.point(ts, 0, hgt * k); m.y = r.height_at(ts) + maxf(hgt * k, 8.0)
-			hard.box(Transform3D(b, m), Vector3(u * 2.0, 1.4, 1.8), concrete.lightened(0.05), Vector2.ZERO, true)
+		var sd := r.side_at(ts); var b := Basis(Vector3(sd.x, 0, sd.y), Vector3.UP, Vector3(-sd.y, 0, sd.x)); var p := r.point(ts, 0.0); p.y = r.height_at(ts)
+		var k := Vector3((u + 1.4) / 13.4, (hgt + 1.0) / 46.0, 1.0) # the model's road passes through at its base
+		pylons.append(Transform3D(b.scaled_local(k), p + Vector3.DOWN * 0.4))
+		for sgn: float in [-1.0, 1.0]: hard.box(Transform3D(b, r.point(ts, (u + 1.4) * sgn, -24.0)), Vector3(2.6, 24.0, 3.4), concrete)
+		hard.box(Transform3D(b, p + Vector3.DOWN * 4.2), Vector3(u * 2.0 + 2.0, 2.2, 2.6), concrete, Vector2.ZERO, true)
 	# cables sag from tower to tower and run out to the banks
 	var stops := [s0]; stops.append_array(towers); stops.append(s1)
 	for sgn: float in [-1.0, 1.0]:
@@ -322,6 +333,7 @@ func _tunnel(r: RoadNet.Road) -> void:
 					var c := glow(concrete.lerp(Color(0.5, 0.42, 0.36), 0.4), 0.07) # stands in for bounced light
 					if k == 1: c = glow(key, 0.6)
 					elif k == cur.size() - 3: c = glow(accent, 0.6)
+					elif q % 4 == 0: c = c.darkened(0.45); c.a = 0.97 # ribs, so that speed shows in here
 					hard.face(prev[k], prev[k + 1], cur[k + 1], cur[k], c)
 				if q % 3 == 1:
 					for u: float in [-r.width * 0.25, r.width * 0.25]:
