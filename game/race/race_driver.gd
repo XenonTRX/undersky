@@ -57,11 +57,22 @@ func setup(c: Car, p_course: RaceCourse, p_tracker: RaceTracker, seed_value: int
 	_next_corner()
 
 
+## New road under the same car and the same driver, mid-drive.
+func reroute(p_course: RaceCourse, p_tracker: RaceTracker) -> void:
+	course = p_course; tracker = p_tracker; _track = course.track
+	_corner = 0; _mark = -1e9; _mark_t = 0.0
+	_lay_plan()
+
+
 ## (Re)attach to a car: a player's car is a new node after every change in the garage.
 func take(c: Car) -> void:
 	car = c
 	_grip = float(c.stats.grip) * Tuning.CAR_GRAVITY
 	_brake = float(c.stats.brake)
+	_lay_plan()
+
+
+func _lay_plan() -> void:
 	var use := lerpf(0.66, 0.93, skill) * (0.85 if show else 1.0)
 	_plan = _track.speeds(_grip * use, Car.DOWNFORCE * use, _brake * lerpf(0.5, 0.86, skill), 200.0)
 	# Never crawl: a kink in the data must not look like a parking space.
@@ -69,7 +80,7 @@ func take(c: Car) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if car == null or not is_instance_valid(car) or car.dead:
+	if car == null or course == null or not is_instance_valid(car) or car.dead:
 		return
 	if not active:
 		_out(0.0, 0.0, 0.0, not coasting, false, dt)

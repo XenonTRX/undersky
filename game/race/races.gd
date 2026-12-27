@@ -23,6 +23,7 @@ var course: RaceCourse              ## what the local player is racing on, null 
 var tracker: RaceTracker
 var host: RaceHost
 var gates: RaceGates
+var duel: RaceDuel
 var busy := &""                     ## race the crew has running, whoever is in it
 
 var _books := {}                    ## island -> {job, routes, events: Array, traces: {id: trace}}
@@ -50,6 +51,7 @@ var _placed_for := 0                ## entity id we last put on the grid
 func _ready() -> void:
 	host = RaceHost.new(); host.name = "Host"; add_child(host)
 	gates = RaceGates.new(); gates.name = "Gates"; add_child(gates)
+	duel = RaceDuel.new(); duel.name = "Duel"; add_child(duel)
 	Events.world_ready.connect(_survey)
 	Events.drift_scored.connect(func(points: int, _t: int) -> void:
 		if state.phase == "running": _score += points)
@@ -134,6 +136,12 @@ func find(id: StringName) -> Dictionary:
 func record(id: StringName) -> Dictionary: return Profile.data.get("races", {}).get(id, {})
 
 
+func keep_record(id: StringName, rec: Dictionary) -> void:
+	var races: Dictionary = Profile.data.get("races", {})
+	races[id] = rec
+	Profile.data.races = races
+
+
 # ------------------------------------------------------------------ contract
 ## Any peer. Puts the player (and crew at the gate) on the grid of a race on the island they are driving on.
 func start(race_id: StringName) -> bool:
@@ -157,6 +165,7 @@ func running() -> bool: return state.get("phase", "idle") in ["countdown", "runn
 
 ## Leave the race. Counts as losing it.
 func quit(reason: String = "Quit") -> void:
+	if duel.on(): return duel.give_up(reason)
 	if not running(): return
 	_rpc_left.rpc_id(1, reason)
 	_finish({position = maxi(int(state.get("racers", 1)), 1), won = false, quit = true, reason = reason})
@@ -164,6 +173,7 @@ func quit(reason: String = "Quit") -> void:
 
 func reset() -> void:
 	host.stop()
+	duel.stop()
 	_leave_grid()
 	gates.clear()
 	course = null; tracker = null; busy = &""
@@ -175,6 +185,7 @@ func reset() -> void:
 
 func sync_to(peer: int) -> void:
 	_rpc_busy.rpc_id(peer, busy)
+	duel._rpc_roamer.rpc_id(peer, duel._card())
 
 
 ## Centre of the road being raced, start to finish, for the minimap. Empty when not racing.
@@ -185,7 +196,7 @@ func route() -> PackedVector3Array:
 ## Back onto the road at the last honest bit of progress, rolling.
 func reset_to_track() -> void:
 	var c := _my_car()
-	if state.phase != "running" or c == null or course.spec.kind == &"outrun": return
+	if state.phase != "running" or c == null or course == null: return
 	var back := tracker.rescue_run()
 	var t := course.reset_pose(back)
 	c.place(t)
@@ -496,8 +507,7 @@ func _finish(r: Dictionary) -> void:
 		var rep: Dictionary = Profile.data.rep
 		r.rep = int(spec.tier) * (10 if r.won else (4 if int(r.position) <= 3 else 1))
 		rep[spec.island] = int(rep.get(spec.island, 0)) + int(r.rep)
-	races[spec.id] = rec
-	Profile.data.races = races
+	keep_record(spec.id, rec)
 	if r.won: Profile.bump("races_won")
 	if int(r.prize) + int(r.bonus) > 0: Profile.earn(int(r.prize) + int(r.bonus), spec.name)
 	else: Profile.save()

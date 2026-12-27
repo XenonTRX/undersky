@@ -16,7 +16,8 @@ var lap_length := 0.0
 var gates: Array[Dictionary] = []
 
 
-static func make(p_spec: Dictionary, trace: Dictionary) -> RaceCourse:
+## gated = false: just the road, with nothing but its end to reach.
+static func make(p_spec: Dictionary, trace: Dictionary, gated := true) -> RaceCourse:
 	var c := RaceCourse.new()
 	c.spec = p_spec
 	c.track = RaceTrack.build(trace.points, trace.halves, p_spec.loop, trace.gaps, trace.caps)
@@ -25,7 +26,8 @@ static func make(p_spec: Dictionary, trace: Dictionary) -> RaceCourse:
 	# lengths change a little when junctions are rounded off
 	c.lap_length = c.track.length if p_spec.loop else float(trace.finish_s) - c.start_s
 	c.total = c.lap_length * c.laps
-	c._place_gates()
+	if gated: c._place_gates()
+	else: c._add_gate(c.total + c.start_s)
 	return c
 
 
@@ -52,7 +54,11 @@ func _place_gates() -> void:
 			if (track.air[track.index(s)] == 0 and track.air[track.index(s - 30.0)] == 0) or r == lap_length: break
 			s += 8.0
 		if not gates.is_empty() and s - start_s < float(gates[-1].run) + 50.0: continue
-		gates.append({run = s - start_s, s = s, pos = track.centre_at(s), fwd = track.forward(s), right = track.right_at(s), half = track.half_at(s)})
+		_add_gate(s)
+
+
+func _add_gate(s: float) -> void:
+	gates.append({run = s - start_s, s = s, pos = track.centre_at(s), fwd = track.forward(s), right = track.right_at(s), half = track.half_at(s)})
 
 
 func gate_count() -> int: return gates.size() * laps
