@@ -22,12 +22,14 @@ var think_t := 0.0
 var hiding := false
 var hidden_now := false
 var hides := 0
+var gadgets := 0
 
 
 func _ready() -> void:
 	seed(int(Dev.opt("seed", "1")))
 	if Dev.has("car"): # e.g. --car=ronin --stage=2
 		var b := Db.default_car_build(StringName(Dev.opt("car")))
+		if Dev.has("gadget"): b.gadget = StringName(Dev.opt("gadget"))
 		for k: String in b.upgrades: b.upgrades[k] = int(Dev.opt("stage", "0"))
 		Profile.data.cars[StringName(Dev.opt("car"))] = b
 		Profile.data.active_car = StringName(Dev.opt("car"))
@@ -105,6 +107,7 @@ func _physics_process(dt: float) -> void:
 ## out of sight heads for the nearest hideout and sits there with the lights off.
 func _think(dt: float, me: Car, d: GroundDirector) -> void:
 	think_t -= dt
+	if Dev.has("gadget") and Car.now() > me.gadget_ready_at and d.pursuit.units.any(func(h: Hunter) -> bool: return h.alive() and h.sees and h.dist < 110.0): me.input.gadget = true; gadgets += 1
 	var isl := Game.world.island(Db.island_at(me.global_position))
 	if Heat.state == Heat.State.COOLDOWN:
 		var best := INF; var spot := Vector3.ZERO
@@ -142,7 +145,7 @@ func _done() -> void:
 	var want := Dev.opt("until", "clear")
 	var ok := cleared >= 0.0 and busts == 0 if want == "clear" else busts > 0
 	var n := maxf(police_n, 1.0)
-	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, blocks %d, spiked %d, hides %d, radio %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
+	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, blocks %d, spiked %d, hides %d, gadget %d, radio %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
 		Dev.opt("heat", "2"), Dev.opt("seed", "1"), "BUSTED" if busts > 0 else "clear" if cleared >= 0.0 else "still going", chase, level_max, searches, speed_sum / maxf(chase, 0.1), top,
-		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits, GroundDirector.instance.pursuit.stats.blocks, GroundDirector.instance.pursuit.stats.spiked, hides, lines,
+		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits, GroundDirector.instance.pursuit.stats.blocks, GroundDirector.instance.pursuit.stats.spiked, hides, gadgets, lines,
 		100.0 * police_off / n, 100.0 * police_slow / n, 100.0 * (Game.player.car.armor_ratio() if Game.player.car else 0.0), cost, moves])

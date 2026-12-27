@@ -40,6 +40,7 @@ class Motorist:
 var boss: GroundDirector
 var people: Array[Motorist] = []
 var quiet := false
+var least := 0                ## load tests ask for a full street
 var stats := {spawned = 0, lost = 0, stuck = 0}
 var _spawn_t := 0.0
 var _turn := 0
@@ -53,7 +54,7 @@ func wanted() -> int:
 	var n := 0.0
 	for v in boss.viewers:
 		if v.nav: n += float((STYLE.get(Db.ISLANDS[v.island].theme, DEFAULT) as Array)[0])
-	return mini(int(n * (0.22 if quiet else 1.0)), CAP)
+	return clampi(int(n * (0.22 if quiet else 1.0)), least, CAP)
 
 
 func tick(dt: float) -> void:

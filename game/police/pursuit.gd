@@ -3,7 +3,7 @@ extends RefCounted
 ## The law on the ground, host only: patrols, who is wanted and what is known about them, which units go where, roadblocks,
 ## arrests. Also runs Tumbledown's road pirates, who use the same brains with worse manners.
 
-const UNITS: Array[int] = [0, 2, 4, 6, 8, 10]           ## on the road for one suspect, by heat
+const UNITS: Array[int] = [0, 2, 4, 5, 7, 9]           ## on the road for one suspect, by heat
 const EVERY: Array[float] = [9.0, 6.0, 5.0, 4.0, 3.2, 2.4] ## s between reinforcements
 const EXTRA: Array[int] = [0, 0, 0, 1, 1, 2]              ## more of them, by Db police factor
 const MAX_UNITS := 14
@@ -60,6 +60,7 @@ var suspects: Array[Suspect] = []
 var units: Array[Hunter] = []
 var blocks: Array[Dictionary] = [] ## {units, t, left, who}
 var stats := {spawned = 0, wrecked = 0, pits = 0, busts = 0, blocks = 0, spiked = 0}
+var least := 0                    ## load tests ask for more units than one player would get
 var _by_peer := {}
 var _beat := 0.0
 var _spawn_t := 0.0
@@ -345,7 +346,7 @@ func wanted_units() -> int:
 	var w := _wanted().size()
 	if w == 0: return 0
 	var extra := 0 if Heat.island == &"" else EXTRA[clampi(int(Db.ISLANDS[Heat.island].police), 0, 5)]
-	return mini(int((UNITS[Heat.level] + extra) * (1.0 + 0.4 * (w - 1))), MAX_UNITS)
+	return clampi(int((UNITS[Heat.level] + extra) * (1.0 + 0.4 * (w - 1))), least, MAX_UNITS)
 
 
 func _staff(dt: float) -> void:
@@ -514,7 +515,7 @@ func _arrests(dt: float, now: float) -> void:
 		var sp := s.car.velocity().length()
 		var before := s.bust
 		if near > 0 and sp < BUST_SPEED and not s.dark:
-			s.bust += dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.0, clampf((Heat.level - 1) / 3.0, 0.0, 1.0)))
+			s.bust += dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.15, clampf((Heat.level - 1) / 4.0, 0.0, 1.0)))
 		else:
 			s.bust = maxf(s.bust - dt * (0.9 if sp > 7.0 or near == 0 else 0.25), 0.0)
 		if before < 0.35 and s.bust >= 0.35: boss.chatter.say(&"boxed", s)
