@@ -11,8 +11,7 @@ func _ready() -> void:
 	for id: StringName in Db.ISLANDS:
 		if Dev.has("only") and not (String(id) in Dev.opt("only").split(",")): continue
 		var b := IslandBuilder.new(id)
-		if not IslandBuilder.PLANS.has(b.def.theme): continue
-		b.compute()
+		b.layout()
 		_draw(b)
 		print("[map] %s %s  roads %d  %.1f km  lots %d  problems %s  missing %s" % [id, b.times, b.plan.net.roads.size(),
 			b.plan.net.roads.reduce(func(a: float, r: RoadNet.Road) -> float: return a + r.length, 0.0) / 1000.0, b.plan.sites.lots.size(), "\n   ".join(b.plan.net.problems), b.plan.sites.missing])
