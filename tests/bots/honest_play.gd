@@ -17,6 +17,7 @@ var stats := {air = 0.0, road = 0.0, fight = 0.0, chase = 0.0, deaths = 0, busts
 var stuck := 0.0
 var ram: Car
 var charging := true
+var been := Vector3.INF
 var skipped := false
 
 
@@ -196,10 +197,12 @@ func _drive(c: Car, dt: float) -> void:
 		else: driver.tick(dt)
 	else:
 		driver.steer_at(goal, clampf((d - 3.0) * 0.8, 0.0, 16.0), dt)
-	stuck = stuck + dt if c.speed() < 1.5 and d > 12.0 else maxf(stuck - dt * 2.0, 0.0)
-	if stuck > 7.0: # the player has a key for this
+	if c.global_position.distance_to(been) > 15.0: been = c.global_position; stuck = 0.0
+	stuck = stuck + dt if d > 12.0 else 0.0
+	if stuck > 9.0: # going nowhere: the player has a key for this
 		stuck = 0.0; stats.resets += 1; replan = 0.0
-		say("reset at %s, %.0f m to go" % [c.global_position.round(), d])
+		say("reset at %s, %.0f m to go, %.1f m/s, %d wheels down, up %.2f, on road %.0f m off, touching %s" % [c.global_position.round(), d, c.speed(), c.grounded, c.global_basis.y.y,
+			driver.nav.graph.nearest(c.global_position, 400.0).get("dist", -1.0), c.get_colliding_bodies().map(func(b: Node) -> String: return "%s/%s" % [b.get_parent().name, b.name])])
 		if Game.player.has_method(&"reset_car"): Game.player.call(&"reset_car")
 		else:
 			var r: Dictionary = driver.nav.graph.nearest(c.global_position, 400.0)

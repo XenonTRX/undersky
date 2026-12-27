@@ -17,6 +17,8 @@ var last_pad: LandingPad
 var _respawn_at := -1.0
 var _safe := Transform3D.IDENTITY
 var _safe_t := 0.0
+var _been := Vector3.INF             ## where the car last got anywhere, and how long the driver has been trying since
+var _trying := 0.0
 const RESPAWN_TIME := 4.0
 const TOW_FEE := 250
 
@@ -209,7 +211,13 @@ func _interactions(delta: float) -> void:
 					near.used.emit(self)
 			else:
 				_drop_hold()
+	if mode == Mode.DRIVING and prompt == "" and going_nowhere() and not Races.running():
+		prompt = "[%s] Back on the road" % Controls.key(&"car_reset")
 	Events.interact_prompt.emit(prompt, ratio)
+
+
+## Foot down for a while and still in the same place, or lying on the roof.
+func going_nowhere() -> bool: return _trying > 3.0
 
 
 func _drop_hold() -> void:
@@ -232,6 +240,10 @@ func _nearest_interactable() -> Interactable:
 ## Remember the last good bit of road; come back to it after falling off the island.
 func _track_safe_spot(delta: float) -> void:
 	_safe_t -= delta
+	if car.global_position.distance_to(_been) > 9.0:
+		_been = car.global_position; _trying = 0.0
+	elif car.input.throttle > 0.3 or car.input.brake > 0.3 or car.global_basis.y.y < 0.3: _trying += delta
+	else: _trying = maxf(_trying - delta, 0.0)
 	var isl := Game.world.island(last_pad.island_id)
 	if _safe_t <= 0.0 and car.grounded >= 4 and car.global_basis.y.y > 0.8:
 		_safe_t = 1.0
@@ -242,8 +254,9 @@ func _track_safe_spot(delta: float) -> void:
 		car.place(_safe)
 		Profile.earn(-mini(TOW_FEE, Profile.credits()))
 		Events.notify.emit("Rescue drone: -%d cr" % TOW_FEE, &"bad")
-	elif Input.is_action_just_pressed(&"car_reset") and active() and speed() < 12.0:
+	elif Input.is_action_just_pressed(&"car_reset") and active() and (speed() < 12.0 or going_nowhere()):
 		car.place(_safe)
+		_trying = 0.0
 
 
 func set_target(e: Node3D) -> void:
