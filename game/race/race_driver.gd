@@ -128,8 +128,8 @@ func _drive(dt: float) -> void:
 	var steer := _steer(curve, sp)
 	if not car.drifting:
 		# damp: the nose is already swinging that way
-		steer = clampf(steer + clampf((car.angular_velocity.y - curve * sp) * 0.22, -0.5, 0.5), -1.0, 1.0)
-		steer = move_toward(_wheel, steer, dt * 9.0)
+		steer = clampf(steer + clampf((car.angular_velocity.y - curve * sp) * 0.12, -0.35, 0.35), -1.0, 1.0)
+		steer = move_toward(_wheel, steer, dt * 14.0)
 	_wheel = steer
 	var hand := _drift_entry(dt, s, sp)
 	if hand: steer = -_track.corners[_corner].sign
