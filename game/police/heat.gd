@@ -72,8 +72,8 @@ func sight(pos: Vector3) -> void:
 	last_seen = pos
 	_unseen = 0.0
 	var isl := Db.island_at(pos, 600.0)
-	# The law does not patrol lawless islands and will not follow you onto one, unless the trouble began in open sky.
-	if isl == &"" or (island != &"" and int(Db.ISLANDS[isl].police) == 0): isl = island
+	# The law has no cars on lawless islands and brings none: being seen there keeps the Lancers overhead, nothing more.
+	if isl == &"" or int(Db.ISLANDS[isl].police) == 0: isl = island
 	if state == State.COOLDOWN or (isl != island and state == State.PURSUIT):
 		_sync.rpc(level, progress, State.PURSUIT, 0.0, isl)
 

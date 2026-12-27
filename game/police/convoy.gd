@@ -2,7 +2,7 @@ class_name Convoy
 extends RefCounted
 ## A bullion truck and its escort, host only. The truck keeps to its route at a steady speed and speeds up once it is attacked.
 ## Ram it until the doors give: armour is Db's, but ramming by the crew counts for more here, so it takes about ten good hits
-## in a stock car. opts: {name, loot: credits in the crate it drops (0 = none), escort: 0..3, speed: m/s, armor: 0..1 share of full armour, heat: added at the first hit}
+## in a stock car. opts: {name, loot: credits in the crate it drops (0 = none), escort: 0..3, speed: m/s, armor: 0..1 share of full armour, heat: added at the first hit, wait_for: stays put until a crew car is this many metres away}
 
 const RAM_BONUS := 4.0
 
@@ -13,6 +13,9 @@ var drive: RoadDriver
 var escort: Array[Hunter] = []
 var goal: Vector3
 var speed := 17.0
+var _hold := 0.0                 ## m: stay at the depot until a crew car is this close
+var _held := 0.0
+var _full := 0.0
 var heat := 1.0
 var loot := 0
 var alarmed := false
@@ -25,6 +28,7 @@ var _wait := 0.0
 func _init(d: GroundDirector, island: StringName, from: Vector3, to: Vector3, opts: Dictionary) -> void:
 	boss = d
 	goal = to
+	_hold = float(opts.get("wait_for", 0.0))
 	speed = float(opts.get("speed", 17.0)); heat = float(opts.get("heat", 1.0))
 	var nav := RoadNav.of(Game.world.island(island).roads)
 	var way := nav.route(nav.locate(from, to - from, 400.0), nav.locate(to, to - from, 400.0), 0.0)
@@ -38,6 +42,7 @@ func _init(d: GroundDirector, island: StringName, from: Vector3, to: Vector3, op
 		build = _paint(), xform = GroundDirector.on_road(nav, hop, s, nav.lane_offset(hop))})
 	id = truck.entity_id
 	truck.armor *= clampf(float(opts.get("armor", 1.0)), 0.1, 1.0)
+	_full = truck.armor
 	drive = RoadDriver.new(truck, nav)
 	drive.skill = 0.4; drive.nerve = 0.6; drive.cruise = speed
 	drive.go(to, 4.0)
@@ -63,6 +68,13 @@ func tick(dt: float) -> void:
 	if over: return
 	if not is_instance_valid(truck):
 		_finish()
+		return
+	if _hold > 0.0: # still loading: it leaves when somebody from the crew comes near, or after a minute and a half
+		_held += dt
+		var near := Entities.all_of(&"car").any(func(c: Node3D) -> bool: return c.owner_peer > 0 and c.global_position.distance_to(truck.global_position) < _hold)
+		if near or _held > 90.0 or truck.armor < _full: _hold = 0.0
+		truck.input.throttle = 0.0; truck.input.brake = 1.0
+		for h in escort: if h.alive(): h.car.input.throttle = 0.0; h.car.input.brake = 1.0
 		return
 	drive.tick(dt)
 	_wait -= dt

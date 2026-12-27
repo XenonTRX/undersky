@@ -57,6 +57,8 @@ var _clock_late := ""
 var _cp := {}
 var _dead_t := -1.0
 var _why := ""
+var ease_off := 0                  ## setbacks in a row at checkpoint _ease_at
+var _ease_at := -1
 var _rang := false
 var _no_law_t := 0.0
 
@@ -146,10 +148,13 @@ func _enter(again: bool) -> void:
 			_target(Transform3D(Basis.IDENTITY, Db.CLOUDS[step.cloud].pos), {prompt = "Listen to the rock", hold = 3.0, ship = true, radius = 62.0, owned = Db.CLOUDS[step.cloud].relic})
 		"truck":
 			var isl := Game.world.island(step.island)
-			focus = x.spawn_truck(step.island, spot({island = step.island, place = "truck_depot", i = int(step.get("from", 0))}).origin, spot({island = step.island, place = "truck_depot", i = int(step.get("to", 1))}).origin, {name = step.get("name", "Bullion truck"), loot = 0})
+			focus = x.spawn_truck(step.island, spot({island = step.island, place = "truck_depot", i = int(step.get("from", 0))}).origin, spot({island = step.island, place = "truck_depot", i = int(step.get("to", 1))}).origin, {name = step.get("name", "Bullion truck"), loot = 0, wait_for = 320.0, speed = 17.0 - 1.2 * _mercy()})
 			last_pos = isl.global_position
 		"convoy":
-			focus = x.spawn_convoy(step.lane, float(step.start), float(step.stop), step.get("spec", {}))
+			var spec: Dictionary = (step.get("spec", {}) as Dictionary).duplicate()
+			spec.escorts = eased_count(int(spec.escorts), Net.roster.size(), _mercy()) if int(spec.get("escorts", 0)) > 0 else 0
+			spec.skill = maxf(float(spec.get("skill", 0.4)) - 0.07 * _mercy(), 0.15)
+			focus = x.spawn_convoy(step.lane, float(step.start), float(step.stop), spec)
 		"crates":
 			_spill()
 		"kill":
@@ -164,15 +169,27 @@ func _next_wave() -> void:
 		if not g.get("ally", false): group.append_array(ids)
 	need = 0
 	for w: Array in step.waves:
-		for g: Dictionary in w: need += int(g.get("count", 1)) if not g.get("ally", false) else 0
+		for g: Dictionary in w: need += eased_count(int(g.get("count", 1)), Net.roster.size(), _mercy()) if not g.get("ally", false) else 0
 	_wave += 1
 	dirty = true
 
 
+## Where and how many. One pilot alone meets one fewer than a crew does, and every try at the same spot goes a little easier.
 func _placed(g: Dictionary) -> Dictionary:
 	var d := g.duplicate()
 	d.pos = spot(g.at).origin
+	if not g.get("ally", false):
+		d.count = eased_count(int(g.get("count", 1)), Net.roster.size(), _mercy())
+		d.skill = maxf(float(g.get("skill", 0.4)) - 0.07 * _mercy(), 0.15)
 	return d
+
+
+static func eased_count(n: int, crew: int, mercy: int) -> int:
+	return maxi(n - (1 if crew <= 1 and n >= 3 else 0) - mercy / 2, 1)
+
+
+## Setbacks in a row at the checkpoint we are playing from, 0 to 4.
+func _mercy() -> int: return mini(ease_off, 4) if not _cp.is_empty() and _ease_at == _cp.i else 0
 
 
 func _spill() -> void:
@@ -360,6 +377,8 @@ func setback(reason: String) -> void:
 		host.finish(false, reason)
 		return
 	_why = reason
+	ease_off = ease_off + 1 if _ease_at == _cp.i else 1
+	_ease_at = _cp.i
 	_dead_t = 4.5 # long enough for anyone who died to be back on a pad
 	_close_step()
 	x.cleanup()
@@ -493,6 +512,7 @@ func _ring(pos: Vector3) -> void:
 
 
 func _alarm(amount: float, pos: Vector3) -> void:
+	amount *= 1.0 - 0.12 * _mercy()
 	if amount > 0.0: x.alarm(amount, pos)
 
 

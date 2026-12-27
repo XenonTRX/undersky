@@ -52,8 +52,7 @@ func alarm(amount: float, pos: Vector3) -> void:
 	var isl := Db.island_at(pos, 600.0)
 	if isl != &"" and int(Db.ISLANDS[isl].police) == 0:
 		# Nobody reports crimes on a lawless rock; when the law comes there it is because somebody sent for it.
-		Heat.add(amount, &"alarm", pos + Vector3.UP * 3000.0)
-		if Heat.has_method(&"sight"): Heat.call(&"sight", pos)
+		Heat.add(amount, &"lancers", pos) # by air: there are no police on the streets here
 	elif g and g.has_method(&"alarm") and isl != &"":
 		g.call(&"alarm", pos, amount)
 	else:

@@ -242,7 +242,7 @@ static func _glass_ceiling() -> Dictionary:
 				["sable", "Any order. If there are several of you, be in several places."],
 				["pip", "What do we do about the carpets? Up there they've got CARPETS.", "worried"]]},
 			{do = "hold", at = [{island = &"vantage", place = "terminal", i = 0}, {island = &"vantage", place = "terminal", i = 1}, {island = &"vantage", place = "terminal", i = 2}, {island = &"vantage", place = "terminal", i = 3}],
-				hold = 3.5, prompt = "Lift the signature", kind = "hack", loot = 11000, alarm_on = "done", alarm = 0.9, cp = true, time = 330.0, late = "Vantage changed the locks",
+				hold = 3.5, prompt = "Lift the signature", kind = "hack", loot = 11000, alarm_on = "done", alarm = 0.6, cp = true, time = 330.0, late = "Vantage changed the locks",
 				text = "Lift the four signatures  {n}/{total}",
 				say = [["sable", "They rotate the keys in five and a half minutes. I would not dawdle."]],
 				retry = [["sable", "New keys, same towers. I have adjusted my opinion of the first attempt."]],

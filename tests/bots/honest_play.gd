@@ -15,16 +15,31 @@ var look_in := 0.0
 var _dt := 0.0
 var stats := {air = 0.0, road = 0.0, fight = 0.0, chase = 0.0, deaths = 0, busts = 0, resets = 0, top_heat = 0}
 var stuck := 0.0
+var ram: Car
 
 
 func _ready() -> void:
 	if Dev.has("fast"):
 		var k := int(Dev.opt("fast"))
 		Engine.physics_ticks_per_second = 60 * k; Engine.time_scale = k; Engine.max_physics_steps_per_frame = 8 * k
+	_go_shopping(int(Dev.opt("story", "0")))
 	Events.entity_destroyed.connect(func(eid: int, _k: int) -> void:
 		if Game.player and Game.player.vehicle and is_instance_valid(Game.player.vehicle) and Game.player.vehicle.entity_id == eid: stats.deaths += 1)
-	Events.busted.connect(func() -> void: stats.busts += 1; say("BUSTED"))
+	Events.busted.connect(func() -> void: stats.busts += 1; say("BUSTED heat island '%s', here '%s'" % [Heat.island, Db.island_at(Game.vehicle().global_position) if Game.vehicle() else &"?"]))
 	super()
+
+
+## What the jobs so far have paid for, spent sensibly. --bare keeps the starter gear.
+func _go_shopping(story: int) -> void:
+	if Dev.has("bare"): return
+	if story >= 7:
+		Profile.data.ships[&"marlin"] = Db.default_ship_build(&"marlin")
+		Profile.data.active_ship = &"marlin"
+	Profile.edit_ship(func(b: Dictionary) -> void:
+		if story >= 2: b.shield = &"s2"
+		if story >= 4: b.reactor = &"r2")
+	Profile.edit_car(func(b: Dictionary) -> void:
+		for k: String in b.upgrades.keys(): b.upgrades[k] = 2 if story >= 7 else (1 if story >= 3 else 0))
 
 
 func _on_done(m: Dictionary, pay: int) -> void:
@@ -39,6 +54,11 @@ func _physics_process(dt: float) -> void:
 	if over or p == null or p.vehicle == null or not is_instance_valid(p.vehicle): return
 	stats.top_heat = maxi(stats.top_heat, Heat.level)
 	if Heat.level > 0: stats.chase += dt
+	if Dev.has("trace") and fmod(t, float(Dev.opt("trace"))) < dt:
+		var a: Interactable = null
+		for m: Dictionary in Missions.view.get("markers", []): if not m.done and a == null: a = _act(m.key)
+		say("  .. at %s, %.0f m/s, goal %.0f m off, hull %.0f%%, foes %d, act %s" % [p.vehicle.global_position.round(), p.vehicle.speed(), p.vehicle.global_position.distance_to(goal), 100.0 * (p.ship.hull_ratio() if p.ship and p.mode == PlayerController.Mode.FLYING else 1.0), _enemies(p.ship, 1100.0).size() if p.ship else 0,
+			"none" if a == null else "%.0f m away, enabled %s" % [a.global_position.distance_to(p.vehicle.global_position), a.enabled]])
 	if Dev.has("aid"):
 		if p.ship and p.ship.state == Ship.State.FLYING: p.ship.hull = p.ship.stats.hull
 		if p.car: p.car.armor = p.car.stats.armor
@@ -53,8 +73,11 @@ func _enemies(s: Ship, reach: float) -> Array:
 
 
 func _hostile(o: Ship) -> bool:
-	if o.entity_id == int(Missions.objective.get("entity", 0)) and Missions.objective.get("kind", &"") in [&"destroy", &"disable"]: return true
+	if _hunting() and (o.entity_id == int(Missions.objective.get("entity", 0)) or o.entity_id in Missions.view.get("objective", {}).get("group", [])): return true
 	return o.faction == Tuning.FACTION_PIRATE or (o.faction == Tuning.FACTION_LAW and Heat.level > 0)
+
+
+func _hunting() -> bool: return Missions.objective.get("kind", &"") in [&"chase", &"kill"]
 
 
 func _pilot(s: Ship, dt: float) -> void:
@@ -64,7 +87,7 @@ func _pilot(s: Ship, dt: float) -> void:
 		gunner = AirAverage.new(s, AirDirector.instance)
 		gunner.foes = func() -> Array: return _enemies(s, 1500.0)
 	var foes := _enemies(s, 1100.0)
-	var hunting: bool = Missions.objective.get("kind", &"") in [&"destroy", &"disable"]
+	var hunting := _hunting()
 	if not foes.is_empty() and (hunting or Heat.level == 0):
 		s.input.cruise = false
 		gunner.tick(dt); stats.fight += dt
@@ -77,22 +100,61 @@ func _pilot(s: Ship, dt: float) -> void:
 	ai.clock += dt
 	ai.want = e.normalized()
 	look_in -= dt
-	if look_in <= 0.0: look_in = 0.15; ai.look_ahead()
+	var into_cloud := Db.CLOUDS.values().any(func(c: Dictionary) -> bool: return goal.distance_to(c.pos) < float(c.radius)) # which NPC pilots refuse
+	if look_in <= 0.0 and not into_cloud: look_in = 0.15; ai.look_ahead()
 	i.cruise = d > (1200.0 if i.cruise else 2200.0) and foes.is_empty()
 	ai.set_speed(d * 0.35 if d > 12.0 else 0.0, Heat.level > 0 and s.energy_ratio() > 0.3)
 	if ai.brake_now and not i.cruise: i.throttle = minf(i.throttle, 0.4)
 	ai.steer_to(ai.detour if ai.clock < ai.detour_until else ai.want)
+	_mind_the_sky(s)
 	if d < 90.0: # the last bit on thrusters
 		i.strafe = Vector2(e.dot(s.global_basis.x), e.y).limit_length(30.0) / 30.0
 
 
+## In a danger cloud: no cruising, no hurry, and out from under whatever is about to strike.
+func _mind_the_sky(s: Ship) -> void:
+	var p := s.global_position
+	for id: StringName in Db.CLOUDS:
+		if p.distance_to(Db.CLOUDS[id].pos) < float(Db.CLOUDS[id].radius) + 500.0:
+			s.input.cruise = false; s.input.throttle = minf(s.input.throttle, 0.7)
+	for b in get_tree().get_nodes_in_group(&"cloud_bolts"):
+		if b._struck or b.at.distance_to(p) > 260.0: continue
+		if b.distance_to_channel(p + s.velocity() * (CloudBolt.TELL - b._t)) < CloudBolt.REACH + 15.0:
+			var away: Vector3 = (p - b.at) * Vector3(1, 0, 1)
+			away = away.normalized() if away.length() > 1.0 else s.global_basis.x
+			s.input.strafe = Vector2(away.dot(s.global_basis.x), away.dot(s.global_basis.y)).normalized()
+			s.input.boost = true; s.input.throttle = 1.0
+
+
 # ------------------------------------------------------------------ hands on the wheel
+var racer: RaceDriver
+
+## True while a race is on and somebody better is at the wheel.
+func _racing(c: Car) -> bool:
+	if not Races.running() or Races.tracker == null:
+		if racer: racer.queue_free(); racer = null
+		return false
+	if racer == null:
+		racer = RaceDriver.new(); racer.skill = 0.8; racer.flair = 0.2
+		racer.setup(c, Races.course, Races.tracker, 99)
+		racer.stuck.connect(func() -> void: Races.reset_to_track())
+		add_child(racer)
+	racer.active = Races.state.phase == "running"
+	return true
+
+
 func _drive(c: Car, dt: float) -> void:
+	if _racing(c): return
 	if goal == Vector3.INF: c.input.throttle = 0.0; c.input.brake = 1.0; return
 	if driver == null or driver.car != c:
 		driver = RoadDriver.new(c, RoadNav.of(Game.world.island(Db.island_at(c.global_position)).roads)); replan = 0.0
+		driver.cruise = 44.0; driver.skill = 0.8; driver.nerve = 0.9; driver.polite = false # late for a heist, not on the way to work
 	replan -= dt
 	var d := c.global_position.distance_to(goal)
+	if ram and is_instance_valid(ram) and d < 60.0: # straight into the back of it, nitrous and all
+		driver.steer_at(ram.global_position + ram.linear_velocity * 0.3, 60.0, dt)
+		c.input.nitro = d < 30.0
+		return
 	if d > 45.0:
 		if replan <= 0.0 or driver.lost: replan = 6.0; driver.go(goal, 8.0)
 		if driver.finished: driver.steer_at(goal, 12.0, dt)
@@ -134,6 +196,7 @@ func _escape_by_car(p: PlayerController, isl: StringName) -> void:
 
 
 func _play(p: PlayerController, o: Dictionary, raw: Dictionary) -> void:
+	ram = null
 	match raw.aim:
 		&"none":
 			if raw.kind == &"escape":
@@ -148,7 +211,7 @@ func _play(p: PlayerController, o: Dictionary, raw: Dictionary) -> void:
 			var e := Entities.get_entity(int(o.entity)) if int(o.get("entity", 0)) else null
 			var at: Variant = e.global_position if e else o.get("pos")
 			if e is Car:
-				if drive(p, raw.island): goal = e.global_position; replan = minf(replan, 1.0); if p.car.global_position.distance_to(goal) < 40.0: driver.steer_at(goal + e.linear_velocity * 0.4, 45.0, _dt)
+				if drive(p, raw.island): goal = e.global_position; replan = minf(replan, 1.0); ram = e
 			elif at is Vector3 and fly(p): goal = at + Vector3(0, 20, 0)
 		&"extract":
 			if p.mode == PlayerController.Mode.DRIVING: load_up(p)
