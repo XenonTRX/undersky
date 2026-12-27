@@ -269,3 +269,19 @@ func test_map_data() -> Array:
 		var line := isl.outline(); var c := Vector2(isl.position.x, isl.position.z)
 		if line.size() < 24 or not Geometry2D.is_point_in_polygon(c, line): bad.append("%s has no usable outline" % isl.id)
 	return bad
+
+
+## Police, traffic and racers measure bends along these, so a repeated point would hide a corner from them.
+func test_paths_have_no_repeated_points() -> Array:
+	await _raise()
+	var out := []
+	var rng := RandomNumberGenerator.new(); rng.seed = 11
+	for isl in _islands:
+		for n in 30:
+			var a: Vector3 = isl.roads.random_point(rng).pos; var b: Vector3 = isl.roads.random_point(rng).pos
+			var path := isl.roads.find_path(a, b)
+			if path[0].distance_to(a) > 2.0 or path[-1].distance_to(b) > 2.0: out.append("%s: a path misses its ends" % isl.id)
+			for i in path.size() - 1:
+				if path[i].distance_to(path[i + 1]) < 1.49 and path.size() > 2 and i < path.size() - 2:
+					out.append("%s: repeated point at %s" % [isl.id, path[i]]); break
+	return out.slice(0, 6)

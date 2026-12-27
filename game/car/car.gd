@@ -64,6 +64,7 @@ const G := Tuning.CAR_GRAVITY
 const RAY_UP := 0.34                ## ray starts this far above the hub, so steps up to a high kerb are felt
 const BUMP := 0.15                  ## travel before the bump stops
 const DOWNFORCE := 0.0022           ## extra load per (m/s)^2; about half a g at 65 m/s
+const LEDGE := 1.05                 ## highest step a car can bounce up
 const TURN_RADIUS := 5.6            ## tightest circle at parking speed
 const REVERSE_SPEED := 15.0
 const GEARS: PackedFloat32Array = [0.17, 0.31, 0.47, 0.64, 0.82, 1.0]
@@ -102,6 +103,11 @@ var _rattle := 0.0                  ## 0..1 knocked loose by a hit, tyres and st
 var _kick := 0.0                    ## s left of the first punch of nitrous
 var _shift := 0.0
 var _flip_t := 0.0
+var _still_t := 0.0
+var _hop_t := 0.0                   ## s left of climbing a ledge
+var _hop_v := Vector3.ZERO          ## speed to carry over its edge
+var _inside: Car = null            ## a car we were dropped on top of: we slide out of each other instead of exploding
+var _nosed_t := 0.0                 ## s spent pushing against something without moving
 var _air_t := 0.0
 var _gadget_was := false
 var _promoted := 0.0                ## s of full simulation left on a simple car that was hit
@@ -217,6 +223,13 @@ func _physics_process(delta: float) -> void:
 	if freeze:
 		_v_set = Vector3.ZERO
 		return
+	if _inside:
+		_promoted = maxf(_promoted, 0.1)
+		if not is_instance_valid(_inside) or not _overlaps(_inside, 0.15):
+			if is_instance_valid(_inside): remove_collision_exception_with(_inside)
+			_inside = null
+	elif _human:
+		_feel_inside()
 	if _promoted > 0.0:
 		_promoted -= delta
 	if lod == LOD_SIMPLE and _promoted <= 0.0:
@@ -237,11 +250,20 @@ func _sim(dt: float) -> void:
 	var w := angular_velocity
 	_v_pre = _v_set; _stamp = Engine.get_physics_frames()
 	var struck := v - _v_set
-	if struck.length_squared() > HIT_MIN * HIT_MIN:
+	if _hop_t > 0.0:
+		# The face of the ledge eats our speed until the nose is above it: keep asking for it back.
+		_hop_t -= dt
+		var along := _hop_v.normalized()
+		v += along * maxf(_hop_v.length() - v.dot(along), 0.0)
+		v.y = minf(v.y, maxf(_v_set.y, 0.5))        # the edge must not kick the nose into a somersault
+		w = w * exp(-9.0 * dt) + global_basis.y.cross(Vector3.UP) * 30.0 * dt
+	elif struck.length_squared() > HIT_MIN * HIT_MIN:
 		v = _on_struck(struck, v)
 	var thr := input.throttle
 	var brk := input.brake
-	if thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01:
+	var still := _inside == null and thr == 0.0 and brk == 0.0 and grounded == 4 and not dead and v.length_squared() < 0.01 and w.length_squared() < 0.0025 and struck.length_squared() < 0.01
+	_still_t = _still_t + dt if still else 0.0
+	if _still_t > 0.6:                 # long enough that the springs have settled, not just the top of a bounce
 		# Parked: hold still and let the body sleep instead of integrating noise.
 		if not sleeping:
 			linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO
@@ -252,6 +274,12 @@ func _sim(dt: float) -> void:
 		return
 	_rattle = maxf(_rattle - dt * 1.3, 0.0)
 	_hit_cool -= dt
+	# Leaning on a ledge from a standstill never registers as a hit, so look for one after a moment.
+	_nosed_t = _nosed_t + dt if maxf(thr, brk) > 0.3 and v.length_squared() < 1.0 and not dead else 0.0
+	if _nosed_t > 0.3:
+		_nosed_t = 0.0
+		var push_dir := -global_basis.z if thr >= brk else global_basis.z
+		v = _hop_ledge(push_dir, global_position + push_dir * 2.2, v)
 
 	var xf := global_transform
 	var bs := xf.basis
@@ -295,6 +323,7 @@ func _sim(dt: float) -> void:
 
 	if touching > 0:
 		if landed:
+			_hop_t = 0.0
 			_on_landed(-v.dot(n_sum.normalized()))
 		_air_t = 0.0
 		var n := n_sum / float(touching)
@@ -324,6 +353,9 @@ func _sim(dt: float) -> void:
 	else:
 		_flip_t = 0.0
 
+	if _inside:
+		var out := _way_out(_inside)
+		v += out * maxf(2.4 - v.dot(out), 0.0)
 	linear_velocity = v
 	angular_velocity = w
 	_v_set = v
@@ -414,9 +446,10 @@ func _update_drift_state(dt: float, steer: float, hand: bool, thr: float, brk: f
 		elif _human:
 			var loaded := absf(yaw) * sp > grip * 0.7 and signf(yaw) == -signf(steer)
 			_loaded_t = _loaded_t + dt if loaded and thr > 0.5 else maxf(_loaded_t - dt * 1.5, 0.0) if loaded else 0.0
-			if turning > 0.55 and sp > 15.0 and loaded and _loose > 0.25:
-				if _loaded_t > 0.25 and (thr < 0.2 or brk > 0.3):
-					start = -signf(steer)        # lift-off or trail braking swings the tail
+			# Lift-off swings the tail, but only out of a corner already taken hard on the throttle: braking for a
+			# bend and turning in is what everybody does all day, and has to stay tidy.
+			if turning > 0.55 and sp > 19.0 and loaded and thr < 0.2 and _loaded_t > 0.3 and (brk < 0.3 or _loose > 0.5):
+				start = -signf(steer)
 			if start == 0.0 and thr > 0.85 and turning > 0.9 and sp > 7.0 and sp < 26.0 and _accel * _loose > 6.5:
 				_power_t += dt
 				if _power_t > lerpf(0.9, 0.35, _loose):
@@ -434,6 +467,8 @@ func _update_drift_state(dt: float, steer: float, hand: bool, thr: float, brk: f
 	var angle := beta * _drift_dir
 	if sp < 5.5 or vf < -1.0 or grounded < 2:
 		drifting = false
+	elif angle < 0.26 and thr < 0.2 and not hand and _drift_t > 0.5:
+		drifting = false                 # no throttle, no slide
 	elif angle < 0.12 and _drift_t > 0.3:
 		if into < -0.45 and thr > 0.25 and sp > 9.0 and (hand or _loose > 0.5):
 			_drift_dir = -_drift_dir; _drift_t = 0.0          # flick straight into the next one
@@ -461,6 +496,8 @@ func _drift(dt: float, v: Vector3, yaw: float, n: Vector3, steer: float, hand: b
 		goal *= 1.0 - 0.35 * brk
 	# The path bends toward the nose. Steering tightens or opens it.
 	var bend := grip * lerpf(0.74, 0.92, _loose) * clampf(angle / 0.42, 0.0 if into < 0.0 else 0.4, 1.0) * (0.66 + 0.34 * into)
+	# Never turn less sharply than gripping would have: starting a slide must not cost the corner.
+	bend = maxf(bend, grip * 0.92 * into)
 	# Street corners need a tighter arc than sweepers: slow slides bite harder, and the handbrake pivots.
 	bend *= lerpf(1.5, 1.0, smoothstep(13.0, 32.0, sp)) * (1.15 if hand else 1.0)
 	var hands := (1.0 - _rattle * 0.85) * _agility
@@ -539,7 +576,9 @@ func _fly(dt: float, v: Vector3, w: Vector3, bs: Basis) -> Vector3:
 
 
 func _self_right(dt: float, v: Vector3, _bs: Basis) -> void:
-	if v.length_squared() < 90.0 and not dead:
+	# Lying still, or sliding along on the roof: either way nobody wants to wait for it to stop.
+	var lying := v.length_squared() < 90.0 or PhysicsServer3D.body_get_direct_state(get_rid()).get_contact_count() > 0
+	if (lying or _flip_t > RIGHTING_DELAY) and not dead:
 		_flip_t += dt
 	if _flip_t > RIGHTING_DELAY + 2.5:
 		_flip_t = 0.0
@@ -651,6 +690,11 @@ func _on_struck(dv: Vector3, v: Vector3) -> Vector3:
 		return _on_car_hit(other as Car, dv, hit, away, v, before, point)
 	var floor_hit := away.dot(Vector3.UP) > 0.7
 	var speed_before := before.length()
+	if not floor_hit and other is not RigidBody3D and maxf(input.throttle, input.brake) > 0.2:
+		var over := _hop_ledge(-away, point, v)
+		if over != v:
+			_report_hit(mass * minf(hit, 4.0), other, point, minf(hit, 4.0))
+			return over
 	if not floor_hit:
 		_rattle = maxf(_rattle, clampf((hit - 9.0) / 30.0, 0.0, 0.5))
 		# Glancing: keep moving along the wall and let it turn the nose, so walls are rails, not glue.
@@ -672,7 +716,70 @@ func _on_struck(dv: Vector3, v: Vector3) -> Vector3:
 	return v
 
 
+## Terraces and pavements are up to a metre high here. Anything lower than the bonnet with room for a car on top is
+## something to bounce up, not a wall. Returns the new velocity, or v unchanged when it really is a wall.
+func _hop_ledge(dir: Vector3, at: Vector3, v: Vector3) -> Vector3:
+	dir.y = 0.0
+	if dir.length_squared() < 0.25 or global_basis.y.y < 0.75:
+		return v
+	dir = dir.normalized()
+	var space := get_world_3d().direct_space_state
+	var rise := 0.0
+	for reach: float in [0.6, 2.2]:      # twice, so a thin barrier is not mistaken for a terrace
+		var p := Vector3(at.x, global_position.y, at.z) + dir * reach
+		_ray.from = p + Vector3.UP * 1.9
+		_ray.to = p + Vector3.UP * 0.18
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.8:
+			return v
+		var h := (hit.position as Vector3).y - global_position.y
+		if h > LEDGE:
+			return v
+		rise = maxf(rise, h)
+	_ray.from = global_position + Vector3.UP * (rise + 0.6)
+	_ray.to = _ray.from + dir * 4.5
+	if not space.intersect_ray(_ray).is_empty():
+		return v
+	var ahead := maxf(maxf(_v_pre.dot(dir), v.dot(dir)) * 0.8, 7.0)
+	_hop_t = 0.5; _hop_v = dir * ahead
+	return _hop_v + Vector3.UP * sqrt(2.0 * G * (rise + 0.3))
+
+
+## Are the two bodies well inside each other? A crash never gets this deep unless it is a fast one.
+func _overlaps(o: Car, margin: float) -> bool:
+	var to := global_transform.affine_inverse() * o.global_position
+	return absf(to.y) < 1.1 and absf(to.x) < 1.6 + margin * 3.0 and absf(to.z) < 3.7 + margin * 6.0
+
+
+func _sits_in(o: Car, v: Vector3) -> bool:
+	return (v - o._velocity_before()).length_squared() < 64.0 and _overlaps(o, 0.0)
+
+
+## The solver parts buried bodies by shifting them, usually one onto the roof of the other, and never tells us through
+## the velocity. So look at what we touch, and if it is a car we are inside of, ghost through it and slide out.
+func _feel_inside() -> void:
+	var st := PhysicsServer3D.body_get_direct_state(get_rid())
+	for i in st.get_contact_count():
+		var o := st.get_contact_collider_object(i) as Car
+		if o and _sits_in(o, linear_velocity):
+			_inside = o
+			add_collision_exception_with(o)
+			return
+
+
+## Sideways, whichever side is nearer. Exactly on one spot the older car takes the left.
+func _way_out(o: Car) -> Vector3:
+	var side := global_basis.x
+	var d := side.dot(global_position - o.global_position)
+	if absf(d) > 0.05:
+		return side * signf(d)
+	var older := entity_id < o.entity_id if entity_id != o.entity_id else get_instance_id() < o.get_instance_id()
+	return side * (-1.0 if older else 1.0)
+
+
 func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, before: Vector3, point: Vector3) -> Vector3:
+	if _inside == o or _sits_in(o, before):
+		return before                 # we were put here; nobody drove into anybody
 	if o.freeze:
 		# Someone else simulates that car, so the solver saw an immovable object. Take back what its mass
 		# would have absorbed, and slide our picture of it out of the way until the truth arrives.
@@ -685,7 +792,10 @@ func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, bef
 	var theirs := maxf(o._velocity_before().dot(away), 0.0)
 	var attacker := mine > theirs
 	var j := mass * hit
-	if attacker:
+	var crew := Entities.same_crew(self, o)      # crewmates bump like billiard balls: no extra punt, no damage
+	if crew:
+		pass
+	elif attacker:
 		v -= dv * 0.38                # ramming is meant to be worth it: keep most of your speed
 		_rattle = maxf(_rattle, clampf((hit - 12.0) / 40.0, 0.0, 0.3))
 	else:
@@ -698,7 +808,7 @@ func _on_car_hit(o: Car, dv: Vector3, hit: float, away: Vector3, v: Vector3, bef
 			angular_velocity += Vector3.UP * clampf(arm * 0.12, -4.5, 4.5)
 	if stunts: stunts.crashed(hit * 0.4)
 	_report_hit(j, o, point, hit)
-	if j > 4500.0:
+	if j > 4500.0 and not crew:
 		var cost := (j - 4500.0) / 1000.0 * (0.8 if attacker else 3.2)
 		take_damage({amount = cost, source = o.entity_id, pos = point, type = &"ram", dir = away})
 	return v

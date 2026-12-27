@@ -19,7 +19,7 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float puff = (1.0 - smoothstep(0.15, 1.0, r + (n(p * 2.4 + seed * 40.0) - 0.5) * 0.85));
+	float puff = (1.0 - smoothstep(0.15, 1.0, r + (n(p * 2.4 + seed * 40.0) - 0.5) * 0.85)) * (1.0 - smoothstep(0.7, 1.0, r));   // the noise must never reach the edge of the quad
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	float soft = clamp((VERTEX.z - v.z / v.w) / 0.7, 0.0, 1.0);

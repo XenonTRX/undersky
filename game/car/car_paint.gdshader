@@ -145,5 +145,6 @@ void fragment() {
 	SPECULAR = 0.55;
 	CLEARCOAT = c;
 	CLEARCOAT_ROUGHNESS = 0.03;
-	EMISSION = paint2 * lit;
+	// The dusk sky is so blue it would turn every shaded panel the same colour; keep a little of the paint's own.
+	EMISSION = paint2 * lit + (chrome ? vec3(0.0) : base * 0.14);
 }

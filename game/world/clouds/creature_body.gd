@@ -23,7 +23,7 @@ func sphere(radius: float) -> CollisionShape3D:
 	s.radius = radius
 	var cs := CollisionShape3D.new()
 	cs.shape = s
-	creature.add_child(cs)
+	creature.add_child.call_deferred(cs) # we are called from _ready, while the creature is still busy adding us
 	return cs
 
 
