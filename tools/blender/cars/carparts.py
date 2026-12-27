@@ -639,7 +639,7 @@ def build_scene():
 
 def split_node(name, mesh, uv, pivot=(0, 0, 0)):
     """Extra node with its own origin (hinged doors)."""
-    ob = review.to_object(name, mesh.copy().shift(*[-c for c in pivot]), None)
+    ob = review.to_object(name, mesh.copy().shift(*[-c for c in pivot]), lambda p, n: uv(p + Vector(pivot), n))
     ob.location = pivot
     return ob
 
