@@ -4,9 +4,10 @@ extends RefCounted
 ## arrests. Also runs Tumbledown's road pirates, who use the same brains with worse manners.
 
 const UNITS: Array[int] = [0, 2, 4, 5, 7, 9]           ## on the road for one suspect, by heat
-const EVERY: Array[float] = [9.0, 6.0, 5.0, 4.0, 3.2, 2.4] ## s between reinforcements
+const EVERY: Array[float] = [9.0, 6.0, 5.0, 4.4, 4.2, 3.2] ## s between reinforcements
 const EXTRA: Array[int] = [0, 0, 0, 1, 1, 2]              ## more of them, by Db police factor
 const MAX_UNITS := 14
+const HANDS: Array[int] = [1, 2, 2, 3, 3, 5]             ## units working on one car at close quarters, by heat
 const PATROLS: Array[int] = [0, 1, 1, 2, 2, 3]          ## by Db police factor
 const FRESH := 1.2                                      ## s for which a sighting counts as "we can see them"
 const FORGET := 25.0                                    ## s unseen before a hunted crewmate is left alone, if others are in sight
@@ -223,8 +224,18 @@ func intercept(s: Suspect, from: Vector3) -> Dictionary:
 	return s.nav.along(s.ahead, s.s, 330.0)
 
 
+## Only so many work on one car at a time; the rest hang back and take over when somebody drops out. A pile-up of ten is neither a
+## chase nor something you can drive out of. A Bastion coming head-on asks nobody.
+func may_close(h: Hunter) -> bool:
+	if h.role == Hunter.Role.RAMMER and h.along > 0.0 and h.target.speed > 8.0: return true
+	var room: int = HANDS[h.level()]
+	for o in units:
+		if o != h and o.target == h.target and o.job == Hunter.Job.HUNT and o.move != Hunter.Move.ROAD: room -= 1
+	return room > 0
+
+
 func may_strike(h: Hunter) -> bool:
-	var most := 1 if h.level() < 4 else 2
+	var most := 1 if h.level() < 5 else 2
 	for o in units:
 		if o != h and o.target == h.target and o.move == Hunter.Move.PIT: most -= 1
 	return most > 0
@@ -262,6 +273,7 @@ func _change_of_state() -> void:
 			Heat.State.PURSUIT:
 				_spawn_t = minf(_spawn_t, 2.0 if from == Heat.State.CLEAR else 1.0)
 				_block_t = 16.0
+				if from == Heat.State.CLEAR: _emp_t = 24.0
 			Heat.State.COOLDOWN: _spread_out()
 			Heat.State.CLEAR: _stand_down()
 	if st == Heat.State.CLEAR: return
@@ -515,7 +527,8 @@ func _arrests(dt: float, now: float) -> void:
 		var sp := s.car.velocity().length()
 		var before := s.bust
 		if near > 0 and sp < BUST_SPEED and not s.dark:
-			s.bust += dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.15, clampf((Heat.level - 1) / 4.0, 0.0, 1.0)))
+			# Knocked out by a pulse there is nothing you can do, so it counts for less.
+			s.bust += (0.4 if s.car.disabled() else 1.0) * dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.2, clampf((Heat.level - 1) / 4.0, 0.0, 1.0)))
 		else:
 			s.bust = maxf(s.bust - dt * (0.9 if sp > 7.0 or near == 0 else 0.25), 0.0)
 		if before < 0.35 and s.bust >= 0.35: boss.chatter.say(&"boxed", s)
@@ -654,7 +667,7 @@ func _emp(dt: float) -> void:
 		elif _emp_in <= 0.0:
 			if _emp_unit.car.global_position.distance_to(t.car.global_position) < CarGadgets.EMP_RADIUS - 3.0:
 				_emp_unit.fire_gadget()
-				_emp_t = 34.0 if Heat.level == 4 else 24.0
+				_emp_t = 48.0 if Heat.level == 4 else 32.0
 			else: _emp_t = 6.0
 			_emp_unit = null
 		return
@@ -662,7 +675,7 @@ func _emp(dt: float) -> void:
 	if _emp_t > 0.0: return
 	for h in units:
 		if h.alive() and h.target and h.job == Hunter.Job.HUNT and h.sees and h.dist < 26.0 and StringName(h.car.build.get("gadget", &"none")) == &"emp" and Car.now() > h.car.gadget_ready_at:
-			_emp_unit = h; _emp_in = 1.7
+			_emp_unit = h; _emp_in = 2.4
 			boss.chatter.say(&"emp", h.target)
 			return
 

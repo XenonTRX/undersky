@@ -33,7 +33,7 @@ const LINES := {
 	&"wrecked_heavy": [&"dispatch", &"worried", 2, 9.0, ["They dropped a Bastion. How do you drop a Bastion?", "Bastion is down {where}."]],
 	&"wrecked_thorne": [&"thorne", &"angry", 2, 25.0, ["That's another one. Stop admiring their driving.", "I sign for those cars, you know."]],
 	&"pit": [&"dispatch", &"neutral", 1, 26.0, ["Going for the spin.", "Tap them on the corner. Now."]],
-	&"emp": [&"dispatch", &"neutral", 3, 8.0, ["EMP charging. Everyone else, back off.", "Stand clear, pulse in two."]],
+	&"emp": [&"dispatch", &"neutral", 3, 8.0, ["EMP charging. Everyone else, back off.", "Stand clear, pulse in three."]],
 	&"boxed": [&"dispatch", &"neutral", 2, 10.0, ["We've got them boxed. Hold it. Hold it.", "Suspect's stopped. Close the box."]],
 	&"busted": [&"dispatch", &"happy", 3, 5.0, ["Suspect in custody. Somebody call a tow.", "Got them. Paperwork's yours, Unit {any}."]],
 	&"lost": [&"dispatch", &"worried", 2, 9.0, ["Lost visual {near}. Fan out.", "Anyone have eyes on that {car}? Last seen {near}.", "They've vanished {near}. Check the side streets."]],

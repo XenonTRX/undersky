@@ -11,7 +11,8 @@ enum State { CLEAR, PURSUIT, COOLDOWN }
 
 const LOST_AFTER := 2.6             ## s without a sighting before the search begins
 const LOST_AFTER_AIR := 12.0        ## Lancers need time to get there
-const COOL_TIME: Array[float] = [6.0, 9.0, 13.0, 18.0, 24.0, 32.0] ## s out of sight to be forgotten, by level
+const HEAD_START: Array[float] = [8.0, 8.0, 8.0, 12.0, 17.0, 20.0] ## s after the first alarm in which they know where you went anyway
+const COOL_TIME: Array[float] = [6.0, 9.0, 13.0, 17.0, 21.0, 26.0] ## s out of sight to be forgotten, by level
 const FINE_PER_LEVEL := 400
 const PETTY_DECAY := 0.012          ## progress lost per second while nobody is after us
 
@@ -54,7 +55,7 @@ func _rpc_add(amount: float, reason: StringName, pos: Vector3) -> void:
 	if to == State.PURSUIT:
 		last_seen = pos
 		_unseen = 0.0
-		_grace = maxf(_grace, 8.0 if state == State.CLEAR else 2.0)
+		_grace = maxf(_grace, HEAD_START[int(total)] if state == State.CLEAR else 2.0)
 		if state == State.CLEAR: pursuit_time = 0.0
 	_sync.rpc(int(total), total - int(total), to, 0.0, island)
 	_rpc_crime.rpc(reason, pos)

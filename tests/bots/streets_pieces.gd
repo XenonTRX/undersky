@@ -137,7 +137,14 @@ func _block(_dt: float, me: Car) -> void:
 				r.strip = Vector2(-2.0, 2.0)
 				notes.append("(strip added by the test)")
 			say("strip %s at z %.1f, barriers %d" % [r.strip, r.strip_z, r.get_child_count()])
-			if Dev.has("shoot"): Dev.shot("block")
+			if Dev.has("shoot"): # a look at it from where the player would first see it
+				if not got.has("cam"):
+					var cam := Camera3D.new(); add_child(cam); cam.far = 6000.0
+					cam.look_at_from_position(r.global_transform * Vector3(4.0, 3.2, -24.0), r.global_transform * Vector3(0, 0.8, 0)); cam.current = true
+					got.cam = cam; mark = t
+				if t - mark < 0.8: return
+				if not got.has("shot"): got.shot = true; Dev.shot("block_" + String(isl.id)); mark = t - 0.2
+				if t - mark < 0.5: return
 			me.place(r.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3((r.strip.x + r.strip.y) * 0.5, 0.6, r.strip_z - 4.6)))
 			me.linear_velocity = r.global_basis.z * 24.0
 			drive.stop(); step = 3; mark = t

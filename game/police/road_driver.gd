@@ -342,7 +342,8 @@ func steer_at(aim: Vector3, want: float, dt: float) -> void:
 	else:
 		inp.throttle = 0.0; inp.brake = clampf(-e * 0.16, 0.0, 1.0) if e < -1.6 else 0.0
 	# --- stuck?
-	if want > 2.5 and absf(vf) < 0.9 and not c.disabled():
+	# Scraping along a wall at walking pace with the throttle down is stuck too.
+	if want > 2.5 and absf(vf) < (2.2 if want > 6.0 else 0.9) and not c.disabled():
 		stuck_for += dt
 		if stuck_for > 1.2: _start_reverse(x)
 	else:

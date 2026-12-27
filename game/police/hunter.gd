@@ -10,10 +10,11 @@ enum Role { CHASER, FLANKER, BLOCKER, RAMMER }
 enum Move { ROAD, TRAIL, PIT, PRESS, FRONT, RAM, BOX }
 
 ## By heat 0..5: how much faster than the target they close in, share of grip used in bends, s between PIT attempts.
-const PUSH: Array[float] = [4.0, 5.0, 6.5, 8.0, 10.0, 12.0]
-const SKILL: Array[float] = [0.5, 0.56, 0.62, 0.7, 0.78, 0.86]
+const PUSH: Array[float] = [4.0, 5.0, 6.5, 7.5, 9.0, 11.0]
+const SKILL: Array[float] = [0.5, 0.56, 0.62, 0.68, 0.74, 0.82]
 const REST: Array[float] = [99.0, 99.0, 7.0, 5.0, 3.6, 2.6]
 const SIGHT: Array[float] = [75.0, 110.0, 130.0, 150.0, 175.0, 200.0]
+const ASTRAY: Array[float] = [1.0, 1.0, 1.0, 0.85, 0.7, 0.65]  ## share of SIGHT while searching: they look everywhere at once
 const CLOSE := 34.0
 
 var chief: Pursuit
@@ -133,7 +134,7 @@ func _watch() -> void:
 		if s.lawless != gang: continue
 		var to := s.pos + Vector3.UP * 0.9 - eye
 		var d := to.length()
-		var reach := SIGHT[level()] * (0.55 if s.jammed else 1.0)
+		var reach := SIGHT[level()] * (0.55 if s.jammed else 1.0) * (ASTRAY[level()] if job == Job.SEARCH else 1.0)
 		if s.dark: reach = 9.0
 		if d > reach or (d > 28.0 and to.dot(fwd) < -0.25 * d): continue
 		if chief.boss.blocked(eye, eye + to): continue
@@ -154,8 +155,11 @@ func _hunt(dt: float) -> void:
 	_skip = 1 if dist < 90.0 else 2
 	# Coming the other way. Only Bastions play chicken: the rest keep to their side, slow down and turn in behind.
 	_oncoming = along > 1.0 and t.speed > 8.0 and (-car.global_basis.z).dot(t.dir) < -0.2 and role != Role.RAMMER
+	drive.limit = INF
 	if move == Move.ROAD:
-		if dist < CLOSE and absf(rel.y) < 3.5 and sees and not _oncoming and not drive.backing_out(): _pick(lv)
+		if dist < CLOSE and absf(rel.y) < 3.5 and sees and not _oncoming and not drive.backing_out():
+			if chief.may_close(self): _pick(lv)
+			else: drive.limit = maxf(t.speed * 0.85, 0.0 if dist < 20.0 else 5.0) if dist < 25.0 else t.speed + 5.0
 	elif dist > CLOSE + 12.0 or absf(rel.y) > 5.0 or _blind > 0.7:
 		move = Move.ROAD; _plan_t = 0.0
 	else: _pick(lv)

@@ -90,8 +90,9 @@ func _physics_process(dt: float) -> void:
 	if near < INF: near_sum += near * dt; near_n += 1
 	if near < 25.0: close_s += dt
 	log_t += dt
-	if Dev.has("verbose") and log_t > 3.0:
+	if Dev.has("verbose") and log_t > float(Dev.opt("every", "3")):
 		log_t = 0.0
+		print("        me: %s seg %d/%d cap %.0f hold %.0f off %.1f tries %d rev %s dis %s thr %.1f brk %.1f steer %.1f goal %s fin %s" % [me.global_position.round(), drive.seg, drive.pts.size(), drive.caps[drive.seg] if drive.seg < drive.caps.size() else -1.0, drive.hold, drive.off_line, drive._tries, drive.backing_out(), me.disabled(), me.input.throttle, me.input.brake, me.input.steer, (drive.pts[drive.pts.size() - 1] as Vector3).round(), drive.finished])
 		print("  %5.1f v %4.1f near %5.1f lv %d+%.2f st %d ev %.2f bust %.2f units %s" % [chase, me.speed(), near, Heat.level, Heat.progress, Heat.state, Heat.evade, Heat.bust, d.pursuit.units.map(func(h: Hunter) -> String: return "%s:%s:%d@%d" % [Hunter.Role.keys()[h.role].left(2), (Hunter.Move.keys()[h.move] if h.job == Hunter.Job.HUNT else Hunter.Job.keys()[h.job]), int(h.dist), int(h.car.linear_velocity.length())])])
 		for h in d.pursuit.units:
 			if h.alive() and h.job == Hunter.Job.HUNT and h.car.linear_velocity.length() < 2.0 and h.dist > 20.0:
@@ -113,6 +114,8 @@ func _think(dt: float, me: Car, d: GroundDirector) -> void:
 		var best := INF; var spot := Vector3.ZERO
 		for x: Transform3D in isl.places(&"hideout"):
 			var q := x.origin.distance_to(me.global_position)
+			for h in d.pursuit.units: # not one the police are standing in front of
+				if h.alive() and h.car.global_position.distance_to(x.origin) < minf(q, 90.0): q += 300.0
 			if q < best: best = q; spot = x.origin
 		if best < 13.0:
 			drive.stop()
@@ -126,14 +129,14 @@ func _think(dt: float, me: Car, d: GroundDirector) -> void:
 	elif hiding: think_t = 0.0
 	hiding = false; hidden_now = false
 	if think_t > 0.0 and not drive.finished and drive.mode == RoadDriver.Mode.GO: return
-	think_t = 5.0
+	think_t = 9.0
 	var score := -INF; var goal := Vector3.ZERO
 	var g := isl.roads
 	for i in 24:
 		var n := g.nodes[drive._rng.randi() % g.nodes.size()]
 		var far := n.distance_to(me.global_position)
 		if far < 220.0 or far > 900.0: continue
-		var v := (n - me.global_position).normalized().dot(me.linear_velocity.normalized()) * 90.0
+		var v := (n - me.global_position).normalized().dot(me.linear_velocity.normalized() if me.speed() > 6.0 else -me.global_basis.z) * 200.0
 		for h in d.pursuit.units:
 			if h.alive(): v -= 9000.0 / maxf(h.car.global_position.distance_to(n), 40.0) + (60.0 if (h.car.global_position - me.global_position).normalized().dot((n - me.global_position).normalized()) > 0.8 and h.dist < 200.0 else 0.0)
 		if v > score: score = v; goal = n
