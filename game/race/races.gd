@@ -5,10 +5,11 @@ extends Node
 ## race (from list): {id, island, name, kind: circuit|sprint|drift|time|outrun, tier 1..3, laps, buy_in, prize, points: PackedVector3Array,
 ##        length (whole race, m), blurb, start: Transform3D, loop, rival?, hot?, best (s, 0 = never), best_score, wins, medals? {gold, silver, bronze}}
 ## state (Events.race_updated, ~10 Hz while racing): {phase: idle|countdown|running|done, id, name, kind, position, racers, lap, laps,
-##        checkpoint, checkpoints (this lap), next_pos, next_pos2: Vector3, time, best, drift_score, progress 0..1,
-##        gap (s to the car ahead, - when leading: to the car behind), standings: [{name, pos, gap (s to me, + = ahead; points in a drift), color, me, out, time}],
+##        checkpoint, checkpoints (this lap), next_pos, next_pos2: Vector3, time, best (record), best_lap, drift_score, progress 0..1,
+##        gap (s behind the car ahead; when leading, minus the lead over the next), standings: [{name, pos, gap (s behind the leader; points in a drift), color, me, out, time, score}],
 ##        wrong_way, missed (checkpoint), dnf_in (s left to finish, or -1), medals, lead (outrun, m, + = I lead), result (phase done)}
-## Events.race_finished {id, name, kind, position, won, time, score, medal, prize, bonus, best, first_win, quit, reason, standings}.
+## Events.race_finished {id, name, kind, position, won, time, score, medal, prize, bonus, rep, racers,
+##        record (new personal best), best (best lap on a circuit, else 0), first_win, quit, out (did not finish), reason, standings}.
 ## Fires on the peer who raced. The host also gets crew_finished(peer, result) for everyone, for crew-wide goals.
 
 signal crew_finished(peer: int, result: Dictionary)
@@ -41,6 +42,8 @@ var _emit := 0.0
 var _send := 0.0
 var _over := 0.0
 var _best := 0.0
+var _best_lap := 0.0
+var _lap_from := 0.0
 var _placed_for := 0                ## entity id we last put on the grid
 
 
@@ -236,6 +239,7 @@ func _rpc_grid(roster: Array, slot: int) -> void:
 	_table.clear()
 	for r: Dictionary in roster: _table[int(r.key)] = {run = -10.0, time = -1.0, out = false, score = int(r.get("score", 0))}
 	tracker = RaceTracker.new(course)
+	_best_lap = 0.0; _lap_from = 0.0
 	_clock = 0.0; _score = 0; _gone = 0.0; _count = 9; _over = 0.0; _rev = 0.0; _placed_for = 0
 	_grid = course.grid(slot)
 	_best = float(record(course.spec.id).get("best", 0.0))
@@ -339,6 +343,10 @@ func _race(c: Car, dt: float) -> void:
 	c.armor = maxf(c.armor, float(c.stats.armor) * 0.45)
 	var took := tracker.update(c.global_position, c.linear_velocity, _clock, dt)
 	gates.update(tracker)
+	if took and course.laps > 1 and (tracker.finished or tracker.gate % course.gates.size() == 0):
+		var now := tracker.finish_time if tracker.finished else _clock
+		if _best_lap <= 0.0 or now - _lap_from < _best_lap: _best_lap = now - _lap_from
+		_lap_from = now
 	if took and not tracker.finished:
 		var lap_done := course.laps > 1 and tracker.gate % course.gates.size() == 0
 		Sfx.play(&"checkpoint", -3.0, 1.12 if lap_done else 1.0)
@@ -400,7 +408,7 @@ func _refresh() -> void:
 	var c := _my_car()
 	var spec := course.spec
 	var n := course.gates.size()
-	state.merge({id = spec.id, name = spec.name, kind = spec.kind, tier = spec.tier, laps = course.laps, checkpoints = n, best = _best}, true)
+	state.merge({id = spec.id, name = spec.name, kind = spec.kind, tier = spec.tier, laps = course.laps, checkpoints = n, best = _best, best_lap = _best_lap}, true)
 	state.time = tracker.finish_time if tracker.finished else _clock
 	state.lap = tracker.lap()
 	state.checkpoint = n if tracker.finished else tracker.gate % n
@@ -437,16 +445,17 @@ func _stand(me: int, my_speed: float) -> void:
 		rows[i].pos = i + 1; rows[i].me = rows[i].key == me
 		if rows[i].me: mine = rows[i]
 	if mine.is_empty(): return
+	var first: Dictionary = rows[0]
 	for r: Dictionary in rows:
 		match spec.kind:
-			&"time": r.gap = float(r.time) - float(state.time)
-			&"drift": r.gap = float(r.score) - float(mine.score)
-			_: r.gap = (float(mine.time) - float(r.time)) if float(r.time) >= 0.0 and float(mine.time) >= 0.0 else (float(r.run) - float(mine.run)) / my_speed
+			&"time": r.gap = float(r.time) - float(first.time)
+			&"drift": r.gap = float(first.score) - float(r.score)
+			_: r.gap = maxf(float(r.time) - float(first.time) if float(r.time) >= 0.0 else (float(first.run) - float(r.run)) / my_speed, 0.0)
 	state.standings = rows
 	state.position = int(mine.pos)
 	state.racers = rows.size()
 	var other := int(mine.pos) - 2 if int(mine.pos) > 1 else 1
-	state.gap = float(rows[other].gap) if other < rows.size() else 0.0
+	state.gap = float(mine.gap) - float(rows[other].gap) if other < rows.size() else 0.0
 
 
 # ------------------------------------------------------------------ prizes
@@ -469,15 +478,17 @@ func _finish(r: Dictionary) -> void:
 	var races: Dictionary = Profile.data.get("races", {})
 	var rec: Dictionary = races.get(spec.id, {best = 0.0, score = 0, wins = 0, runs = 0, medal = &""})
 	r.first_win = r.won and int(rec.wins) == 0
-	r.best = tracker.finished and spec.kind != &"drift" and (float(rec.best) <= 0.0 or r.time < float(rec.best))
-	if spec.kind == &"drift": r.best = tracker.finished and _score > int(rec.score)
+	r.record = tracker.finished and spec.kind != &"drift" and (float(rec.best) <= 0.0 or r.time < float(rec.best))
+	if spec.kind == &"drift": r.record = tracker.finished and _score > int(rec.score)
+	r.best = _best_lap if course.laps > 1 else 0.0
+	r.out = not tracker.finished
 	var share: float = {1: 1.0, 2: 0.4, 3: 0.15}.get(int(r.position), 0.0) if tracker.finished else 0.0
 	if spec.kind == &"time": share = {&"gold": 1.0, &"silver": 0.6, &"bronze": 0.3}.get(r.get("medal", &""), 0.0)
 	r.prize = int(spec.prize * share)
 	r.bonus = int(spec.prize) if r.first_win else 0
 	rec.runs = int(rec.runs) + 1
 	if tracker.finished:
-		if r.best and spec.kind != &"drift": rec.best = r.time
+		if r.record and spec.kind != &"drift": rec.best = r.time
 		rec.score = maxi(int(rec.score), _score)
 		if r.won: rec.wins = int(rec.wins) + 1
 		var rank := [&"", &"bronze", &"silver", &"gold"]
@@ -494,7 +505,7 @@ func _finish(r: Dictionary) -> void:
 	Sfx.play(&"mission_done" if r.won else (&"mission_fail" if r.quit or not tracker.finished else &"notify_good"))
 	_refresh()
 	if r.has("position") and spec.kind != &"time": state.position = int(r.position)
-	r.standings = state.get("standings", [])
+	r.standings = state.get("standings", []); r.racers = state.get("racers", 1)
 	state.result = r
 	Events.race_updated.emit(state)
 	Events.race_finished.emit(r)

@@ -1,7 +1,7 @@
 extends Node
 ## Races events for real with a bot in the player's seat and says how it went.
 ##   HEADLESS=1 tools/run.sh --mode=car --island=halcyon --bot=res://tests/bots/race_run.gd [--race=<id>|--kinds=circuit,sprint]
-##   --skill=0.7 the stand-in's skill   --car=stray --stage=0 its car   --fast=12 simulation speed   --trace=0.2 every 0.2 s   --watch=Vesper trace that racer instead   --incidents
+##   --skill=0.7 the stand-in's skill   --car=stray --stage=0 its car   --fast=12 simulation speed   --trace=0.2 every 0.2 s   --watch=Vesper trace that racer instead   --incidents   --last: wait short of the line until every other racer is home, so that all of them have to make it
 ## Fails when a racer never finishes, gets stuck a lot, or leaves the road too much.
 
 var todo: Array = []
@@ -15,6 +15,7 @@ var t := 0.0
 var log_t := 0.0
 var waiting := 0.0
 var last_run := {}
+var gone: Array = []
 
 
 func _ready() -> void:
@@ -64,7 +65,7 @@ func _physics_process(dt: float) -> void:
 			if driver: Game.player.car.input.throttle = 1.0 if Races._rev < 0.78 else 0.0
 		"running":
 			if driver:
-				driver.active = true
+				driver.active = not (Dev.has("last") and Races.tracker.run > Races.course.total - 450.0 and Races.host.entrants.any(func(e: RaceHost.Entrant) -> bool: return e.driver != null and e.time < 0.0))
 				if driver.car != Game.player.car: driver.take(Game.player.car)
 			_watch(dt)
 		"done":
@@ -74,6 +75,9 @@ func _physics_process(dt: float) -> void:
 ## --incidents: a line each time somebody leaves the road, hits something hard or has to be put back.
 func _incidents() -> void:
 	for e in Races.host.entrants:
+		if e.driver and (not is_instance_valid(e.car) or e.car.dead) and not e.name in gone:
+			gone.append(e.name)
+			print("[inc] %5.1f %s LOST ITS CAR at run %.0f across %.1f up %.1f, last speed %.0f" % [t, e.name, e.run, e.tracker.across, e.tracker.above, last_run.get(e.name, [0, 0, -1.0])[2]])
 		if e.driver == null or not is_instance_valid(e.car): continue
 		var was: Array = last_run.get(e.name, [false, 0, 0.0])
 		var c: Car = e.car
@@ -121,8 +125,8 @@ func _on_finished(r: Dictionary) -> void:
 		line += "\n[race]        %-16s %-8s skill %.2f  %s  off %.1f%% resets %d mistakes %d nerve %.2f" % [e.name, e.card.build.id, e.driver.skill, "%6.1f s" % e.time if e.time >= 0 else "at %d%%" % int(100.0 * e.run / h.course.total), off, e.driver.resets, e.driver.mistakes, e.driver._trust]
 		if off > 6.0: bad.append("%s: %s off road %.0f%%" % [r.id, e.name, off])
 		if e.driver.resets > 1: bad.append("%s: %s reset %d times" % [r.id, e.name, e.driver.resets])
-		if e.time < 0.0 and e.run < h.course.total * 0.7: bad.append("%s: %s only got to %d%%" % [r.id, e.name, int(100.0 * e.run / h.course.total)])
-	if r.quit or r.time <= 0.0: bad.append("%s: the player's stand-in did not finish (%s)" % [r.id, r.get("reason", "")])
+		if e.time < 0.0 and (Dev.has("last") or e.run < h.course.total * 0.7): bad.append("%s: %s only got to %d%%" % [r.id, e.name, int(100.0 * e.run / h.course.total)])
+	if (r.quit or r.time <= 0.0) and not Dev.has("last"): bad.append("%s: the player's stand-in did not finish (%s)" % [r.id, r.get("reason", "")])
 	print("[race] ", line)
 	results.append(r)
 

@@ -42,6 +42,8 @@ var _still := 0.0
 var _reverse := 0.0
 var _mark := -1e9                  ## furthest we had got when we last made real progress
 var _mark_t := 0.0
+var _need := 0.0                   ## curvature we have been asking for lately
+var _wheel := 0.0
 var _off_t := 0.0                  ## seconds in a row beyond the kerb
 var _nitro := false
 var _look := 0
@@ -88,7 +90,7 @@ func _drive(dt: float) -> void:
 	_shift = move_toward(_shift, _want_shift, dt * lerpf(2.2, 5.0, aggression) * clampf(sp / 25.0, 0.3, 1.3))
 
 	# --- where to
-	var reach := clampf(4.5 + sp * 0.30, 7.0, 27.0)
+	var reach := clampf(6.0 + sp * 0.32, 9.0, 28.0)
 	if car.drifting: reach = clampf(5.0 + sp * 0.42, 9.0, 24.0)
 	var ts := s + reach
 	var ti := _track.index(ts)
@@ -108,7 +110,9 @@ func _drive(dt: float) -> void:
 	var want := here * _trust * _error * pace
 	if absf(_shift) > 1.2: want *= 0.97
 	# The plan is for the line. Off it, the way back may be tighter: never carry more speed than that bend allows.
-	if not car.drifting: want = minf(want, sqrt((_grip + Car.DOWNFORCE * sp * sp) * 0.97 / maxf(absf(curve), 0.0005)))
+	# Averaged over a moment, or a wobble would read as a hairpin, the brakes would feed it, and it would never end.
+	_need = lerpf(_need, curve, minf(dt * 5.0, 1.0))
+	if not car.drifting: want = minf(want, sqrt((_grip + Car.DOWNFORCE * sp * sp) * 0.97 / maxf(absf(_need), 0.0005)))
 	if pace < 1.0: want = minf(want, car.top_speed() * (pace + 0.025))
 	if tracker.off_road: want = minf(want, 26.0)
 	if absf(err) > 0.5: want = minf(want, lerpf(26.0, 11.0, clampf((absf(err) - 0.5) / 0.8, 0.0, 1.0)))
@@ -122,6 +126,11 @@ func _drive(dt: float) -> void:
 
 	# --- hands
 	var steer := _steer(curve, sp)
+	if not car.drifting:
+		# damp: the nose is already swinging that way
+		steer = clampf(steer + clampf((car.angular_velocity.y - curve * sp) * 0.22, -0.5, 0.5), -1.0, 1.0)
+		steer = move_toward(_wheel, steer, dt * 9.0)
+	_wheel = steer
 	var hand := _drift_entry(dt, s, sp)
 	if hand: steer = -_track.corners[_corner].sign
 	_nitro = _use_nitro(s, sp, err)
