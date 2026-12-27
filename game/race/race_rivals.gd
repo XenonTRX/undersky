@@ -28,8 +28,9 @@ const CAST := {
 	&"sorrel": {name = "Kit Sorrel", car = &"seraph", tiers = [3], skill = 0.74, aggression = 0.7, flair = 0.4,
 		paint = "b0122e", paint2 = "ffe9d6", neon = "ff7a1f", finish = &"pearl", decal = &"stripes", rim = 0, kit = [2, 2, 2, 2, 3]},
 }
-## Added to skill, and the upgrade stage everybody turns up with.
-const TIER_SKILL := {1: -0.06, 2: 0.06, 3: 0.14}
+## Added to skill, share of their speed they use, and the upgrade stage everybody turns up with.
+const TIER_SKILL := {1: -0.1, 2: 0.05, 3: 0.14}
+const TIER_PACE := {1: 0.955, 2: 0.985, 3: 1.0}
 const TIER_STAGE := {1: 0, 2: 1, 3: 2}
 
 

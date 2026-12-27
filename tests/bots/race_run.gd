@@ -32,6 +32,7 @@ func _ready() -> void:
 	for r: Dictionary in Races.list(StringName(Dev.opt("island", "halcyon"))):
 		if Dev.has("race") and String(r.id) != Dev.opt("race"): continue
 		if Dev.has("kinds") and not (String(r.kind) in Dev.opt("kinds").split(",")): continue
+		if Dev.has("tier") and not (str(r.tier) in Dev.opt("tier").split(",")): continue
 		todo.append(r)
 	Events.race_finished.connect(_on_finished)
 	Events.race_countdown.connect(func(n: int) -> void: if n == 0: t = 0.0)
