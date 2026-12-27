@@ -1,6 +1,6 @@
 extends Node
 ## Leaving with Heat. Each case flies one way of getting rid of the Lancers and checks that they came and that they gave up.
-##   HEADLESS=1 tools/run.sh --bot=res://tests/bots/air_law.gd --case=run|cloud|kill|none|ambush|edge|convoy|api --time=4
+##   HEADLESS=1 tools/run.sh --bot=res://tests/bots/air_law.gd --case=run|cloud|kill|none|ambush|edge|ground|convoy|api --time=4
 var t := 0.0
 var case := "run"
 var step := 0
@@ -106,7 +106,7 @@ func _physics_process(dt: float) -> void:
 	var me := Game.player.ship
 	if me == null or not sky.map.ready(): return
 	if pilot == null or pilot.ship != me: pilot = AirPilot.new(me, sky)
-	if me.state == Ship.State.LANDED:
+	if me.state == Ship.State.LANDED and case != "ground":
 		if t > 1.0:
 			if case in ["run", "cloud", "kill"]: Heat.add(hot, &"test", me.global_position)
 			Game.player.launch()
@@ -181,6 +181,17 @@ func _physics_process(dt: float) -> void:
 				if f and f.ship.faction == Tuning.FACTION_PIRATE and f.has_target() and f.target == me: step += 1
 			if step > 600: done(told.is_empty(), "ambushed after %.0f s beside %s, %d gangs %s" % [t, c.name, sky.ambushes.count, told.slice(0, 1)])
 			elif t > 220.0: done(false, "nobody robbed us")
+		"ground": # --mode=car: at heat 4 two Lancers circle the island, clear of its roofs, until we take off or cool down
+			if t < 1.5: Heat.add(hot - Heat.level, &"test", me.global_position)
+			var over := 0
+			for id: int in sky.pilots:
+				var f := sky.pilots[id] as FighterPilot
+				if f and f.ship.faction == Tuning.FACTION_LAW and f.ship.global_position.distance_to(me.global_position) < 1700.0:
+					over += 1
+					if sky.map.blocked(f.ship.global_position): told.append("in the roofs")
+					if f.ship.hull_ratio() < 0.99: told.append("scraped")
+			if over >= 2: step += 1
+			if t > 50.0: done((step > 1200) == (hot >= 4) and told.size() < 20, "heat %d: two or more overhead for %.0f of %.0f s, most %d, %d bad ticks %s" % [hot, step / 60.0, t, most, told.size(), told.slice(0, 1)])
 		"api":
 			fly(Vector3(0.7, 0.3, 0.7).normalized(), false, 0.3)
 			if step > 0 or sky.traffic.routes.size() >= 30: _api(sky, me)
