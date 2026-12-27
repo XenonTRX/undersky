@@ -10,6 +10,8 @@ static var _cache: Dictionary = {}
 
 
 static func dress(model: Node3D, build: Dictionary) -> void:
+	if build.get("factory", false): # NPCs keep the colours baked into their model
+		return
 	var finish: StringName = build.get("finish", &"gloss")
 	ModelLib.set_material(model, "Paint", paint(build.get("paint", Color.WHITE), finish))
 	ModelLib.set_material(model, "Paint2", paint(build.get("paint2", Color.GRAY), finish))
