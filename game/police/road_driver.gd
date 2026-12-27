@@ -151,8 +151,8 @@ func _begin(h: PackedInt32Array, s0: float, s1: float) -> void:
 	var total := tail - s0
 	for i in range(1, h.size()):
 		var last := i == h.size() - 1
-		_turn(h[i - 1], h[i])
-		_add(h[i], nav.cut[h[i]], minf(s1, nav.length(h[i])) if last else nav.length(h[i]) - nav.cut[h[i] ^ 1])
+		var on := _turn(h[i - 1], h[i])
+		_add(h[i], on, minf(s1, nav.length(h[i])) if last else nav.length(h[i]) - nav.cut[h[i] ^ 1])
 		total += nav.length(h[i])
 		if total > 380.0 and mode == Mode.GO:
 			hops = h.slice(0, i + 1)       # nobody follows a route further than this before planning again
@@ -167,17 +167,23 @@ func _u(hop: int) -> float:
 
 
 func _add(hop: int, s0: float, s1: float) -> void:
+	var n := pts.size()
 	nav.trace(pts, hop, s0, s1, _u(hop))
+	if n > 1 and pts.size() > n + 1 and pts[n].distance_squared_to(pts[n - 1]) < 1.0: pts.remove_at(n)
 	while _road.size() < pts.size(): _road.append(hop)
 
 
-func _turn(a: int, b: int) -> void:
+## Curve from the end of hop a into hop b. Returns how far into b it ends: past the junction, and where the lane sits elsewhere
+## on the new road, far enough along to drift over instead of jumping sideways.
+func _turn(a: int, b: int) -> float:
 	var first := pts.size() - 1
 	var end := nav.length(a) - nav.cut[a ^ 1]
-	RoadNav.join(pts, nav.dir_at(a, end - 1.0), nav.at(b, nav.cut[b], _u(b)), nav.dir_at(b, nav.cut[b] + 1.0))
+	var on := maxf(nav.cut[b], minf(nav.cut[b] + absf(_u(b) - _u(a)) * 6.0, nav.length(b) * 0.4))
+	RoadNav.join(pts, nav.dir_at(a, end - 1.0), nav.at(b, on, _u(b)), nav.dir_at(b, on + 1.0))
 	while _road.size() < pts.size(): _road.append(b)
 	if nav.exits[nav.start_node(b)].size() > 2:
 		_gates.append([first, pts.size(), nav.start_node(b), a, b, false])
+	return on
 
 
 ## Traffic picks its next road as the line runs out, and forgets the part behind it.
@@ -195,8 +201,8 @@ func _extend() -> void:
 		if next < 0: break
 		if hops.size() > 6: hops = hops.slice(hops.size() - 4)
 		hops.append(next)
-		_turn(h, next)
-		_add(next, nav.cut[next], nav.length(next) - nav.cut[next ^ 1])
+		var on := _turn(h, next)
+		_add(next, on, nav.length(next) - nav.cut[next ^ 1])
 		ahead += nav.length(next)
 	if caps.size() < pts.size(): _limits(from)
 
@@ -319,6 +325,8 @@ func steer_at(aim: Vector3, want: float, dt: float) -> void:
 		var sp := maxf(absf(vf), 1.0)
 		var most := minf(1.0 / TURN_RADIUS, float(c.stats.grip) * G / (sp * sp))
 		steer = clampf(k / most, -1.0, 1.0)
+		# The bend we are actually in, not the one on the plan: setting off or recovering, the two differ a lot.
+		if absf(k) > 0.01: want = minf(want, maxf(sqrt(skill * 1.25 * float(c.stats.grip) * G / absf(k)), 6.0))
 	var inp := c.input
 	inp.steer = move_toward(inp.steer, steer, dt * 7.0)
 	inp.handbrake = absf(angle) > 1.75 and vf > 7.0 and vf < 32.0
@@ -329,6 +337,7 @@ func steer_at(aim: Vector3, want: float, dt: float) -> void:
 		inp.brake = 1.0 if vf > 0.6 else 0.0
 	elif e > -0.6:
 		inp.throttle = clampf(0.22 + e * 0.35, 0.0, 1.0); inp.brake = 0.0
+		if absf(c.slip_angle) > 0.2: inp.throttle = minf(inp.throttle, 0.35)      # power only makes a slide longer
 		inp.nitro = nitro and e > 6.0 and absf(steer) < 0.35 and vf > 14.0
 	else:
 		inp.throttle = 0.0; inp.brake = clampf(-e * 0.16, 0.0, 1.0) if e < -1.6 else 0.0

@@ -30,6 +30,9 @@ func _physics_process(dt: float) -> void:
 	for i in cars.size():
 		var c := cars[i]; var d := drives[i]
 		d.tick(dt)
+		if int(Dev.opt("trace", "-1")) == i and Engine.get_physics_frames() % 12 == 0:
+			var k := d._road[mini(d.seg, d._road.size() - 1)]
+			print("    %5.2f v %4.1f cap %5.1f off %5.1f steer %5.2f thr %.1f brk %.1f hand %s drift %s slip %.2f rev %s gnd %d up %.2f slope %.2f yaw %.2f hop %d seg %d %s" % [t, c.linear_velocity.length(), d.caps[d.seg], d.off_line, c.input.steer, c.input.throttle, c.input.brake, c.input.handbrake, c.drifting, c.slip_angle, d.backing_out(), c.grounded, c.global_basis.y.y, c.linear_velocity.normalized().y, c.angular_velocity.y, k, d.seg, c.global_position.round()])
 		if t < 4.0: continue
 		var sp := c.linear_velocity.length()
 		metres += sp * dt; total += dt
