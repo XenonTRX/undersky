@@ -12,6 +12,7 @@ const PATROLS: Array[int] = [0, 1, 1, 2, 2, 3]          ## by Db police factor
 const FRESH := 1.2                                      ## s for which a sighting counts as "we can see them"
 const FORGET := 25.0                                    ## s unseen before a hunted crewmate is left alone, if others are in sight
 const BUST_SPEED := 3.6
+const ROLL_OUT := 9.0                                   ## s after a car leaves the hold in which nobody arrests it: no being caught on the ramp
 const BUST_RANGE := 9.5
 const BUST_TIME: Array[float] = [9.0, 7.0, 5.0, 4.2, 3.6] ## s to an arrest, by units within reach; longer at low heat
 const LIVERY := Color("141c30")
@@ -55,6 +56,7 @@ class Suspect:
 	var close := 0                 ## units within arm's reach
 	var fast_for := 0.0            ## s spent speeding in front of a patrol
 	var out := false               ## arrested, waiting to be driven home
+	var since := 0.0               ## when this car came out
 
 
 var boss: GroundDirector
@@ -126,7 +128,7 @@ func _track(dt: float, now: float) -> void:
 		if v.car == null or v.nav == null or not is_instance_valid(v.car) or v.car.dead: continue
 		var s: Suspect = _by_peer.get(v.peer)
 		if s == null or s.car != v.car:
-			s = Suspect.new(); s.peer = v.peer; s.car = v.car
+			s = Suspect.new(); s.peer = v.peer; s.car = v.car; s.since = now
 			_by_peer[v.peer] = s
 		if s.out: continue
 		if s.nav != v.nav: s.nav = v.nav; s.ahead = PackedInt32Array(); s.where = {}
@@ -527,7 +529,7 @@ func _arrests(dt: float, now: float) -> void:
 		s.close = near
 		var sp := s.car.velocity().length()
 		var before := s.bust
-		if near > 0 and sp < BUST_SPEED and not s.dark:
+		if near > 0 and sp < BUST_SPEED and not s.dark and now - s.since > ROLL_OUT:
 			# Knocked out by a pulse there is nothing you can do, so it counts for less.
 			s.bust += (0.4 if s.car.disabled() else 1.0) * dt / (BUST_TIME[mini(near, 4)] * lerpf(1.7, 1.2, clampf((Heat.level - 1) / 4.0, 0.0, 1.0)))
 		else:
@@ -724,6 +726,17 @@ func _ambush(s: Suspect) -> bool:
 		s.seen_at = boss.time
 		boss.chatter.say(&"ambush", s)
 	return made > 0
+
+
+## A job starts over from its checkpoint: whoever ended the last try is not still standing round the pad.
+func give_room() -> void:
+	for i in range(units.size() - 1, -1, -1):
+		var h := units[i]
+		if h.job == Hunter.Job.ESCORT or not is_instance_valid(h.car): continue
+		var v := boss.nearest_viewer(h.car.global_position)
+		if v == null or v.pos.distance_to(h.car.global_position) > 260.0: continue
+		h.retire(); units.remove_at(i)
+		Entities.despawn(h.car.entity_id)
 
 
 func clear() -> void:

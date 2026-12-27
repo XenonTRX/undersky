@@ -5,7 +5,7 @@ extends RefCounted
 ## Every step takes: do (which kind), text (objective line; {n} {total} are filled in), say (radio on entry), done (radio on
 ## completion), beats [[seconds, lines]], close [metres, lines], on {count: lines}, heat (added on entry), foes [groups],
 ## time (limit, s) with late (why it failed), clock (limit over several steps, 0 stops it), cp (true: a failure restarts here),
-## retry (radio when it does), wing (Pip flies with you), no_cruise, loot (credits this step puts in the bag).
+## retry (radio when it does), wing (Pip flies with you), no_cruise, patrols (false: none come because of Heat), loot (credits this step puts in the bag).
 ## Kinds:
 ##   launch                              somebody takes off
 ##   fly {at, radius}                    a ship gets there            drive {at, radius}   a car does
@@ -160,6 +160,7 @@ func _enter(again: bool) -> void:
 		"kill":
 			_next_wave()
 		"race":
+			_lose_the_law() # nobody races with the police on the grid
 			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)), 0.03 + 0.08 * _mercy())
 
 
@@ -181,6 +182,7 @@ func _placed(g: Dictionary) -> Dictionary:
 	if not g.get("ally", false):
 		d.count = _how_many(g)
 		d.skill = maxf(float(g.get("skill", 0.4)) - 0.07 * _mercy(), 0.15)
+		if g.has("hull"): d.hull = eased_hull(float(g.hull), Net.roster.size(), _mercy())
 	return d
 
 
@@ -189,7 +191,9 @@ static func heat_due(want: float, have: float) -> float:
 	return maxf(want - have, 0.25) if want > 0.0 else 0.0
 
 
+## patrols = false on a step keeps them away; so does a step that brings Lancers of its own.
 static func brings_law(s: Dictionary) -> bool:
+	if not s.get("patrols", true): return true
 	if s.get("do", "") == "convoy": return int(s.get("spec", {}).get("escorts", 0)) > 0 # the lane patrol turns up once the robbery is done
 	return s.get("do", "") == "kill" and (s.waves as Array).any(func(w: Array) -> bool: return w.any(func(g: Dictionary) -> bool: return g.get("faction", &"") == &"law"))
 
@@ -197,6 +201,11 @@ static func brings_law(s: Dictionary) -> bool:
 func _how_many(g: Dictionary) -> int:
 	var alone := Net.roster.size() <= 1 and g.has("solo")
 	return eased_count(int(g.solo) if alone else int(g.get("count", 1)), 2 if alone else Net.roster.size(), _mercy())
+
+
+## Bosses: only what they have beyond an ordinary ship gets thinner.
+static func eased_hull(hull: float, crew: int, mercy: int) -> float:
+	return 1.0 + (hull - 1.0) * (0.7 if crew <= 1 else 1.0) * (1.0 - 0.15 * mercy)
 
 
 static func eased_count(n: int, crew: int, mercy: int) -> int:
@@ -407,9 +416,14 @@ func _restart() -> void:
 	for p: int in carry.keys():
 		if p not in Net.roster: carry.erase(p)
 	away = {}
-	if Heat.level > 0: Heat.clear()
+	_lose_the_law()
 	_close_step()
 	_enter(true)
+
+
+func _lose_the_law() -> void:
+	if Heat.level > 0: Heat.clear()
+	if GroundDirector.instance: GroundDirector.instance.pursuit.give_room()
 
 
 func _lose(peer: int, why: String) -> void:

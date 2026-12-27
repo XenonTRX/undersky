@@ -40,7 +40,7 @@ Everywhere: **F** land, roll out, load up, pick up. **J** jobs. **M** map. **V**
   keep the loot. No police drive on Tumbledown, but Lancers may still come by air.
 - Ships you shoot down drop a **repair kit** when you are hurt. Fly close to pull it in.
 - Danger clouds: go in slowly, watch for the glow before lightning, and turn back while you still can.
-- A failed step in a story job gets a little easier with every try. Alone, you meet fewer enemies than a crew does.
+- A failed step in a job gets a little easier with every try. Alone, you meet fewer enemies than a crew does.
 
 ## For developers
 `docs/DESIGN.md` is what the game is, `docs/ARCHITECTURE.md` how it is built.

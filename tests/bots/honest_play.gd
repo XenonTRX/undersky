@@ -17,6 +17,7 @@ var stats := {air = 0.0, road = 0.0, fight = 0.0, chase = 0.0, deaths = 0, busts
 var stuck := 0.0
 var ram: Car
 var charging := true
+var skipped := false
 
 
 func _ready() -> void:
@@ -24,6 +25,8 @@ func _ready() -> void:
 		var k := int(Dev.opt("fast"))
 		Engine.physics_ticks_per_second = 60 * k; Engine.time_scale = k; Engine.max_physics_steps_per_frame = 8 * k
 	_go_shopping(int(Dev.opt("story", "0")))
+	var sky := DangerClouds.current.get_node_or_null("Hazards") if DangerClouds.current else null
+	if sky: sky.child_entered_tree.connect(func(n: Node) -> void: if n is CloudBolt: n.add_to_group(&"cloud_bolts")) # what a player sees glowing
 	Events.entity_damaged.connect(func(who: int, amount: float, _src: int, _pos: Vector3) -> void:
 		if ram and who == ram.entity_id and amount > 5.0: say("rammed for %.0f, truck at %.0f%%" % [amount, 100.0 * ram.armor_ratio()]))
 	Events.notify.connect(func(text: String, _kind: StringName) -> void: if text.begins_with("Hull patched"): stats.kits = int(stats.get("kits", 0)) + 1; say("%s, now %.0f%%" % [text, 100.0 * Game.player.ship.hull_ratio()]))
@@ -43,9 +46,10 @@ func _go_shopping(story: int) -> void:
 		Profile.data.active_ship = &"marlin"
 	Profile.edit_ship(func(b: Dictionary) -> void:
 		if story >= 2: b.shield = &"s2"
-		if story >= 4: b.reactor = &"r2")
+		if story >= 4: b.reactor = &"r2"
+		if story >= 8: b.guns[0] = &"autocannon"; b.guns[1] = &"autocannon")
 	Profile.edit_car(func(b: Dictionary) -> void:
-		for k: String in b.upgrades.keys(): b.upgrades[k] = 2 if story >= 7 else (1 if story >= 3 else 0))
+		for k: String in b.upgrades.keys(): b.upgrades[k] = 2 if story >= 7 and not k in ["nitro", "weight"] else (1 if story >= 3 else 0))
 
 
 func _on_done(m: Dictionary, pay: int) -> void:
@@ -60,6 +64,7 @@ func _physics_process(dt: float) -> void:
 	if over or p == null or p.vehicle == null or not is_instance_valid(p.vehicle): return
 	stats.top_heat = maxi(stats.top_heat, Heat.level)
 	if Heat.level > 0: stats.chase += dt
+	if Dev.has("from") and not skipped and Missions.run and t > 1.0: skipped = true; _skip_ahead()
 	if Dev.has("trace") and fmod(t, float(Dev.opt("trace"))) < dt:
 		var a: Interactable = null
 		for m: Dictionary in Missions.view.get("markers", []): if not m.done and a == null: a = _act(m.key)
@@ -88,6 +93,18 @@ func _kit(s: Ship) -> Pickup:
 	for q: Pickup in Entities.all_of(&"pickup"):
 		if q.repair > 0.0 and not q.taken and q.global_position.distance_to(s.global_position) < 1200.0: return q
 	return null
+
+
+## --from="Pads are": straight to the step whose text starts like that, with the loot so far in hand.
+func _skip_ahead() -> void:
+	var run := Missions.run
+	for k in run.steps.size():
+		if String(run.steps[k].get("text", "")).begins_with(Dev.opt("from")):
+			run._close_step(); run.i = k
+			for j in k: run._take(1, int(run.steps[j].get("loot", 0)))
+			run._enter(false)
+			return
+	Dev.finish(false, "no step starts with '%s'" % Dev.opt("from"))
 
 
 func _hunting() -> bool: return Missions.objective.get("kind", &"") in [&"chase", &"kill"]
@@ -243,7 +260,9 @@ func _target(p: PlayerController, raw: Dictionary) -> void:
 	var best: Dictionary = {}
 	for m: Dictionary in Missions.view.markers:
 		if not m.done and (best.is_empty() or here.distance_to(m.pos) < here.distance_to(best.pos)): best = m
-	if best.is_empty(): return
+	if best.is_empty():
+		if raw.text.begins_with("Beat "): drive(p, raw.island) # the race waits for a car
+		return
 	if raw.air:
 		if not fly(p): return
 		var act := _act(best.key)
