@@ -43,8 +43,8 @@ func _physics_process(d: float) -> void:
 		if (Engine.get_physics_frames() + i) % 20 == 0:        # a stand-in for traffic AI: roughly down its own lane
 			var near := Game.world.island(&"halcyon").roads.nearest(cars[i].global_position, 60.0)
 			if near.is_empty(): continue
-			var way: Vector3 = near.dir * (1.0 if near.dir.dot(-cars[i].global_basis.z) > 0.0 else -1.0)
-			var to := cars[i].global_transform.affine_inverse() * (near.pos + way * 14.0 + way.cross(Vector3.UP) * float(near.edge.width) * 0.22)
+			var way: Vector3 = (near.dir as Vector3) * (1.0 if near.dir.dot(-cars[i].global_basis.z) > 0.0 else -1.0)
+			var to: Vector3 = cars[i].global_transform.affine_inverse() * (near.pos + way * 14.0 + way.cross(Vector3.UP) * float(near.edge.width) * 0.22)
 			cars[i].input.steer = clampf(atan2(to.x, -to.z) * 2.0, -1.0, 1.0)
 		if cars[i].global_position.y < -120.0:
 			var p := Game.world.island(&"halcyon").roads.random_point(rng)

@@ -565,7 +565,9 @@ func _fly(dt: float, v: Vector3, w: Vector3, bs: Basis) -> Vector3:
 
 
 func _self_right(dt: float, v: Vector3, _bs: Basis) -> void:
-	if v.length_squared() < 90.0 and not dead:
+	# Lying still, or sliding along on the roof: either way nobody wants to wait for it to stop.
+	var lying := v.length_squared() < 90.0 or PhysicsServer3D.body_get_direct_state(get_rid()).get_contact_count() > 0
+	if (lying or _flip_t > RIGHTING_DELAY) and not dead:
 		_flip_t += dt
 	if _flip_t > RIGHTING_DELAY + 2.5:
 		_flip_t = 0.0

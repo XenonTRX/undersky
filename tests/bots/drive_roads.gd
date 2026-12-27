@@ -3,6 +3,8 @@ extends Node
 ## wall hits, getting stuck, flying off, rolling over. Fails when a player would have been annoyed.
 ##   --island=halcyon --mode=car --car=stray --km=4 --seed=1 --pace=1.0 (share of the grip it dares to use)
 ##   --fast=4 runs the same physics quicker than real time (headless only)   --kinds=highway,street
+##   --spots="x,y,z;x,y,z" drives over just those places, both ways, and says how each went (road_scan.gd finds them)
+##   --all --part=0/4 drives a quarter of all roads, each from end to end
 ##   --watch takes a screenshot every few seconds (--every=4)
 
 var c: Car
@@ -22,7 +24,8 @@ var notes: Array[String] = []
 var shot_t := 3.0
 var shots := 0
 var hit_cool := 0.0
-var skips := 0
+var driven := {}         ## road edges covered
+var look_t := 0.0
 var backing := 0.0      ## s of reversing left
 var same := 0.0         ## s without reaching a new path point
 var was_at := 0
@@ -58,18 +61,97 @@ func _physics_process(d: float) -> void:
 		var p := isl.roads.random_point(rng, [&"street", &"highway"])
 		restart(p.pos, p.dir)
 		c.hit_something.connect(_hit)
+		if Dev.has("all"):
+			var part := Dev.opt("part", "0/1").split("/")
+			for i in isl.roads.edges.size():
+				if i % int(part[1]) == int(part[0]): legs.append([isl.roads.edges[i], 1.0 if rng.randf() < 0.5 else -1.0])
+			next_leg()
+		elif Dev.has("spots"):
+			for x in Dev.opt("spots").split(";"):
+				var n := x.split_floats(",")
+				for way: float in [1.0, -1.0]: legs.append([Vector3(n[0], n[1], n[2]), way])
+			next_leg()
 	t += d
 	hit_cool -= d
+	look_t -= d
+	if look_t <= 0.0:
+		look_t = 0.25
+		var on := isl.roads.nearest(c.global_position, 12.0)
+		if not on.is_empty(): driven[on.edge] = true
 	dist += c.speed() * d
+	if Dev.has("spots") or Dev.has("all"):
+		run_leg(d)
+		trace(d)
+		return
 	# Always know the road further ahead than it takes to stop.
 	if left_to_run() < 220.0:
 		extend()
 	steer_along(d)
 	watch(d)
-	if Dev.has("trace") and int(t / 0.2) != int((t - d) / 0.2):
-		print("[t] %.1f at %d %s speed %.1f want %.0f steer %.1f gas %.0f brk %.0f hand %s gap %.1f drift %s slip %.0f wheels %d pos %s" % [t, at, path[at].round(), c.speed(), dbg, c.input.steer, c.input.throttle, c.input.brake, c.input.handbrake, path[at].distance_to(c.global_position), c.drifting, rad_to_deg(c.slip_angle), c.grounded, c.global_position.round()])
+	trace(d)
 	if dist > goal or t > goal / 6.0:
 		finish()
+
+
+var legs := []            ## [spot, direction] still to drive
+var leg := []
+var leg_t := 0.0
+var leg_worst := 0.0      ## m/s lost in the worst knock
+var leg_air := 0.0
+var leg_slow := 99.0
+var leg_n := 0
+var leg_hit := Vector3.ZERO   ## where the worst knock (or the end) was
+var leg_max := 16.0
+
+func next_leg() -> void:
+	if not leg.is_empty():
+		var through := at >= path.size() - 4
+		var bad := not through or leg_worst > 7.0 or leg_air > 0.6
+		var mid: Vector3 = leg_hit if leg_worst > 7.0 or not through else path[path.size() / 2]
+		if bad or Dev.has("spots"):
+			print("[spot] %.0f,%.0f,%.0f %s: %s, worst knock %.0f m/s, airborne %.1f s, slowest %.0f m/s" % [mid.x, mid.y, mid.z, "out" if leg[1] > 0 else "back", "through" if through else "DID NOT GET THROUGH", leg_worst, leg_air, leg_slow])
+		if not through: counts.stuck += 1
+		leg_n += 1
+	if legs.is_empty():
+		finish(); return
+	leg = legs.pop_front()
+	leg_t = 0.0; leg_worst = 0.0; leg_air = 0.0; leg_slow = 99.0
+	var pts: PackedVector3Array
+	if leg[0] is RoadGraph.Edge:
+		pts = (leg[0] as RoadGraph.Edge).points.duplicate()
+		if leg[1] < 0.0: pts.reverse()
+	else:
+		var near := isl.roads.nearest(leg[0], 60.0)
+		var way: Vector3 = (near.dir as Vector3) * float(leg[1])
+		pts = isl.roads.find_path(leg[0] - way * 90.0, leg[0] + way * 110.0)
+	path = PackedVector3Array()
+	for p in pts:
+		if path.is_empty() or path[-1].distance_to(p) > 1.5: path.append(p)      # paths repeat the point at a junction
+	if path.size() < 6: leg = []; next_leg(); return
+	leg_max = 6.0; leg_hit = path[-1]
+	for i in path.size() - 1: leg_max += path[i].distance_to(path[i + 1]) / 9.0
+	at = 0; stuck = 0.0; off = 0.0; backing = 0.0; same = 0.0
+	var go := path[2] - path[0]
+	c.place(Transform3D(Basis.looking_at(Vector3(go.x, 0, go.z).normalized()), path[0] + Vector3.UP * 0.4 + go.cross(Vector3.UP).normalized() * 2.5))
+	c.linear_velocity = -c.global_basis.z * 20.0
+
+
+func run_leg(d: float) -> void:
+	leg_t += d
+	steer_along(d)
+	if leg_t > 1.0: leg_slow = minf(leg_slow, c.speed())
+	stuck = stuck + d if c.speed() < 2.0 and backing <= 0.0 else 0.0
+	if stuck > 0.7: stuck = 0.0; backing = 1.5
+	if c.grounded == 0: air += d; leg_air = maxf(leg_air, air)
+	else: air = 0.0
+	if at >= path.size() - 4 or leg_t > leg_max:
+		if at < path.size() - 4 and leg_worst < 7.0: leg_hit = c.global_position
+		next_leg()
+
+
+func trace(d: float) -> void:
+	if Dev.has("trace") and int(t / 0.2) != int((t - d) / 0.2):
+		print("[t] %.1f at %d %s speed %.1f want %.0f steer %.1f gas %.0f brk %.0f hand %s gap %.1f drift %s slip %.0f wheels %d pos %s" % [t, at, path[at].round(), c.speed(), dbg, c.input.steer, c.input.throttle, c.input.brake, c.input.handbrake, path[at].distance_to(c.global_position), c.drifting, rad_to_deg(c.slip_angle), c.grounded, c.global_position.round()])
 
 
 func restart(pos: Vector3, dir: Vector3) -> void:
@@ -92,14 +174,15 @@ func left_to_run() -> float:
 
 func extend() -> void:
 	var from := path[path.size() - 1] if not path.is_empty() else c.global_position
-	var kinds: Array = Array(Dev.opt("kinds", "highway,street,bridge").split(",")).map(func(k: String) -> StringName: return StringName(k))
-	for i in 12:
+	var kinds: Array = Array(Dev.opt("kinds", "highway,street,bridge,alley,dirt").split(",")).map(func(k: String) -> StringName: return StringName(k))
+	for i in 24:
 		var to := isl.roads.random_point(rng, kinds)
-		if from.distance_to(to.pos) < 220.0: continue
+		if from.distance_to(to.pos) < 160.0: continue
+		if i < 16 and driven.has(to.edge): continue      # see all of the island, not the same high street again
 		var next := isl.roads.find_path(from, to.pos)
 		if next.size() < 6: continue
 		# Refuse a path that begins with a U-turn: that is the bot's problem, not the car's.
-		if path.size() > 2 and (next[2] - next[0]).normalized().dot((path[-1] - path[-3]).normalized()) < -0.2 and i < 11: continue
+		if path.size() > 2 and (next[2] - next[0]).normalized().dot((path[-1] - path[-3]).normalized()) < -0.2 and i < 23: continue
 		var keep := path.slice(maxi(at - 2, 0))
 		for p in next:
 			if keep.is_empty() or keep[-1].distance_to(p) > 1.5: keep.append(p)
@@ -181,6 +264,8 @@ func watch(d: float) -> void:
 func _hit(j: float, o: Node) -> void:
 	var dv := j / c.mass
 	counts.hits += 1
+	if dv > leg_worst: leg_worst = dv; leg_hit = c.global_position
+	if Dev.has("soft") and dv <= 7.0: note("touched %s with %.1f m/s, wheels %d" % [o.name, dv, c.grounded])
 	if dv > 7.0:
 		counts.hard += 1
 		note("hit %s with %.0f m/s" % [String(o.get_parent().name) + "/" + String(o.name), dv])
@@ -190,5 +275,5 @@ func finish() -> void:
 	set_physics_process(false)
 	for n in notes.slice(0, int(Dev.opt("notes", "14"))): print("[road] ", n)
 	var km := dist / 1000.0
-	Dev.finish(counts.stuck == 0 and counts.falls == 0 and counts.rolled == 0 and counts.hard < km * 1.5 and km > 1.0,
-		"%s %s: %.1f km in %.0f s, mean %.0f m/s, armour %.0f/%.0f, %s" % [Dev.opt("island", "halcyon"), c.build.id, km, t, dist / t, c.armor, c.stats.armor, counts])
+	Dev.finish(counts.stuck == 0 and counts.falls == 0 and counts.rolled == 0 and counts.hard < km * 1.5 and (km > 1.0 or not legs.is_empty() or leg_n > 0),
+		"%s %s: %.1f km in %.0f s, mean %.0f m/s, armour %.0f/%.0f, %d of %d roads, %s" % [Dev.opt("island", "halcyon"), c.build.id, km, t, dist / t, c.armor, c.stats.armor, driven.size(), isl.roads.edges.size(), counts])
