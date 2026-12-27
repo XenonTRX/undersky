@@ -18,6 +18,12 @@ var log_t := 0.0
 var lines := 0
 
 
+var think_t := 0.0
+var hiding := false
+var hidden_now := false
+var hides := 0
+
+
 func _ready() -> void:
 	seed(int(Dev.opt("seed", "1")))
 	if Dev.has("car"): # e.g. --car=ronin --stage=2
@@ -56,6 +62,7 @@ func _physics_process(dt: float) -> void:
 		started = true
 		Heat.add(float(Dev.opt("heat", "2")), &"test", me.global_position)
 	if Dev.has("stop") and started: drive.stop()
+	elif Dev.has("clever") and started: _think(dt, me, d)
 	drive.tick(dt)
 	if drive.lost:
 		drive.lost = false; drive._tries = 0; me.place(Game.player._safe); drive.wander()
@@ -94,12 +101,48 @@ func _physics_process(dt: float) -> void:
 	if cleared >= 0.0 or chase > float(Dev.opt("secs", "150")): _done()
 
 
+## What a player who knows the island does: runs for the emptier side of it, turns off when the law is close behind, and once
+## out of sight heads for the nearest hideout and sits there with the lights off.
+func _think(dt: float, me: Car, d: GroundDirector) -> void:
+	think_t -= dt
+	var isl := Game.world.island(Db.island_at(me.global_position))
+	if Heat.state == Heat.State.COOLDOWN:
+		var best := INF; var spot := Vector3.ZERO
+		for x: Transform3D in isl.places(&"hideout"):
+			var q := x.origin.distance_to(me.global_position)
+			if q < best: best = q; spot = x.origin
+		if best < 13.0:
+			drive.stop()
+			if me.speed() < 2.0 and not hidden_now: hidden_now = true; hides += 1; Heat.to_host(&"hide")
+			return
+		hidden_now = false
+		if best < 420.0:
+			if not hiding or drive.finished or think_t <= 0.0: drive.go(spot, 3.0); think_t = 4.0
+			hiding = true
+			return
+	elif hiding: think_t = 0.0
+	hiding = false; hidden_now = false
+	if think_t > 0.0 and not drive.finished and drive.mode == RoadDriver.Mode.GO: return
+	think_t = 5.0
+	var score := -INF; var goal := Vector3.ZERO
+	var g := isl.roads
+	for i in 24:
+		var n := g.nodes[drive._rng.randi() % g.nodes.size()]
+		var far := n.distance_to(me.global_position)
+		if far < 220.0 or far > 900.0: continue
+		var v := (n - me.global_position).normalized().dot(me.linear_velocity.normalized()) * 90.0
+		for h in d.pursuit.units:
+			if h.alive(): v -= 9000.0 / maxf(h.car.global_position.distance_to(n), 40.0) + (60.0 if (h.car.global_position - me.global_position).normalized().dot((n - me.global_position).normalized()) > 0.8 and h.dist < 200.0 else 0.0)
+		if v > score: score = v; goal = n
+	if score > -INF: drive.go(goal, 25.0)
+
+
 func _done() -> void:
 	set_physics_process(false)
 	var want := Dev.opt("until", "clear")
 	var ok := cleared >= 0.0 and busts == 0 if want == "clear" else busts > 0
 	var n := maxf(police_n, 1.0)
-	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, blocks %d, spiked %d, radio %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
+	Dev.finish(ok, "heat %s seed %s: %s after %.0f s, max heat %d, lost sight %dx, mean speed %.0f top %.0f, nearest unit avg %.0f m, within 25 m %.0f s, hits %d (max %.0fk), bust max %.2f, units max %d, wrecked %d, pits %d, blocks %d, spiked %d, hides %d, radio %d, off road %.1f%%, stalled %.1f%%, armor %.0f%%, director %.2f ms, moves %s" % [
 		Dev.opt("heat", "2"), Dev.opt("seed", "1"), "BUSTED" if busts > 0 else "clear" if cleared >= 0.0 else "still going", chase, level_max, searches, speed_sum / maxf(chase, 0.1), top,
-		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits, GroundDirector.instance.pursuit.stats.blocks, GroundDirector.instance.pursuit.stats.spiked, lines,
+		near_sum / maxf(near_n / 60.0, 0.01), close_s, hits, hit_max / 1000.0, bust_max, unit_max, GroundDirector.instance.pursuit.stats.wrecked, GroundDirector.instance.pursuit.stats.pits, GroundDirector.instance.pursuit.stats.blocks, GroundDirector.instance.pursuit.stats.spiked, hides, lines,
 		100.0 * police_off / n, 100.0 * police_slow / n, 100.0 * (Game.player.car.armor_ratio() if Game.player.car else 0.0), cost, moves])
