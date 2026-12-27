@@ -144,7 +144,7 @@ func _nearest_human(pos: Vector3) -> float:
 
 
 func _look_for_company() -> void:
-	if Races.busy != &"" or Heat.state != Heat.State.CLEAR: return
+	if Races.busy != &"" or Heat.state != Heat.State.CLEAR or not Missions.objective.is_empty(): return
 	var people: Array = Entities.all_of(&"car").filter(func(c: Car) -> bool: return c.owner_peer != 0 and not c.dead and c.speed() > 8.0)
 	if not people.is_empty(): appear(people[_rng.randi() % people.size()])
 

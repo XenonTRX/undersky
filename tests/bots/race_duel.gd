@@ -24,9 +24,12 @@ func _ready() -> void:
 
 func _road(length: float) -> void:
 	var c := Game.player.car
-	var isl := Game.world.island(Db.island_at(c.global_position))
+	var id := Db.island_at(c.global_position)
+	var isl: Island = Game.world.island(id) if id != &"" else null
 	var dir := c.linear_velocity if c.speed() > 4.0 else -c.global_basis.z
-	var course := RaceCourse.make({loop = false, laps = 1, id = &"bot"}, RaceDuel.wander(isl.roads, c.global_position, dir, length, rng, PackedVector3Array([c.global_position])), false)
+	var trace := RaceDuel.wander(isl.roads, c.global_position, dir, length, rng, PackedVector3Array([c.global_position])) if isl else {}
+	if trace.is_empty(): return
+	var course := RaceCourse.make({loop = false, laps = 1, id = &"bot"}, trace, false)
 	var tr := RaceTracker.new(course, 0.0)
 	if driver == null:
 		driver = RaceDriver.new(); driver.skill = float(Dev.opt("skill", "0.8")); driver.flair = 0.2
