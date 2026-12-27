@@ -248,7 +248,27 @@ func _infill() -> void:
 				if pk.model != &"": break
 
 
-func erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: float, _hi: float, front: bool) -> void:
+## Nothing may stand in the strip where cars from a long jump come down and brake.
+func _in_run_out(rc: Dictionary) -> bool:
+	for j in plan.jumps:
+		if j.has("strip") and IslandSites.overlap(rc, j.strip): return true
+	return false
+
+
+## Runs a builder and throws away what it made. The random numbers are still drawn, so the rest of the city stays put.
+func _discard(build: Callable) -> void:
+	var keep := [batches, boxes, hard, glows, texts, beams]
+	batches = {}; boxes = []; hard = MeshBuf.new(); glows = []; texts = []; beams = []
+	build.call()
+	batches = keep[0]; boxes = keep[1]; hard = keep[2]; glows = keep[3]; texts = keep[4]; beams = keep[5]
+
+
+func erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: float, hi: float, front: bool) -> void:
+	if _in_run_out(rc): _discard(_erect.bind(rc, pk, st, street, lo, hi, front))
+	else: _erect(rc, pk, st, street, lo, hi, front)
+
+
+func _erect(rc: Dictionary, pk: Dictionary, st: Dictionary, street: float, lo: float, _hi: float, front: bool) -> void:
 	claim(rc)
 	_seed = rng.randf()
 	var t := rect_xform(rc, street)
@@ -509,7 +529,9 @@ func _furnish(r: RoadNet.Road) -> void:
 		s += gap; side = -side
 	if r.kind == &"highway" and r.length > 170.0 and r.opts.get("gantry", true):
 		var m := r.length * 0.5
-		if r.mode_at(m) != RoadNet.BORE: gantry(r, m)
+		if r.mode_at(m) != RoadNet.BORE:
+			if _in_run_out({c = r.at(m), right = r.side_at(m), back = r.side_at(m).orthogonal(), w = r.half() * 2.0, d = 3.0}): _discard(gantry.bind(r, m))
+			else: gantry(r, m)
 	if r.kind == &"street" and r.walk > 2.0 and r.width >= 13.0:
 		var at := r.trim_a + 16.0
 		while at < r.length - r.trim_b - 8.0:

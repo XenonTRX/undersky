@@ -70,6 +70,17 @@ func beam(a: Vector3, b: Vector3, w: float, h: float, col: Color = Color.WHITE, 
 	box(Transform3D(Basis(r, f, r.cross(f)), a), Vector3(w, l, h), col, t2, true)
 
 
+## The drivable part again, shifted sideways and 3 cm down. A wheel ray that lands exactly on the edge between two
+## triangles slips through both; with this underneath, it finds road instead of the terrain half a metre below.
+func underlay(shift: Vector3, wanted: Callable) -> PackedVector3Array:
+	var f := PackedVector3Array(); f.resize(idx.size()); var k := 0
+	for i in range(0, idx.size(), 3):
+		if not wanted.call(c[idx[i]]): continue
+		f[k] = v[idx[i]] + shift; f[k + 1] = v[idx[i + 1]] + shift; f[k + 2] = v[idx[i + 2]] + shift; k += 3
+	f.resize(k)
+	return f
+
+
 func faces() -> PackedVector3Array:
 	var f := PackedVector3Array(); f.resize(idx.size())
 	for i in idx.size(): f[i] = v[idx[i]]

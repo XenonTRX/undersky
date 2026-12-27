@@ -51,7 +51,7 @@ func roads() -> void:
 	var x0 := net.node(-6, 8, 1.0)
 	net.path([hub[0], x0, hub[4]], &"street", 14.0); net.path([hub[2], x0, hub[6]], &"street", 12.0)
 	for i in 8:
-		if i % 2 == 0: net.path([mids[i], hub[i]], &"bridge", 13.0, {direct = true, gaps = 0.4}); continue
+		if i % 2 == 0: net.path([mids[i], hub[i]], &"bridge", 13.0, {direct = true, gaps = 0.4, guard = true}); continue
 		# broken: launch from the higher side
 		var down := net.nodes[mids[i]].h >= 0.0; var from: int = mids[i] if down else hub[i]; var to: int = hub[i] if down else mids[i]
 		var p := net.nodes[from].p; var q := net.nodes[to].p; var d := (q - p).normalized(); var span := p.distance_to(q); var drop := absf(net.nodes[from].h - net.nodes[to].h)

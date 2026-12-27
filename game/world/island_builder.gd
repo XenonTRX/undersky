@@ -73,6 +73,8 @@ func layout() -> void:
 	plan.places()
 	t = _lap(&"places", t)
 	plan.land.carve(plan.net, plan.sites.lots)
+	for j in plan.jumps:
+		if j.has("bank"): plan.land.bank(j.lip, Vector2(j.dir.x, j.dir.z).normalized(), j.bank[0], j.bank[1])
 	t = _lap(&"carve", t)
 
 
@@ -85,6 +87,7 @@ func compute() -> void:
 	for lot in plan.sites.lots:
 		if not mesher.gaps.has(lot.road.id): mesher.gaps[lot.road.id] = []
 		mesher.gaps[lot.road.id].append([lot.s - lot.w * 0.5 - 1.0, lot.s + lot.w * 0.5 + 1.0, lot.sgn])
+	mesher.jumps = plan.jumps
 	mesher.run()
 	for lot in plan.sites.lots:
 		if lot.kind == &"pad": lot.marks = 1.0; lot.skirt = 3.2
@@ -107,6 +110,7 @@ func compute() -> void:
 	if not stray.idx.is_empty(): meshes.stray = stray.mesh(null)
 	for k: StringName in plan.extra: meshes[k] = (plan.extra[k] as MeshBuf).mesh(null)
 	faces = [near.faces(), mesher.surf.faces(), mesher.hard.faces(), rock.faces()]
+	faces.append(mesher.surf.underlay(Vector3(0.11, -0.03, 0.07), func(c: Color) -> bool: return c.r == RoadMesher.ASPHALT or c.r == RoadMesher.DIRT))
 	if not stray.idx.is_empty(): faces.append(stray.faces())
 	t = _lap(&"upload", t)
 	glow_half = float(def.radius) + 60.0

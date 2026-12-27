@@ -36,7 +36,7 @@ func _physics_process(d: float) -> void:
 		c.hit_something.connect(func(j: float, o: Node) -> void:
 			if j / c.mass > knock: knock = j / c.mass; what = "%s at %s after %.1f s" % [o.name, c.global_position.round(), t])
 		for x: Transform3D in Game.world.island(StringName(Dev.opt("island", "halcyon"))).places(&"jump"):
-			for v: float in [22.0, 45.0]: runs.append([x, v])
+			for v: float in Dev.opt("speeds", "22,45").split_floats(","): runs.append([x, v])
 		next()
 	t += d
 	# straight on at full throttle, holding the line of the ramp; hands off once it has landed

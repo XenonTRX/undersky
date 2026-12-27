@@ -42,3 +42,20 @@ vec3 wet_reflection(vec3 wpos, vec3 eye, float smear) {
 	float fres = 0.05 + 0.95 * pow(clamp(1.0 + v.y, 0.0, 1.0), 5.0);
 	return sum * fres * exp(-dist * 0.0012);
 }
+
+// Lighting for wet level surfaces. The low sun meets them at a grazing angle, where a mirror-like puddle would
+// return a white-hot column; its highlight is squeezed under a ceiling instead. Neon and lamps are untouched:
+// their reflections come from the glow map.
+const float SUN_GLINT = 0.42;
+
+vec3 wet_light(vec3 n, vec3 v, vec3 l, float roughness, vec3 light, bool sun) {
+	vec3 h = normalize(v + l);
+	float nl = max(dot(n, l), 0.0); float nv = max(dot(n, v), 0.001); float nh = max(dot(n, h), 0.0);
+	float a = max(roughness * roughness, 0.004); float a2 = a * a;
+	float d = nh * nh * (a2 - 1.0) + 1.0;
+	float k = a * 0.5;
+	float s = a2 / (3.14159 * d * d) * nl / (4.0 * mix(nl, 1.0, k) * mix(nv, 1.0, k)) * (0.04 + 0.96 * pow(1.0 - max(dot(v, h), 0.0), 5.0));
+	vec3 c = light * s;
+	float top = max(c.r, max(c.g, c.b)); float limit = sun ? SUN_GLINT : 4.0;
+	return c / (1.0 + top / limit);
+}

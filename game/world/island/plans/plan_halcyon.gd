@@ -75,8 +75,8 @@ func roads() -> void:
 	net.path([g[Vector2i(-1, 3)], Vector2(-180, 600), q[3]], &"street", 14.0)
 	net.path([q[0], Vector2(470, 632), Vector2(336, 690), q[1]], &"alley", 9.0)
 	# two streets that stop at the edge of the upper city: over the Loop, down into the docks
-	jump_road(cut[Vector2(1.5, 3)], [], Vector2(266, 541), 7.0, 12.0, 70.0)
-	jump_road(cut[Vector2(-2.5, 3)], [], Vector2(-380, 520), 7.0, 12.0, 70.0)
+	jump_road(cut[Vector2(1.5, 3)], [], Vector2(266, 541), 7.0, 12.0, 70.0, &"alley", {run_out = 255.0})
+	jump_road(cut[Vector2(-2.5, 3)], [], Vector2(-380, 520), 7.0, 12.0, 70.0, &"alley", {run_out = 255.0})
 	# east terrace, more pads
 	net.path([e0, Vector2(868, -40), Vector2(872, -230), e1], &"street", 16.0)
 	# Lantern Hill: up through the old town and back

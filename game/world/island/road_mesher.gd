@@ -20,6 +20,7 @@ var far := MeshBuf.new()
 var concrete := Color(0.2, 0.2, 0.235)
 var metal := Color(0.34, 0.35, 0.4)
 var pylons: Array[Transform3D] = [] ## where bridge_pylon models go; the city places them
+var jumps: Array = []       ## the plan's jumps
 var gaps: Dictionary = {}   ## road id -> Array of [from, to, side]: driveways through the rails
 
 
@@ -31,6 +32,7 @@ static func glow(c: Color, strength: float) -> Color: return Color(c.r, c.g, c.b
 
 
 func run() -> void:
+	for j: Dictionary in jumps: _run_out(j)
 	for r in net.roads:
 		_ribbon(r)
 		_rails(r)
@@ -200,13 +202,15 @@ func _rails(r: RoadNet.Road) -> void:
 	var style: StringName = r.opts.get("rail", &"none" if r.kind in [&"alley", &"dirt"] else &"auto")
 	if style == &"none": return
 	var heavy := r.kind in [&"highway", &"bridge"]
-	var holes: float = r.opts.get("gaps", 0.16)
+	var holes: float = r.opts.get("gaps", 0.16); var guard: bool = r.opts.get("guard", false)
 	var i0 := ceili(r.trim_a / r.step); var i1 := floori((r.length - r.trim_b) / r.step)
 	for sgn: float in [-1.0, 1.0]:
 		var from := -1
 		for i in range(i0, i1 + 2):
 			var on := i <= i1 and (style == &"both" or _drops(r, i, sgn))
-			if on and style != &"both" and r.mode[i] != RoadNet.AIR and hash(r.id * 131 + (i / 9) * 7 + int(sgn)) % 100 < int(holes * 100.0): on = false
+			var end := guard and _bridge_end(r, i) # where a bridge meets the land its rails are whole and reach past the edge
+			on = on or (end and i <= i1)
+			if on and not end and style != &"both" and r.mode[i] != RoadNet.AIR and hash(r.id * 131 + (i / 9) * 7 + int(sgn)) % 100 < int(holes * 100.0): on = false
 			if on and gaps.has(r.id):
 				for g: Array in gaps[r.id]:
 					if g[2] == sgn and i * r.step > g[0] and i * r.step < g[1]: on = false
@@ -214,6 +218,63 @@ func _rails(r: RoadNet.Road) -> void:
 			elif not on and from >= 0:
 				if i - 1 - from >= 2: _rail_run(r, from, i - 1, sgn, heavy)
 				from = -1
+
+
+func _bridge_end(r: RoadNet.Road, i: int) -> bool:
+	var reach := ceili(30.0 / r.step); var n := r.pts.size(); var air := false; var ground := false
+	for k in range(maxi(i - reach, 0), mini(i + reach, n - 1) + 1):
+		if r.mode[k] == RoadNet.AIR: air = true
+		else: ground = true
+	return air and ground
+
+
+## A jump that crosses an elevated road: cars come down on its deck, so its parapets open where they cross, and a
+## slab reaches from under the lip to the deck to catch whoever arrives too slowly.
+func _run_out(j: Dictionary) -> void:
+	var lip: Vector3 = j.lip; var d := Vector2(j.dir.x, j.dir.z).normalized(); var o := Vector2(lip.x, lip.z)
+	var w: float = (j.road as RoadNet.Road).half() + 7.0
+	for r in net.roads:
+		if r.ghost: continue
+		var s0 := INF; var s1 := -INF
+		for i in r.pts.size():
+			var v := r.pts[i] - o; var a := v.dot(d)
+			if r.mode[i] == RoadNet.AIR and a > 0.0 and a < float(j.gap) and absf(v.dot(d.orthogonal())) < w + r.step and r.h[i] < lip.y and r.h[i] > lip.y - 9.0:
+				s0 = minf(s0, i * r.step); s1 = maxf(s1, i * r.step)
+		if s1 <= s0: continue
+		if not gaps.has(r.id): gaps[r.id] = []
+		for sgn: float in [-1.0, 1.0]: gaps[r.id].append([s0 - r.step, s1 + r.step, sgn])
+		var near := 1.0 if r.side_at((s0 + s1) * 0.5).dot(d) < 0.0 else -1.0
+		var kb := _kerb(r); var y := r.height_at((s0 + s1) * 0.5, near * r.half()) + kb
+		var fwd := 1.0 if r.at(s1).dot(d.orthogonal()) > r.at(s0).dot(d.orthogonal()) else -1.0
+		const N := 6
+		var grid := []
+		for q in N + 1:
+			var f := float(q) / N; var u := lerpf(-w, w, f); var back := o - d * 1.5 + d.orthogonal() * u
+			grid.append([Vector3(back.x, y, back.y), r.point(lerpf(s0, s1, f if fwd > 0.0 else 1.0 - f), near * (r.half() - 0.05), kb)])
+		var dn := Vector3.DOWN * 1.9; var c := Color(CONCRETE, 0, 0.5); var t2 := Vector2(99, 99)
+		for q in N:
+			var A: Vector3 = grid[q][0]; var B: Vector3 = grid[q + 1][0]; var C: Vector3 = grid[q + 1][1]; var D: Vector3 = grid[q][1]
+			var i := surf.vert(A, Vector3.UP, c, Vector2(A.x, A.z), t2)
+			for x: Vector3 in [B, C, D]: surf.vert(x, Vector3.UP, c, Vector2(x.x, x.z), t2)
+			if (B - A).cross(C - A).y > 0.0: surf.quad(i + 3, i + 2, i + 1, i)
+			else: surf.quad(i, i + 1, i + 2, i + 3)
+			_plate([A, B], dn, -Vector3(d.x, 0, d.y)); _under([A, B, C, D], dn)
+		for q: int in [0, N]: _plate([grid[q][0], grid[q][1]], dn, Vector3(d.orthogonal().x, 0, d.orthogonal().y) * (-1.0 if q == 0 else 1.0))
+		for k: float in [0.3, 0.75]: # legs
+			var x: Vector3 = (grid[N / 2][0] as Vector3).lerp(grid[N / 2][1], k); var g := land.height_at(x.x, x.z)
+			if net.clearance(Vector2(x.x, x.z)) > 3.0: hard.box(Transform3D(Basis.IDENTITY, Vector3(x.x, g - 2.0, x.z)), Vector3(2.2, y - 1.8 - g + 2.0, 2.2), concrete)
+
+
+func _plate(top: Array, dn: Vector3, out: Vector3) -> void: # side of a slab, with a lit line along its edge
+	var a: Vector3 = top[0]; var b: Vector3 = top[1]
+	if (b - a).cross(Vector3.UP).dot(out) > 0.0: var t := a; a = b; b = t
+	hard.face(b, a, a + dn, b + dn, concrete)
+	var f := out.normalized() * 0.05; hard.face(b + f, a + f, a + f + dn * 0.2, b + f + dn * 0.2, glow(accent, 0.7))
+
+
+func _under(q: Array, dn: Vector3) -> void:
+	if ((q[1] - q[0]) as Vector3).cross(q[2] - q[0]).y > 0.0: hard.face(q[0] + dn, q[1] + dn, q[2] + dn, q[3] + dn, concrete.darkened(0.3))
+	else: hard.face(q[3] + dn, q[2] + dn, q[1] + dn, q[0] + dn, concrete.darkened(0.3))
 
 
 func _rail_run(r: RoadNet.Road, i0: int, i1: int, sgn: float, heavy: bool) -> void:

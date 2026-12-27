@@ -32,3 +32,8 @@ void fragment() {
 	EMISSION = (col + 0.006) * pool * 1.5 + wet_reflection(wpos, CAMERA_POSITION_WORLD, 0.4) * (hard * 0.12 + puddle * 0.9);
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(n, facet, 0.35 + 0.65 * steep), 0.0)).xyz);
 }
+
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += wet_light(NORMAL, VIEW, LIGHT, ROUGHNESS, LIGHT_COLOR * ATTENUATION, LIGHT_IS_DIRECTIONAL);
+}
