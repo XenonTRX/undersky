@@ -1,10 +1,10 @@
 class_name Convoy
 extends RefCounted
 ## A bullion truck and its escort, host only. The truck keeps to its route at a steady speed and speeds up once it is attacked.
-## Ram it until the doors give: armour is Db's, but ramming by the crew counts for more here, so it takes about a dozen good hits
+## Ram it until the doors give: armour is Db's, but ramming by the crew counts for more here, so it takes about ten good hits
 ## in a stock car. opts: {name, loot: credits in the crate it drops (0 = none), escort: 0..3, speed: m/s, armor: 0..1 share of full armour, heat: added at the first hit}
 
-const RAM_BONUS := 2.6
+const RAM_BONUS := 4.0
 
 var boss: GroundDirector
 var id := 0
@@ -94,7 +94,7 @@ func _damaged(who: int, amount: float, source: int, pos: Vector3) -> void:
 	if by == null or by.owner_peer == 0: return
 	if not alarmed:
 		alarmed = true
-		drive.cruise = speed * 1.55; drive.skill = 0.5; drive.nerve = 0.9; drive.polite = false
+		drive.cruise = speed * 1.35; drive.skill = 0.5; drive.nerve = 0.9; drive.polite = false
 		boss.chatter.say(&"truck_hit")
 		if heat > 0.0: Heat.add(heat, &"truck", pos)
 		for h in escort:
