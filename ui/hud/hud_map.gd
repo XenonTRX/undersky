@@ -111,6 +111,8 @@ func _look_around(c: Car) -> void:
 func _wants() -> Variant:
 	if hud.racing:
 		return Races.state.get("next_pos")
+	if own_goal(): # a place the player picked beats the one the job suggests
+		return MapMenu.waypoint
 	if hud.objective_at == null:
 		return null
 	var o: Vector3 = Db.ISLANDS[_isle].pos if _isle != &"" else Vector3.ZERO
@@ -118,6 +120,13 @@ func _wants() -> Variant:
 	if _isle != &"" and Vector2(to.x - o.x, to.z - o.z).length() > float(Db.ISLANDS[_isle].radius) + 250.0: # not on this rock: back to the ship
 		return hud.player().ship.global_position if is_instance_valid(hud.player().ship) else null
 	return to
+
+
+## True when the player's own waypoint lies on this island.
+func own_goal() -> bool:
+	if _isle == &"" or hud.racing or not MapMenu.has_waypoint(): return false
+	var off: Vector3 = MapMenu.waypoint - Db.ISLANDS[_isle].pos
+	return Vector2(off.x, off.z).length() < float(Db.ISLANDS[_isle].radius) + 250.0
 
 
 func _navigate(delta: float) -> void:
@@ -194,7 +203,7 @@ class RouteLine extends Node2D:
 		var pts := PackedVector2Array([Vector2(map._at.x - o.x, map._at.z - o.z)])
 		for p in map.route: pts.append(Vector2(p.x - o.x, p.z - o.z))
 		draw_polyline(pts, Color(UiKit.INK, 0.9), 26.0)
-		draw_polyline(pts, UiKit.GOLD, 14.0)
+		draw_polyline(pts, UiKit.COLD if map.own_goal() else UiKit.GOLD, 14.0)
 
 
 class Blips extends HudWidget:
@@ -233,14 +242,9 @@ class Blips extends HudWidget:
 			if is_instance_valid(m.node): _arrowhead(m.node, (m.color as Color).lerp(Color.WHITE, 0.3), 7.0, true)
 		if hud.target() is Car: # what we are after, ringed
 			draw_arc(map.to_map(hud.target().global_position).limit_length(HudMap.R - 10.0), 10.0, 0, TAU, 20, UiKit.GOLD, 2.0, true)
+		if map.own_goal(): _goal_mark(MapMenu.waypoint, UiKit.COLD)
 		var goal: Variant = Races.state.get("next_pos") if hud.racing else hud.objective_at
-		if goal is Vector3:
-			var p := map.to_map(goal)
-			var far := p.length() > HudMap.R - 11.0
-			p = p.limit_length(HudMap.R - 11.0)
-			HudInk.icon(self, &"diamond", p, 13.0, UiKit.INK)
-			HudInk.icon(self, &"diamond", p, 9.5, UiKit.GOLD, 0.0, far)
-			if far: draw_colored_polygon([p + p.normalized() * 11.0, p + p.orthogonal().normalized() * 6.0, p - p.orthogonal().normalized() * 6.0], UiKit.GOLD)
+		if goal is Vector3: _goal_mark(goal, UiKit.GOLD)
 		# us, then the rim
 		var me := PackedVector2Array([Vector2(0, -11), Vector2(8, 8), Vector2(0, 4), Vector2(-8, 8)])
 		draw_colored_polygon(Transform2D(0.0, Vector2(1.45, 1.45), 0.0, Vector2.ZERO) * me, UiKit.INK)
@@ -250,6 +254,14 @@ class Blips extends HudWidget:
 		var n := Vector2.UP.rotated(-map._heading) * (HudMap.R + 1.0)
 		draw_circle(n, 9.0, UiKit.INK)
 		HudInk.text(self, n + Vector2(0, 5), "N", 14, UiKit.TEXT, &"mono", 0, 0)
+
+	func _goal_mark(at: Vector3, c: Color) -> void:
+		var p := map.to_map(at)
+		var far := p.length() > HudMap.R - 11.0
+		p = p.limit_length(HudMap.R - 11.0)
+		HudInk.icon(self, &"diamond", p, 13.0, UiKit.INK)
+		HudInk.icon(self, &"diamond", p, 9.5, c, 0.0, far)
+		if far: draw_colored_polygon([p + p.normalized() * 11.0, p + p.orthogonal().normalized() * 6.0, p - p.orthogonal().normalized() * 6.0], c)
 
 	func _chip(p: Vector2, letter: String, c: Color) -> void:
 		draw_circle(p, 10.5, Color(UiKit.INK, 0.95))
