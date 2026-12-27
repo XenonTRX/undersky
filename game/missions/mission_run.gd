@@ -550,7 +550,7 @@ const DEFAULT_TEXT := {"launch": "Take off", "escape": "Lose the law", "extract"
 
 
 func _say(lines: Array) -> void:
-	if not lines.is_empty(): Radio.script(lines, 2)
+	if not lines.is_empty(): host.talk(lines, i)
 
 
 # ================================================================== the crew and the world

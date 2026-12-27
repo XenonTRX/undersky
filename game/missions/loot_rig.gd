@@ -10,17 +10,28 @@ var _bits: Array[Node3D] = []
 var _lean := Vector2.ZERO
 var _v := Vector3.ZERO
 var _glow: OmniLight3D
+static var _roofs := {}             ## car id -> metres
 
 
 func _ready() -> void:
 	_car = get_parent() as Car
-	var top := 1.35
-	var box := AABB()
-	for mi in ModelLib.meshes(_car.model):
-		if mi.is_visible_in_tree() and not String(mi.name).begins_with("spoiler"):
-			box = box.merge(_car.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb())
-	if box.size.y > 0.3: top = box.end.y
-	position = Vector3(0, top - 0.03, 0.25)
+	var key := StringName(_car.build.get("id", &""))
+	if not _roofs.has(key): _roofs[key] = _roof(_car)
+	position = Vector3(0, _roofs[key] - 0.03, 0.25)
+
+
+## Height of the panel over the seats. Spoilers, aerials and scoops all make the bounding box lie.
+static func _roof(c: Car) -> float:
+	var top := 0.0
+	var inv := c.global_transform.affine_inverse()
+	for mi in ModelLib.meshes(c.model):
+		if mi.mesh == null or not mi.is_visible_in_tree(): continue
+		var t := inv * mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var p := t * v
+				if absf(p.x) < 0.4 and p.z > -0.2 and p.z < 0.7: top = maxf(top, p.y)
+	return top if top > 0.6 else 1.35
 
 
 func fill(n: int) -> void:
@@ -45,16 +56,16 @@ func _process(delta: float) -> void:
 	_lean = _lean.lerp(Vector2(clampf(push.x * 0.012, -0.22, 0.22), clampf(push.z * 0.012, -0.22, 0.22)), 1.0 - exp(-7.0 * delta))
 	rotation = Vector3(-_lean.y * 0.5, 0, _lean.x * 0.5)
 	if style == &"keystone" and not _bits.is_empty():
-		_bits[0].position.y = 0.75 + 0.06 * sin(Time.get_ticks_msec() * 0.003)
+		_bits[0].position.y = 0.68 + 0.05 * sin(Time.get_ticks_msec() * 0.003)
 		_bits[0].rotate_y(delta * 0.5)
-		if _glow: _glow.light_energy = 3.2 + sin(Time.get_ticks_msec() * 0.005) * 0.8
+		if _glow: _glow.light_energy = 0.9 + sin(Time.get_ticks_msec() * 0.005) * 0.25
 
 
 func _piece(k: int) -> Node3D:
 	var root := Node3D.new()
-	var spot: Vector3 = [Vector3(-0.3, 0.2, -0.1), Vector3(0.32, 0.2, 0.05), Vector3(0.0, 0.2, 0.75), Vector3(0.02, 0.52, 0.1)][k]
+	var spot: Vector3 = [Vector3(0.0, 0.2, -0.32), Vector3(0.05, 0.2, 0.16), Vector3(-0.04, 0.19, 0.64), Vector3(0.02, 0.5, -0.06)][k]
 	root.position = spot
-	root.rotation.y = [0.12, -0.2, 1.45, 0.5][k]
+	root.rotation.y = [0.06, -0.12, 0.1, 0.35][k]
 	match style:
 		&"cores":
 			_add(root, _tube(0.17, 0.62), _solid(Color("1c2433"), 0.35), Vector3.ZERO, Vector3(PI * 0.5, 0, 0))
@@ -66,22 +77,22 @@ func _piece(k: int) -> Node3D:
 			_add(root, _box(Vector3(0.95, 0.34, 0.62)), _solid(Color("2a2f3d"), 0.4, 0.6), Vector3(0.28, -0.02, 0.2), Vector3.ZERO)
 			_add(root, _box(Vector3(0.97, 0.05, 0.64)), _light(Color("bfe6ff"), 3.0), Vector3(0.28, 0.02, 0.2), Vector3.ZERO)
 		&"keystone":
-			root.position = Vector3(0, 0.75, 0.1); root.rotation = Vector3.ZERO
-			var m := _light(Color("8ff3ff"), 2.6)
-			m.rim_enabled = true
+			root.position = Vector3(0, 0.68, 0.1); root.rotation = Vector3.ZERO
+			var m := _light(Color("1fb4e8"), 0.38)
+			m.albedo_color = Color("2f8fb8"); m.metallic = 0.35; m.roughness = 0.12; m.rim_enabled = true; m.rim = 0.7
 			_add(root, _crystal(0.52, 1.25), m, Vector3.ZERO, Vector3(0.12, 0, 0.1))
-			_add(root, _crystal(0.22, 0.7), _light(Color("ff9ee6"), 2.2), Vector3(0.42, -0.22, 0.1), Vector3(0.3, 0, -0.5))
+			_add(root, _crystal(0.22, 0.7), _light(Color("ff4fc8"), 0.5), Vector3(0.42, -0.22, 0.1), Vector3(0.3, 0, -0.5))
 			_glow = OmniLight3D.new()
-			_glow.light_color = Color("8ff3ff"); _glow.omni_range = 16.0
+			_glow.light_color = Color("8ff3ff"); _glow.omni_range = 14.0; _glow.position.y = -0.2
 			root.add_child(_glow)
 		_:
 			var canvas := Color("d9d2c3") if style == &"mail" else [Color("5b3a63"), Color("3b4a66"), Color("6b4630"), Color("3f5a49")][k] as Color
 			var c := CapsuleMesh.new()
-			c.radius = 0.24; c.height = 1.02; c.radial_segments = 12; c.rings = 4
+			c.radius = 0.21; c.height = 0.92; c.radial_segments = 12; c.rings = 4
 			_add(root, c, _solid(canvas, 0.85), Vector3.ZERO, Vector3(0, 0, PI * 0.5))
 			for x: float in [-0.22, 0.22]:
-				_add(root, _tube(0.25, 0.06), _solid(Color("17131c"), 0.6), Vector3(x, 0, 0), Vector3(0, 0, PI * 0.5))
-			_add(root, _box(Vector3(0.2, 0.07, 0.02)), _light(UiKit.GOLD, 2.5), Vector3(0, 0.06, 0.24), Vector3.ZERO)
+				_add(root, _tube(0.22, 0.05), _solid(Color("17131c"), 0.6), Vector3(x, 0, 0), Vector3(0, 0, PI * 0.5))
+			_add(root, _box(Vector3(0.2, 0.07, 0.02)), _light(UiKit.GOLD, 2.5), Vector3(0, 0.05, 0.21), Vector3.ZERO)
 	return root
 
 

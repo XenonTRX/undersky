@@ -33,6 +33,8 @@ var _refresh_t := 0.0
 var _seed := 0
 var _aim_key := ""
 var _beat := 0
+var _talk: Array = []              ## [step, lines] waiting for the radio
+var _talk_step := 0
 
 
 func _ready() -> void:
@@ -90,6 +92,7 @@ func abandon() -> void:
 func reset() -> void:
 	_drop_run()
 	_board = {}
+	_talk = []; _talk_step = 0
 	_accum = 0.0; _refresh_t = 0.0
 	_show({})
 
@@ -154,6 +157,7 @@ func _share_board() -> void:
 func _physics_process(delta: float) -> void:
 	if Game.world == null or Game.player == null:
 		return
+	_pump_radio()
 	if not active.is_empty():
 		_local(delta)
 	if not Net.is_host():
@@ -225,7 +229,7 @@ func finish(ok: bool, reason: String = "") -> void:
 	_rpc_end.rpc(ok, pub, pay, reason, _story, gift if ok and not pub.replay else [])
 	var words: Array = def.get("ending" if ok else "failed", [])
 	if not words.is_empty():
-		Radio.script(words, 2)
+		talk(words, 9999)
 
 
 func _drop_run() -> void:
@@ -254,6 +258,29 @@ func _sender() -> int:
 func _on_destroyed(id: int, _killer: int) -> void:
 	if run:
 		run.on_destroyed(Entities.get_entity(id))
+
+
+## An exchange that belongs to a step. Exchanges play whole and in order; one whose moment has passed is dropped, so a
+## crew that drives faster than Juno talks never hears about the bag they delivered two streets ago.
+func talk(lines: Array, step: int) -> void: _rpc_talk.rpc(lines, step)
+
+
+@rpc("authority", "reliable", "call_local")
+func _rpc_talk(lines: Array, step: int) -> void:
+	_talk.append([step, lines])
+	_talk_step = step
+
+
+func _pump_radio() -> void:
+	if _talk.is_empty() or int(Radio.current.get("prio", 0)) >= 2: return
+	var barks: Array = Radio._queue
+	if barks.any(func(l: Dictionary) -> bool: return l.prio >= 2): return
+	var next: Array = _talk.pop_front()
+	if _talk_step != 9999 and _talk_step - int(next[0]) >= 2: return
+	Radio._queue = []
+	for l: Array in next[1]:
+		Radio.say(StringName(l[0]), String(l[1]), StringName(l[2]) if l.size() > 2 else &"neutral", 2)
+	Radio._queue.append_array(barks) # chatter waits its turn
 
 
 func sound(id: StringName, pos: Vector3) -> void: _rpc_sound.rpc(id, pos)
@@ -305,6 +332,8 @@ func _rpc_pulse(progress: float, time_left: float) -> void:
 @rpc("authority", "reliable", "call_local")
 func _rpc_end(ok: bool, mission: Dictionary, pay: int, reason: String, story: int, gift: Array) -> void:
 	if not ok:
+		_talk.clear()
+		Radio._queue = Radio._queue.filter(func(l: Dictionary) -> bool: return l.prio < 2)
 		Sfx.play(&"mission_fail")
 		Events.mission_failed.emit(mission, reason)
 		return

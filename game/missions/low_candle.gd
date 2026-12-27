@@ -41,24 +41,49 @@ func _ready() -> void:
 		rock.scale = Vector3(420.0 / s.x, 300.0 / s.y, 360.0 / s.z)
 		rock.position.y = -rock.mesh.get_aabb().end.y * rock.scale.y
 	add_child(rock)
-	# A town of lit windows, small enough to count.
+	# A town small enough to count, stepping up to the lamp: dark gables, and a window or two lit in each.
 	var g := RandomNumberGenerator.new(); g.seed = 7
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var box := BoxMesh.new(); box.size = Vector3.ONE
-	var lit := StandardMaterial3D.new()
-	lit.albedo_color = Color("20141c"); lit.emission_enabled = true; lit.emission = Color("ffb45e"); lit.emission_energy_multiplier = 1.4
-	box.material = lit
-	mm.mesh = box; mm.instance_count = HOUSES
+	var wall := _paint(Color("4a3550"), 0.0)
+	var walls := BoxMesh.new(); walls.material = wall
+	var roof := PrismMesh.new(); roof.material = _paint(Color("7a3b4a"), 0.0)
+	var pane := BoxMesh.new(); pane.material = _paint(Color("ffb45e"), 2.2)
+	var at := [[], [], []]
 	for i in HOUSES:
-		var a := g.randf() * TAU; var r := sqrt(g.randf()) * 120.0
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, g.randf() * TAU).scaled(Vector3(g.randf_range(5, 10), g.randf_range(6, 16), g.randf_range(5, 10))), Vector3(cos(a) * r, -2.0, sin(a) * r)))
-	var town := MultiMeshInstance3D.new()
-	town.multimesh = mm
-	add_child(town)
+		var ring := sqrt((i + 0.5) / HOUSES)
+		var a := i * 2.39996 + g.randf_range(-0.2, 0.2) # sunflower spacing, so no two share a wall
+		var size := Vector3(g.randf_range(9, 13), g.randf_range(8, 13), g.randf_range(9, 14))
+		var t := Transform3D(Basis(Vector3.UP, a + PI * 0.5), Vector3(cos(a) * ring * 125.0, (1.0 - ring) * 34.0, sin(a) * ring * 110.0))
+		at[0].append(t * Transform3D(Basis.from_scale(size + Vector3.UP * 36.0), Vector3(0, size.y * 0.5 - 18.0, 0)))
+		at[1].append(t * Transform3D(Basis.from_scale(Vector3(size.x * 1.15, size.y * 0.6, size.z * 1.1)), Vector3(0, size.y * 1.3, 0)))
+		for side: float in [-1.0, 1.0]:
+			for k in g.randi_range(1, 2):
+				at[2].append(t * Transform3D(Basis.from_scale(Vector3(1.8, 2.6, size.z + 0.5)), Vector3(side * size.x * 0.25, size.y * (0.35 + 0.35 * k) - 1.5, 0)))
+	_many(walls, at[0]); _many(roof, at[1]); _many(pane, at[2])
+	# Cooper's Steps: a post on the top of the hill with a light on it.
+	var post := CylinderMesh.new(); post.top_radius = 2.2; post.bottom_radius = 4.0; post.height = 60.0; post.material = wall
+	_many(post, [Transform3D(Basis(), Vector3(0, 52, 0))])
+	var flame := SphereMesh.new(); flame.radius = 5.0; flame.height = 13.0; flame.material = _paint(Color("ffd89a"), 4.0)
+	_many(flame, [Transform3D(Basis(), Vector3(0, 88, 0))])
 	_lamp = MissionScene.beam(Color("ffcf8a"), 520.0, 5.0) # the lamp on Cooper's Steps
 	add_child(_lamp)
-	_lamp.position.y = 10.0
+	_lamp.position.y = 90.0
+
+
+static func _paint(c: Color, glow: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c; m.roughness = 0.9
+	if glow > 0.0: m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+	return m
+
+
+func _many(mesh: Mesh, at: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh; mm.instance_count = at.size()
+	for i in at.size(): mm.set_instance_transform(i, at[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	add_child(mi)
 
 
 func _process(delta: float) -> void:
