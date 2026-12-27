@@ -67,7 +67,9 @@ def finish(car, s, inner=.42, pipes=((.52, .25),), wells=12, mirrors=None):
     car.floor(inner=inner)
     y = car.tail_y
     for x, z in pipes:
-        car.add("Body", exhaust((x, y - .005, z), .032, .16, seg=8))
+        r = .042
+        for sx in (-1, 1):      # whole: the decimator makes a mess of something this small
+            car.add("Body", lathe([(r * .9, -.20), (r, 0), (r * .8, 0), (r * .8, -.10, "Trim"), (0, -.10, "Trim")], (sx * x, y - .012, z), (0, -1, 0), 9, "Metal", 40), whole=True)
         car.mark("exhaust_1", (x, y - .01, z))
         car.mark("exhaust_0", (-x, y - .01, z))
     if mirrors:
@@ -78,6 +80,7 @@ def finish(car, s, inner=.42, pipes=((.52, .25),), wells=12, mirrors=None):
 
 
 def lamps(s, poly, proj, sel, bars, mat, depth=.025, tagname="lamp"):
+    tagname += mat[5]           # front and rear must not find each other's panels
     s.imprint(poly, proj, sel, tagname)
     carve(s, tagname, depth, None, 0, "Trim", "Trim", new=tagname + "f")
     for b in bars:
@@ -145,8 +148,8 @@ def taxi():
             y = .90 - q * .14 - r * .07
             z = .60 + r * .062
             s.imprint([(y, z), (y - .07, z), (y - .07, z + .062), (y, z + .062)], SIDE, side, None, "Paint2")
-    lamps(s, [(-1.56, .62), (-1.06, .62), (-1.05, .765), (-1.56, .765)], NOSE, lambda f: body(f) and s.centre(f).y > 1.6, [[(-1.10, .64), (-1.07, .64), (-1.07, .745), (-1.10, .745)]], "LightFront")
-    p = car.ray.front(.60, .692)
+    lamps(s, [(-1.76, .62), (-1.06, .62), (-1.05, .765), (-1.76, .765)], NOSE, lambda f: body(f) and s.centre(f).y > 1.6, [[(-1.10, .64), (-1.07, .64), (-1.07, .745), (-1.10, .745)]], "LightFront")
+    p = car.ray.front(.575, .692)
     car.add("Body", ring_lamp(p + Vector((0, .0, 0)), .066, seg=12))
     lamps(s, [(-1.46, .56), (-1.06, .56), (-1.05, .85), (-1.45, .85)], TAIL, lambda f: body(f) and s.centre(f).y < -1.7, [[(-1.42, .60), (-1.09, .60), (-1.09, .69), (-1.42, .69)], [(-1.42, .75), (-1.09, .75), (-1.09, .82), (-1.42, .82)]], "LightRear")
     g = [(-1, .62), (.44, .62), (.44, .765), (-1, .765)]
@@ -184,10 +187,10 @@ def cruiser():
     car.flare(0, .018, .16)
     car.flare(1, .024, .18)
     car.freeze()
-    car.cut_arches()
     s, body, side, nose, tail = tag(car)
-    # Pale doors with a slashed leading edge; roof to match.
     s.imprint([(.86, .10), (.62, .905), (-1.12, .938), (-.98, .10)], SIDE, side, None, "Paint2")
+    car.cut_arches()
+    # Pale doors with a slashed leading edge; roof to match.
     cab = lambda f: body(f) and s.centre(f).z > .86
     car.glaze([([(5.12, 6.2), (6.9, 6.2), (6.9, 8.6), (5.12, 8.6)], cab), ([(9.15, 6.2), (10.84, 6.2), (10.84, 8.6), (9.15, 8.6)], cab),
                ([(5.6, 5.14), (8.0, 5.14), (8.02, 5.85), (6.95, 5.87)], cab), ([(8.18, 5.14), (9.85, 5.16), (9.3, 5.80), (8.18, 5.85)], cab)])
@@ -250,12 +253,12 @@ def bastion():
               fcrease=[(e, r, 1.0) for e in "NT" for r in allr[1:6]], round_nose=6, round_tail=8)
     car = begin("bastion", sp, ax, (.87, .87), diet=(.002, 6), arch=.50, wheel=1.24, facet=True)
     car.freeze()
-    car.cut_arches()
     s, body, side, nose, tail = tag(car)
+    s.imprint([(.92, .30), (.76, 1.23), (-.90, 1.25), (-.90, .30)], SIDE, side, None, "Paint2")
+    car.cut_arches()
     cab = lambda f: body(f) and s.centre(f).z > 1.22
     car.glaze([([(5.30, 6.16), (6.75, 6.16), (6.75, 7.85), (5.30, 7.85)], cab), ([(10.2, 6.25), (11.0, 6.25), (11.0, 7.7), (10.2, 7.7)], cab),
                ([(5.95, 5.24), (7.90, 5.24), (7.90, 5.80), (6.80, 5.80)], cab), ([(8.12, 5.30), (8.90, 5.30), (8.90, 5.76), (8.12, 5.76)], cab), ([(9.12, 5.30), (9.85, 5.30), (9.78, 5.76), (9.12, 5.76)], cab)])
-    s.imprint([(.92, .30), (.76, 1.23), (-.98, 1.25), (-.98, .30)], SIDE, side, None, "Paint2")
     car.groove([(.80, .47), (.80, 1.20), (-.10, 1.215), (-.10, .47)], SIDE, side, .012)
     car.line([(-.10, .47), (-.82, .47), (-.82, 1.225), (-.10, 1.215)], SIDE, side, .012)
     # Bolted plate over the doors.
@@ -275,8 +278,8 @@ def bastion():
     lamps(s, [(.60, .80), (.86, .80), (.86, .96), (.60, .96)], FACE, nose, [[(.62, .905), (.84, .905), (.84, .945), (.62, .945)], [(.62, .82), (.84, .82), (.84, .86), (.62, .86)]], "LightFront", .03)
     y = car.nose_y
     ram = [(y - .10, .40), (y + .10, .44), (y + .24, .62), (y + .10, .80), (y - .06, .74)]
-    car.add("Body", prism(ram, lambda u, v, w: (-.92 + w, u, v), 1.84, .02, "Metal", True, True), whole=True)
-    car.add("Body", [box((x, y + .13, .62), (.05, .26, .46), .012, "Trim") for x in (.35, .78)], tube([(.80, y + .02, .70), (.72, y + .06, 1.02), (0, y + .06, 1.05)], .032, 6, "Trim"))
+    car.add("Body", prism(ram, lambda u, v, w: (-.86 + w, u, v), 1.72, .02, "Metal", True, True), whole=True)
+    car.add("Body", [prism(grown(ram, .025), lambda u, v, w: (x + w, u, v), .06, .006, "Trim", True, True) for x in (.30, .74)], tube([(.80, y + .02, .70), (.72, y + .06, 1.02), (0, y + .06, 1.05)], .032, 6, "Trim"))
     # Tail: blocks of light, barred doors, spare wheel.
     lamps(s, [(.74, .74), (.93, .74), (.93, 1.05), (.74, 1.05)], FACE, tail, [[(.76, .76), (.91, .76), (.91, .87), (.76, .87)], [(.76, .92), (.91, .92), (.91, 1.03), (.76, 1.03)]], "LightRear", .02)
     yt = car.tail_y
@@ -317,14 +320,14 @@ def van():
               fcrease=[("N", "belt", .6), ("T", "belt", .3), ("N", "sill", .4)], round_nose=3, round_tail=5)
     car = begin("van", sp, ax, (.81, .81), arch=.385)
     car.freeze()
-    car.cut_arches()
     s, body, side, nose, tail = tag(car)
+    s.imprint([(1.06, .77), (-2.6, .77), (-2.6, .965), (.95, .965)], SIDE, side, None, "Paint2")
+    s.imprint([(.80, .99), (-2.6, .99), (-2.6, 1.015), (.78, 1.015)], SIDE, side, None, "Paint2")
+    car.cut_arches()
     cab = lambda f: body(f) and s.centre(f).z > 1.05
     car.glaze([([(5.12, 6.16), (6.9, 6.16), (6.9, 8.6), (5.12, 8.6)], cab), ([(5.65, 5.16), (7.72, 5.16), (7.72, 5.78), (6.9, 5.84)], cab), ([(10.95, 6.2), (12.35, 6.2), (12.35, 7.86), (10.95, 7.86)], cab)])
-    s.imprint([(1.2, .60), (-2.6, .60), (-2.6, .86), (.95, .86)], SIDE, side, None, "Paint2")
-    s.imprint([(.80, .90), (-2.6, .90), (-2.6, .93), (.78, .93)], SIDE, side, None, "Paint2")
     car.groove([(1.12, .33), (1.15, .80), (1.06, 1.12), (.20, 1.165), (.20, .33)], SIDE, side, .009)
-    car.groove([(.12, .33), (.12, 1.80), (-1.02, 1.82), (-1.02, .33)], SIDE, side, .009)
+    car.groove([(.05, .33), (.05, 1.74), (-1.02, 1.74), (-1.02, .33)], SIDE, side, .009)
     s.imprint([(-1.02, 1.04), (-2.05, 1.045), (-2.05, 1.07), (-1.02, 1.065)], SIDE, side, None, "Trim")
     car.line([(0, 2.1), (0, .42)], FACE, tail, .010)
     car.groove([(-1, .42), (.76, .42), (.72, 1.86), (-1, 1.86)], FACE, tail, .009)
@@ -341,15 +344,19 @@ def van():
     s.imprint(g, FACE, nose, "slot")
     carve(s, "slot", .035, (0, -1, 0), 0)
     car.add("Body", slats(car.ray, g, [.755], .008, .02, .025, "Metal", n=3))
-    s.cut(lambda p, q: p.z - (.56 if abs(p.y) > 1.9 else .36), body)
-    s.paint("Trim", lambda f: body(f) and s.centre(f).z < (.56 if abs(s.centre(f).y) > 1.98 else .36))
+    low = lambda f: s.centre(f).y > 2.0 or s.centre(f).y < -1.9
+    for y in (2.0, -1.9):
+        s.cut(lambda p, q: p.y - y, lambda f: body(f) and s.centre(f).z < .7)
+    s.cut(lambda p, q: p.z - .56, lambda f: body(f) and low(f))
+    s.cut(lambda p, q: p.z - .36, lambda f: body(f) and not low(f))
+    s.paint("Trim", lambda f: body(f) and s.centre(f).z < (.56 if low(f) else .36))
     car.add("Body", plate(car.ray.back(.05, .50).y - .002, .50), plate(car.ray.front(.05, .50).y + .002, .50, False), whole=True)
     # Roof bars with a ladder, because there is always a ladder.
     zr = 2.02
     car.add("Body", [box((0, y, zr + .05), (1.36, .05, .035), .008, "Trim") for y in (-.2, -1.0, -1.8)], [box((sx * .62, y, zr + .02), (.05, .06, .07), 0, "Trim") for sx in (-1, 1) for y in (-.2, -1.0, -1.8)],
             [box((x, -1.0, zr + .09), (.035, 2.1, .05), 0, "Metal") for x in (.12, .48)], [box((.30, -.15 - .28 * q, zr + .09), (.36, .03, .03), 0, "Metal") for q in range(7)], whole=True)
     cabin_cheap(car, 1.02, -.10, -.12, .40, None, ((.32, .42),))
-    car.add("Body", box((0, -.14, 1.18), (1.72, .02, 1.50), 0, "Trim"), whole=True)
+    car.add("Body", prism([(-.84, .43), (.84, .43), (.84, 1.12), (.69, 1.86), (-.69, 1.86), (-.84, 1.12)], lambda u, v, w: (u, -.14 + w, v), .02, 0, "Trim", True, True), whole=True)
     finish(car, s, .46, ((.60, .26),), mirrors=((.92, 1.02, 1.22), (1.06, 1.0, 1.30)))
     car.mark2("light_f", (.62, 2.28, .80))
     car.mark2("light_r", (.86, -2.38, .92))
@@ -374,13 +381,13 @@ def armored():
               fcrease=[(e, r, 1.0) for e in "NT" for r in allr[1:6]], round_nose=6, round_tail=8)
     car = begin("armored", sp, (ax[0], ax[0]), (.90, .93), diet=(.002, 6), arch=.56, wheel=W, facet=True)
     car.freeze()
-    car.cut_arches()
     s, body, side, nose, tail = tag(car)
+    s.imprint([(3.4, 1.06), (.5, 1.06), (.5, 1.17), (3.4, 1.17)], SIDE, side, None, "Paint2")
+    car.cut_arches()
     s.remove(lambda f: s.normal(f).y < -.9)
     cab = lambda f: body(f) and s.centre(f).z > 1.45
     car.glaze([([(5.22, 6.14), (6.80, 6.14), (6.80, 7.88), (5.22, 7.88)], cab), ([(5.98, 5.24), (8.6, 5.24), (8.6, 5.80), (6.85, 5.80)], cab)])
     car.groove([(1.70, .62), (1.70, 1.42), (1.12, 1.43), (1.12, .62)], SIDE, side, .012)
-    s.imprint([(3.4, .98), (.5, .98), (.5, 1.10), (3.4, 1.10)], SIDE, side, None, "Paint2")
     car.add("Body", box(car.ray.side(1.22, 1.20) + Vector((.015, 0, 0)), (.04, .14, .04), 0, "Trim"))
     g = [(-1, .84), (.56, .84), (.56, 1.12), (-1, 1.12)]
     s.imprint(g, FACE, nose, "slot")
@@ -433,7 +440,7 @@ def armored():
     # Doors: separate nodes hinged at the outer edge so a mission can swing or drop them.
     for sx, node in ((-1, "cargo_door_l"), (1, "cargo_door_r")):
         d = Mesh()
-        cx, w_, zc_, h_ = sx * .535, 1.06, (z0 + z1) / 2, z1 - z0 - .13
+        cx, w_, zc_, h_ = sx * .564, 1.12, (z0 + z1) / 2, z1 - z0 - .13
         d.add(box((cx, yb - .035, zc_), (w_, .07, h_), .018, "Paint"))
         d.add(box((cx, yb - .078, zc_ + .40), (w_ - .22, .03, .46), .012, "Paint"))
         d.add(box((cx, yb - .078, zc_ - .32), (w_ - .22, .03, .62), .012, "Paint"))
@@ -473,7 +480,7 @@ ALL = {"cruiser": cruiser, "bastion": bastion, "sedan": sedan, "taxi": taxi, "va
 
 if __name__ == "__main__":
     want = [a for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a in ALL] or list(ALL)
-    review.VIEWS.update({"big_rear": ((0, 0, .9), 9.5, 35, 12, 55), "big_front": ((0, 0, .9), 9.5, 142, 9, 55)})
+    review.VIEWS.update({"big_rear": ((0, 0, .9), 9.5, 35, 12, 55), "arch": ((1, -1.4, .55), 3.2, 65, 10, 45), "arch_f": ((1, 1.6, .55), 3.2, 100, 10, 45), "big_front": ((0, 0, .9), 9.5, 142, 9, 55)})
     for name in want:
         build_scene()
         car = ALL[name]()
@@ -486,5 +493,8 @@ if __name__ == "__main__":
         out = os.environ.get("REVIEW")
         if out and os.environ.get("SHEET") != "none":
             rims.add_wheels(car, 4 if name != "armored" else 0)
+            if os.environ.get("VIEW"):
+                review.contact(os.path.join(out, name + "_view.png"), os.environ["VIEW"].split(","), "studio", 2, (620, 400))
+                continue
             big = name in ("van", "armored", "bastion")
             review.contact(os.path.join(out, name + "_small.png"), ["big_rear", "big_front"] if big else ["rear34", "front34"], "studio", 2, (620, 400))

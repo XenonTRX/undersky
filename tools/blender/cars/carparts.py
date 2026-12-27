@@ -89,6 +89,11 @@ class Car:
         s = self.skin
         for cy in self.axles:
             near = lambda f: s.centre(f).x > self.arch_x and abs(s.centre(f).y - cy) < self.arch + 0.3 and s.centre(f).z < self.hub_z + self.arch + 0.2
+            if self.cheap:      # long bodies have cells wide enough for the arch to slip between two vertices
+                for k in range(-3, 4):
+                    s.cut(lambda p, q: p.y - cy - k * self.arch * 0.31, near)
+                for k in (0.45, 0.8, 0.95):
+                    s.cut(lambda p, q: p.z - self.hub_z - k * self.arch, near)
             s.cut(lambda p, q: self.reach(p.y - cy, p.z - self.hub_z) - self.arch, near)
             s.remove(lambda f: near(f) and self.reach(s.centre(f).y - cy, s.centre(f).z - self.hub_z) < self.arch)
 
@@ -193,6 +198,8 @@ class Car:
                 h = self.ray.side(y + math.cos(a) * 0.02, max(z + math.sin(a) * 0.02, self.sp.fz["under"](y) + 0.03))
                 x = (h.x if h else 0.8) - 0.045
                 n = Vector((0, -math.cos(a), -math.sin(a)))
+                if self.cheap:
+                    z = max(z, self.sp.fz["under"](y) + 0.01)
                 zi = z
                 for xx in (inner, (inner + x) / 2, x - 0.03):       # stay under a bonnet that is lower than the arch
                     top = self.ray.down(xx, y)
