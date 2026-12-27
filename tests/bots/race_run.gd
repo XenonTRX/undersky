@@ -16,6 +16,7 @@ var log_t := 0.0
 var waiting := 0.0
 var last_run := {}
 var gone: Array = []
+var purse := 0
 
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func _physics_process(dt: float) -> void:
 			var there: Transform3D = r.start
 			Game.player.car.place(there.translated_local(Vector3(0, 0.3, 12)))
 			Heat.clear()
+			purse = Profile.credits()
 			if Races.start(r.id): todo.pop_front(); waiting = 0.0
 			elif waiting > 5.0: bad.append("%s would not start" % r.id); todo.pop_front(); waiting = 0.0
 		"countdown":
@@ -127,6 +129,11 @@ func _on_finished(r: Dictionary) -> void:
 		if e.driver.resets > 1: bad.append("%s: %s reset %d times" % [r.id, e.name, e.driver.resets])
 		if e.time < 0.0 and (Dev.has("last") or e.run < h.course.total * 0.7): bad.append("%s: %s only got to %d%%" % [r.id, e.name, int(100.0 * e.run / h.course.total)])
 	if (r.quit or r.time <= 0.0) and not Dev.has("last"): bad.append("%s: the player's stand-in did not finish (%s)" % [r.id, r.get("reason", "")])
+	# paid out what was promised, minus the buy-in
+	var due: int = purse - int(spec.buy_in) + int(r.prize) + int(r.bonus)
+	if Profile.credits() != due: bad.append("%s: has %d credits, should have %d" % [r.id, Profile.credits(), due])
+	if r.won and (int(r.prize) <= 0 or not r.first_win or int(r.bonus) <= 0): bad.append("%s: won but no prize" % r.id)
+	line += "\n[race]        paid %d + %d for a buy-in of %d" % [r.prize, r.bonus, spec.buy_in]
 	print("[race] ", line)
 	results.append(r)
 
