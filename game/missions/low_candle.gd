@@ -35,7 +35,12 @@ func _ready() -> void:
 	position = HOME + Vector3.DOWN * (DEPTH - _shown)
 	var rock := MeshInstance3D.new()
 	rock.mesh = SkyMeshes.find("islets", "rock_0")
-	rock.material_override = SkyMeshes.rock_material()
+	var mat := SkyMeshes.rock_material()
+	mat.set_shader_parameter(&"glow_a", Color("ffb04a")); mat.set_shader_parameter(&"glow_b", Color("ff7a5c")) # its own light, not the lanes' teal
+	mat.set_shader_parameter(&"top_col", Color("7d6a4e")); mat.set_shader_parameter(&"rock_col", Color("5a4358"))
+	mat.set_shader_parameter(&"glow_power", 3.2)
+	mat.set_shader_parameter(&"instanced", 0.0) # left on, a single mesh gets no glow at all
+	rock.material_override = mat
 	if rock.mesh:
 		var s := rock.mesh.get_aabb().size
 		rock.scale = Vector3(420.0 / s.x, 300.0 / s.y, 360.0 / s.z)
@@ -43,27 +48,30 @@ func _ready() -> void:
 	add_child(rock)
 	# A town small enough to count, stepping up to the lamp: dark gables, and a window or two lit in each.
 	var g := RandomNumberGenerator.new(); g.seed = 7
-	var wall := _paint(Color("4a3550"), 0.0)
+	var wall := _paint(Color("c9a98f"), 0.0)
 	var walls := BoxMesh.new(); walls.material = wall
-	var roof := PrismMesh.new(); roof.material = _paint(Color("7a3b4a"), 0.0)
-	var pane := BoxMesh.new(); pane.material = _paint(Color("ffb45e"), 2.2)
+	var roof := PrismMesh.new(); roof.material = _paint(Color("a8483c"), 0.0)
+	var pane := BoxMesh.new(); pane.material = _paint(Color("ffb45e"), 3.5)
 	var at := [[], [], []]
 	for i in HOUSES:
 		var ring := sqrt((i + 0.5) / HOUSES)
 		var a := i * 2.39996 + g.randf_range(-0.2, 0.2) # sunflower spacing, so no two share a wall
-		var size := Vector3(g.randf_range(9, 13), g.randf_range(8, 13), g.randf_range(9, 14))
-		var t := Transform3D(Basis(Vector3.UP, a + PI * 0.5), Vector3(cos(a) * ring * 125.0, (1.0 - ring) * 34.0, sin(a) * ring * 110.0))
+		var size := Vector3(g.randf_range(15, 20), g.randf_range(13, 21), g.randf_range(15, 21))
+		var t := Transform3D(Basis(Vector3.UP, a + PI * 0.5), Vector3(cos(a) * ring * 150.0, (1.0 - ring) * 44.0, sin(a) * ring * 130.0))
 		at[0].append(t * Transform3D(Basis.from_scale(size + Vector3.UP * 36.0), Vector3(0, size.y * 0.5 - 18.0, 0)))
 		at[1].append(t * Transform3D(Basis.from_scale(Vector3(size.x * 1.15, size.y * 0.6, size.z * 1.1)), Vector3(0, size.y * 1.3, 0)))
 		for side: float in [-1.0, 1.0]:
 			for k in g.randi_range(1, 2):
-				at[2].append(t * Transform3D(Basis.from_scale(Vector3(1.8, 2.6, size.z + 0.5)), Vector3(side * size.x * 0.25, size.y * (0.35 + 0.35 * k) - 1.5, 0)))
+				at[2].append(t * Transform3D(Basis.from_scale(Vector3(3.6, 4.4, size.z + 0.6)), Vector3(side * size.x * 0.25, size.y * (0.35 + 0.35 * k) - 1.5, 0)))
 	_many(walls, at[0]); _many(roof, at[1]); _many(pane, at[2])
 	# Cooper's Steps: a post on the top of the hill with a light on it.
 	var post := CylinderMesh.new(); post.top_radius = 2.2; post.bottom_radius = 4.0; post.height = 60.0; post.material = wall
 	_many(post, [Transform3D(Basis(), Vector3(0, 52, 0))])
 	var flame := SphereMesh.new(); flame.radius = 5.0; flame.height = 13.0; flame.material = _paint(Color("ffd89a"), 4.0)
 	_many(flame, [Transform3D(Basis(), Vector3(0, 88, 0))])
+	var flare := SkyMeshes.flare_node(Color("ffc27a"), 60.0, 1.6)
+	flare.position.y = 88.0
+	add_child(flare)
 	_lamp = MissionScene.beam(Color("ffcf8a"), 520.0, 5.0) # the lamp on Cooper's Steps
 	add_child(_lamp)
 	_lamp.position.y = 90.0

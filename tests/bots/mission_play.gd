@@ -24,6 +24,12 @@ var over := false
 func _ready() -> void:
 	fault = Dev.opt("fault")
 	before = Profile.credits()
+	Events.entity_destroyed.connect(func(id: int, killer: int) -> void: # who died, and of what, is the first thing one asks
+		var e := Entities.get_entity(id)
+		if e and int(e.get("owner_peer") if e.get("owner_peer") else 0) > 0: say("DOWN %s of peer %d, by %d, at %s" % [e.kind, e.owner_peer, killer, e.global_position.round()]))
+	Events.entity_damaged.connect(func(id: int, amount: float, source: int, _p: Vector3) -> void:
+		var e := Entities.get_entity(id)
+		if amount > 60.0 and e and int(e.get("owner_peer") if e.get("owner_peer") else 0) > 0: say("HIT %s of peer %d for %d by %d" % [e.kind, e.owner_peer, amount, source]))
 	Events.credits_changed.connect(func(_total: int, by: int) -> void: # fines are the police's business, not the job's
 		if by < 0: before += by)
 	Events.mission_completed.connect(_on_done)
@@ -79,7 +85,7 @@ func _physics_process(dt: float) -> void:
 		pressed -= 1
 		if pressed == 0: Input.action_release(&"interact")
 	var p := Game.player
-	if p == null or Missions.active.is_empty() or p.vehicle == null or not is_instance_valid(p.vehicle) or Net.roster.size() < int(Dev.opt("crew", "1")): return
+	if p == null or Missions.active.is_empty() or p.vehicle == null or not is_instance_valid(p.vehicle) or not _all_here(): return
 	var o := Missions.objective
 	var key := "%s %s/%s" % [o.get("text", ""), o.get("count", 0), o.get("total", 0)]
 	if key != log_key:
@@ -124,11 +130,11 @@ func _play(p: PlayerController, o: Dictionary, raw: Dictionary) -> void:
 		&"targets": _target(p, raw)
 		&"group":
 			if not fly(p): return
-			var e := Entities.get_entity(int(o.entity))
-			if e == null: return
 			if raw.kind == &"steal":
-				if p.ship.global_position.distance_to(e.global_position) > 60.0: hop(p.ship, e.global_position + Vector3(25, 0, 0))
-			else:
+				if o.pos is Vector3 and p.ship.global_position.distance_to(o.pos) > 60.0: hop(p.ship, (o.pos as Vector3) + Vector3(25, 0, 0))
+				return
+			var e := Entities.get_entity(int(o.entity))
+			if e:
 				if p.ship.global_position.distance_to(e.global_position) > 700.0: hop(p.ship, e.global_position + Vector3(300, 0, 0))
 				Entities.damage(e.entity_id, {amount = 9999.0, source = p.ship.entity_id, type = &"pulse"})
 				wait = 0.6
@@ -179,7 +185,8 @@ func _target(p: PlayerController, raw: Dictionary) -> void:
 		elif act: press(act.hold_time)
 	else:
 		if not drive(p, raw.island): return
-		var off: Vector3 = best.xform.basis * Vector3(0, 0, -3.0)
+		# Side by side: two cars dropped onto one spot blow each other up, which no two drivers would manage.
+		var off: Vector3 = best.xform.basis * Vector3(0.0 if Dev.opt("crew", "") == "" and Net.is_host() else (-2.6 if Net.is_host() else 2.6), 0, -3.0)
 		if p.car.global_position.distance_to(best.pos) > minf(9.0, best.radius - 1.0):
 			p.car.place(Transform3D(best.xform.basis, best.pos + off + Vector3.UP * 0.8)); wait = 0.5
 		elif best.prompt != "": press(best.hold)
@@ -236,3 +243,13 @@ func land(p: PlayerController, isl: StringName) -> void:
 func load_up(p: PlayerController) -> void:
 	if p.can_load_up(): press(0.0); return
 	p.car.place(p.last_pad.car_spawn()); wait = 0.5
+
+
+## On the roster is not in the world yet: a crewmate who is still loading would miss a job this short altogether.
+func _all_here() -> bool:
+	var want := int(Dev.opt("crew", "1"))
+	if want <= 1: return true
+	var owners := {}
+	for s: Ship in Entities.all_of(&"ship"):
+		if s.owner_peer > 0 and Net.roster.has(s.owner_peer): owners[s.owner_peer] = true
+	return owners.size() >= want

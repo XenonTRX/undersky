@@ -415,7 +415,7 @@ func _resolve() -> void:
 			if e: pos = e.global_position
 		&"group":
 			var e := _nearest_of(o.group, here)
-			if e: pos = e.global_position; entity = e.entity_id
+			if e: pos = e.global_position; entity = e.entity_id if e is Ship or e is Car else 0 # crates are not for aiming at
 		&"extract":
 			var mine: bool = view.carry.has(Net.my_id()) or view.carry.is_empty()
 			var isl: String = Db.ISLANDS[o.island].name

@@ -3,7 +3,8 @@ extends Node
 ## always has something on it. Whether they can be played is tests/bots/mission_all.sh.
 
 const KINDS := ["launch", "fly", "drive", "land", "hold", "drill", "truck", "convoy", "crates", "kill", "race", "relic", "escape", "extract", "wait"]
-const PLACES := ["vault", "terminal", "stash", "garage", "race_start", "depot"]
+const PLACES := ["vault", "terminal", "stash", "garage", "race_start", "truck_depot"]
+const LEAST := {"terminal": 5, "stash": 8}   ## how many every island has at least; places wrap around
 const MOODS := ["neutral", "happy", "angry", "worried"]
 
 
@@ -29,6 +30,11 @@ func _faults(d: Dictionary) -> Array:
 		for f: String in ["say", "done", "retry", "alarm_say", "half", "spotted"]: _lines(s.get(f, []), here, bad)
 		for b: Array in s.get("beats", []): _lines(b[1], here, bad)
 		for b: Array in s.get("on", {}).values(): _lines(b, here, bad)
+		if s.has("at") and s.at is Array:
+			var seen := {}
+			for p: Dictionary in s.at:
+				if p.has("place") and not p.has("offset"): seen["%s %s %d" % [p.island, p.place, int(p.i) % int(LEAST.get(p.place, 99))]] = true
+			if not seen.is_empty() and seen.size() < s.at.size(): bad.append("%s: two of its targets are one place" % here)
 		if s.has("close"): _lines(s.close[1], here, bad)
 		if s.has("at"):
 			for p: Variant in (s.at if s.at is Array else [s.at]): _place(p, here, bad)
@@ -77,7 +83,7 @@ func test_contracts_are_sound() -> Array:
 				var d := Contracts.make(isl, s * 977 + 5, rank)
 				bad.append_array(_faults(d))
 				if d.tier < 1 or d.tier > 5: bad.append("%s tier %d" % [d.id, d.tier])
-			kinds[Contracts.kind_of(isl, s * 977 + 5)] = true
+		for s in 500: kinds[Contracts.kind_of(isl, s)] = true # the rarest is one in twenty or so
 		if kinds.size() < Contracts.WEIGHTS[isl].size(): bad.append("%s only ever offers %s" % [isl, kinds.keys()])
 	return bad.slice(0, 12)
 

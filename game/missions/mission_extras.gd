@@ -212,7 +212,7 @@ static func find_race(isl: StringName, rival: StringName) -> Dictionary:
 	return best
 
 
-func race_line(step: Dictionary) -> Transform3D:
+static func race_line(step: Dictionary) -> Transform3D:
 	var r := find_race(step.island, step.get("rival", &""))
 	return r.start if r.get("start") is Transform3D else Game.world.island(step.island).place(&"race_start", int(step.get("i", 0)))
 

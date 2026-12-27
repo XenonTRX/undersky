@@ -155,7 +155,7 @@ func _enter(again: bool) -> void:
 		"kill":
 			_next_wave()
 		"race":
-			x.start_race(step, _nearest_driver(x.race_line(step)))
+			x.start_race(step, _nearest_driver(MissionExtras.race_line(step)))
 
 
 func _next_wave() -> void:
@@ -605,7 +605,7 @@ func spot(at: Variant) -> Transform3D:
 	var d: Dictionary = at
 	var out := Transform3D.IDENTITY
 	if d.has("race"):
-		out = x.race_line({island = d.island, rival = d.race, i = d.get("i", 0)})
+		out = MissionExtras.race_line({island = d.island, rival = d.race, i = d.get("i", 0)})
 	elif d.has("place"):
 		out = Game.world.island(d.island).place(StringName(d.place), int(d.get("i", 0)))
 	elif d.has("deg"):

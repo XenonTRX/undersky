@@ -4,7 +4,7 @@ class_name Contracts
 
 ## What a job of each tier is worth before kind, distance and haggling. See tests/bots/mission_economy.gd.
 const TIER_PAY := [2600, 4200, 6400, 9200, 13000]
-const KIND_PAY := {&"vault": 1.0, &"truck": 1.05, &"cores": 1.1, &"courier": 0.8, &"raid": 1.1, &"hunt": 0.9, &"relic": 1.0}
+const KIND_PAY := {&"vault": 1.0, &"truck": 1.1, &"cores": 1.15, &"courier": 0.9, &"raid": 1.1, &"hunt": 0.9, &"relic": 0.72}
 const WEIGHTS := {
 	&"halcyon": [&"vault", &"courier", &"truck", &"raid", &"hunt", &"cores", &"relic"],
 	&"cinder": [&"truck", &"vault", &"courier", &"hunt", &"raid", &"relic"],

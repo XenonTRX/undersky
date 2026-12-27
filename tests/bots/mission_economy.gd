@@ -28,7 +28,7 @@ func _go() -> void:
 		var d := Story.job(i)
 		print("[eco] story %-18s %6d  %4.1f min" % [d.id, d.payout, seconds(d, &"halcyon") / 60.0])
 	var worst := 0
-	var purse := float(Profile.fresh().credits) if Profile.has_method(&"fresh") else 5000.0
+	var purse := 5000.0 # what a new profile starts with
 	var jobs := 0; var minutes := 0.0; var since := 0; var story := 0
 	var g := RandomNumberGenerator.new(); g.seed = 3
 	for item: Array in CART:
