@@ -26,6 +26,7 @@ func set_v(key: StringName, value: Variant) -> void:
 	_v[key] = value
 	_apply(key)
 	changed.emit(key)
+	if Dev.active: return # a test tries things out; the file is the player's
 	var cfg := ConfigFile.new()
 	for k: StringName in _v:
 		cfg.set_value("s", k, _v[k])

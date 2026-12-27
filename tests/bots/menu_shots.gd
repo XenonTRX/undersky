@@ -37,6 +37,10 @@ func _title(menu: MainMenu) -> void:
 		stack.push(s)
 		if s is JoinScreen: (s as JoinScreen).dial("no such host")
 		await _snap(pair[0])
+		if s is SettingsScreen or s is ControlsScreen: # every section, not only the first
+			for sec: Array in s.sections().slice(1):
+				s.open(sec[0])
+				await _snap("%s_%s" % [pair[0], sec[0]])
 		stack.back()
 		if stack.top() == s: stack.back()
 	if _want("ask"):
