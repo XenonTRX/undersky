@@ -20,7 +20,30 @@ func _ready() -> void:
 	check(second != null and second != first, "Tab did not move on")
 	if second: Entities.despawn(second.entity_id)
 	await wait(0.3)
-	check(Game.player.target == null, "a gone target stayed locked")
+	await wait(0.6)
+	var third := Game.player.target
+	check(third != null and third != second, "nothing took the place of a gone target")
+	# a bystander the job locked gives way to an enemy; one the pilot picked does not
+	var ferry: Ship = Entities.spawn(&"ship", {id = &"hulk", faction = Tuning.FACTION_CIVIL, xform = Transform3D(Basis.IDENTITY, Game.player.ship.global_position + Vector3(0, 60, -500))})
+	await wait(0.4)
+	hud.radar.by_hand = null
+	Game.player.set_target(ferry)
+	await wait(0.8)
+	check(Game.player.target != ferry and Game.player.target != null, "a bystander kept the lock in a fight")
+	hud.radar._pick(Game.player, ferry)
+	await wait(0.8)
+	check(Game.player.target == ferry, "what the pilot picked was swapped")
+	hud.radar._pick(Game.player, third)
+	await get_tree().physics_frame
+	var list := hud.radar.rows()
+	for i in list.size():
+		if list[i].node == third: continue
+		var k := InputEventKey.new(); k.physical_keycode = (KEY_1 + i) as Key; k.pressed = true
+		var want := list[i].node
+		Input.parse_input_event(k)
+		await wait(0.1)
+		check(Game.player.target == want, "key %d did not lock line %d" % [i + 1, i + 1])
+		break
 	Game.in_menu = true
 	await wait(0.1)
 	check(not hud.visible, "HUD shows over a menu")

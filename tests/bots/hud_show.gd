@@ -4,7 +4,7 @@ extends Node
 ##   RES=1600x900 tools/run.sh --mode=car      --bot=res://tests/bots/hud_show.gd --out=/tmp/hud/car
 ##   --only=fight,cruise     just these
 
-const FLIGHT := ["calm", "strain", "burning", "fight", "warned", "charge", "cruise", "jammed", "cloud", "low", "dead"]
+const FLIGHT := ["calm", "strain", "burning", "fight", "auto", "behind", "far", "crate", "warned", "charge", "cruise", "jammed", "cloud", "low", "dead"]
 const STREET := ["parked", "drive", "drift", "patrol", "chase", "hiding", "boxed", "race", "finish", "heist", "done", "blown", "crew", "busted", "wrecked"]
 var hud: Hud
 var s: Ship
@@ -117,6 +117,55 @@ func fight() -> void:
 	Entities.damage(a.entity_id, {amount = 9999.0, source = s.entity_id, pos = a.global_position, type = &"pulse"})
 	await wait(0.18)
 	await Dev.shot("fight_kill")
+
+
+## Nobody touches a key: the fight has to find its own target.
+func auto() -> void:
+	fly_from(Vector3(2600, 110, 2600), 0.6)
+	var a := foe(&"dart", Vector3(-60, 20, -420), Tuning.FACTION_PIRATE, 0.9)
+	foe(&"hulk", Vector3(260, 60, -900))
+	await wait(0.2)
+	a.input.throttle = 0.8
+	await wait(1.4)
+	if not is_instance_valid(Game.player.target): return Dev.finish(false, "no target was locked")
+	await Dev.shot("auto")
+
+
+## The locked ship is out of sight: which way to turn has to be plain.
+func behind() -> void:
+	fly_from(Vector3(2600, 110, 2600), 0.6)
+	var a := foe(&"dart", Vector3(700, 260, 500))
+	foe(&"dart", Vector3(-160, -20, -640))
+	await wait(0.2)
+	Game.player.set_target(a)
+	await wait(0.6)
+	await Dev.shot("behind")
+	fly_from(Vector3(2600, 110, 2600), 0.6)
+	a.global_position = s.global_position + Vector3(-80, -400, -200)
+	await wait(0.3)
+	await Dev.shot("behind_below")
+
+
+func far() -> void:
+	fly_from(Vector3(2600, 110, 2600), 0.6)
+	var a := foe(&"dart", Vector3(120, 60, -1300))
+	await wait(0.2)
+	Game.player.set_target(a)
+	await wait(0.4)
+	await Dev.shot("far")
+
+
+func crate() -> void:
+	fly_from(Vector3(2600, 110, 2600), 0.0)
+	Entities.spawn(&"pickup", {pos = s.global_position + Vector3(90, 40, -330), loot = 900})
+	await wait(0.5)
+	hud.radar.scan(Game.player)
+	var list := hud.radar.rows()
+	for i in list.size():
+		if list[i].side == HudRadar.Stance.LOOT: hud.radar.pick_row(Game.player, i)
+	await wait(0.4)
+	if not Game.player.target is Pickup: return Dev.finish(false, "the crate cannot be picked from the list")
+	await Dev.shot("crate")
 
 
 func warned() -> void:

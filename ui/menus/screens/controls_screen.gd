@@ -7,7 +7,7 @@ const NAMES := {
 	&"ship_rise": "Rise", &"ship_sink": "Sink", &"ship_roll_left": "Roll left", &"ship_roll_right": "Roll right",
 	&"ship_boost": "Afterburner", &"ship_cruise": "Cruise drive", &"ship_level": "Drift to your shard's altitude", &"ship_kill": "Engine kill",
 	&"ship_mouse_free": "Mouse steers / aims only", &"ship_fire": "Guns", &"ship_missile": "Missiles", &"ship_flare": "Flares",
-	&"target_nearest": "Target nearest", &"target_next": "Next target",
+	&"target_nearest": "Target under the cursor", &"target_next": "Next target", &"target_row": "From the list",
 	&"car_throttle": "Throttle", &"car_brake": "Brake, then reverse", &"car_left": "Steer left", &"car_right": "Steer right",
 	&"car_handbrake": "Handbrake", &"car_nitro": "Nitrous", &"car_gadget": "Gadget", &"car_reset": "Back on the road", &"car_look_back": "Look back", &"car_horn": "Horn",
 	&"interact": "Use, land, load up", &"camera": "Change camera", &"map": "Map", &"jobs": "Jobs", &"wingmen": "Orders to wingmates",

@@ -8,6 +8,7 @@ const HIT_TIME := 0.22
 const KILL_TIME := 0.7
 const HURT_TIME := 0.9
 const AIM_AT := 1200.0
+const AIM := Color("e6ff3d")      ## nothing else in the sky or on the HUD has this colour
 
 var _t := 0.0
 var _hit := 0.0
@@ -18,6 +19,7 @@ var _ring := 0.0                  ## 0..1 cruise ring presence
 var _warn := 0.0
 var _phase := 0.0
 var _beep: AudioStreamPlayer
+var _learning := 12               ## hits until the aiming mark stops saying what it is
 var _cursor_mark: CursorMark
 var _nose_mark: NoseMark
 
@@ -35,7 +37,9 @@ func _ready() -> void:
 		add_child(m)
 
 
-func hit() -> void: _hit = HIT_TIME
+func hit() -> void:
+	_hit = HIT_TIME
+	_learning = maxi(_learning - 1, 0)
 func kill() -> void: _kill = KILL_TIME
 
 
@@ -126,32 +130,43 @@ func _cursor(s: Ship, at: Vector2, on_target: bool) -> void:
 	_cursor_mark.show_state(on_target, s.cruise == Ship.Cruise.OFF and not s.stalled and not s.is_disabled(), not PilotInput.mouse_steer)
 
 
-## Where to shoot so it arrives. Fills in when the cursor is on it.
+## Where to shoot so it arrives. Bright and open while the shot would fall right, filled in when the cursor is on it,
+## faint when the target is still out of range.
 func _lead(s: Ship, at: Vector2) -> bool:
 	var t := hud.target()
-	if t == null or HudRadar.side_of(t.faction, s.faction) == HudRadar.Stance.FRIEND or s.weapons == null or s.weapons.guns.is_empty():
+	if t == null or t is Pickup or HudRadar.side_of(t.faction, s.faction) == HudRadar.Stance.FRIEND or s.weapons == null or s.weapons.guns.is_empty():
 		return false
 	var gun: Dictionary = Db.gun(s.weapons.guns[0].id)
 	var reach := float(gun.get("range", float(gun.speed) * float(gun.life)))
 	var from := s.get_global_transform_interpolated().origin
 	var to := t.get_global_transform_interpolated().origin
-	if from.distance_to(to) > reach or s.cruise == Ship.Cruise.ON:
+	var d := from.distance_to(to)
+	if d > reach * 2.5 or s.cruise == Ship.Cruise.ON:
 		return false
 	var aim := to if float(gun.speed) <= 0.0 else Combat.lead(from, s.velocity(), to, t.velocity(), gun.speed)
 	if not hud.eye.ahead(aim) or not hud.eye.ahead(to):
 		return false
 	var p := hud.eye.at(aim)
 	var q := hud.eye.at(to)
-	var on := p.distance_to(at) < 20.0
-	var c := UiKit.HOT
-	if p.distance_to(q) > 26.0:
-		var d := q.direction_to(p)
-		draw_line(q + d * 14.0, p - d * 11.0, Color(UiKit.INK, 0.4), 4.0)
-		draw_line(q + d * 14.0, p - d * 11.0, Color(c, 0.7), 1.5, true)
-	HudInk.arc(self, p, 9.0, 0.0, TAU, Color(UiKit.INK, 0.6), 5.0)
-	HudInk.arc(self, p, 9.0, 0.0, TAU, c, 2.2)
-	if on: draw_circle(p, 6.0, c)
-	else: draw_circle(p, 2.0, c)
+	var near := d <= reach
+	var on := near and p.distance_to(at) < 24.0
+	var c := UiKit.HOT if on else (AIM if near else Color(AIM, 0.5))
+	var r := 17.0 if near else 12.0
+	if p.distance_to(q) > r + 16.0: # tied to what it belongs to
+		var way := q.direction_to(p)
+		draw_line(q + way * 14.0, p - way * (r + 4.0), Color(UiKit.INK, 0.5 * c.a), 5.0)
+		draw_line(q + way * 14.0, p - way * (r + 4.0), Color(c, 0.75 * c.a), 2.0, true)
+	if on: draw_circle(p, r, Color(c, 0.35))
+	HudInk.arc(self, p, r, 0.0, TAU, Color(UiKit.INK, 0.75 * c.a), 7.5 if near else 5.0)
+	HudInk.arc(self, p, r, 0.0, TAU, c, 3.2 if near else 1.8)
+	if near:
+		for k in 4:
+			var way := Vector2.from_angle(TAU * k / 4.0)
+			draw_line(p + way * (r - 7.0), p + way * (r + 7.0), Color(UiKit.INK, 0.75), 6.0)
+			draw_line(p + way * (r - 6.0), p + way * (r + 6.0), c, 2.6, true)
+	draw_circle(p, 4.4, Color(UiKit.INK, 0.75 * c.a)); draw_circle(p, 2.8, c)
+	if not near: HudInk.text(self, p + Vector2(r + 26, 5), "TOO FAR", 14, Color(AIM, 0.8), &"mono", -1, 6)
+	elif _learning > 0 and HudRadar.side_of(t.faction, s.faction) == HudRadar.Stance.HOSTILE: HudInk.text(self, p + Vector2(r + 14, 5), "SHOOT HERE", 15, c, &"mono", -1, 6)
 	return on
 
 

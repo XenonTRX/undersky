@@ -5,7 +5,7 @@ extends RailScreen
 const SECTIONS := {
 	&"picture": [&"quality", &"render_scale", &"fullscreen", &"vsync", &"fov", &"shake"],
 	&"sound": [&"vol_master", &"vol_music", &"vol_sfx", &"vol_voice"],
-	&"handling": [&"mouse_sens", &"invert_y"],
+	&"handling": [&"mouse_sens", &"invert_y", &"auto_target", &"car_view"],
 	&"comms": [&"callsign", &"subtitles"],
 }
 ## key -> [label, what it does, slider [lo, hi, step] or choices]
@@ -22,6 +22,8 @@ const ROWS := {
 	&"vol_voice": ["Radio voices", "", Vector3(0, 1, 0.05)],
 	&"mouse_sens": ["Mouse steering", "Higher reaches full turn closer to the middle of the screen.", Vector3(0.4, 2.5, 0.05)],
 	&"invert_y": ["Invert pitch", "On: pull the mouse back to climb.", []],
+	&"auto_target": ["Lock targets by itself", "Picks an enemy when a fight starts and the next one when it is gone.", []],
+	&"car_view": ["Car camera", "V changes it while driving.", [[0, "Near"], [1, "Far"], [2, "Hood"]]],
 	&"callsign": ["Callsign", "What your crew sees on the radar.", null],
 	&"subtitles": ["Radio text", "The words under whoever is talking.", []],
 }
@@ -78,7 +80,7 @@ func row(key: StringName) -> SlabButton:
 			return "%d°" % int(x) if whole else "%d%%" % roundi(float(x) * 100.0))
 	else:
 		var c: Array = def[2] if not (def[2] as Array).is_empty() else ([[false, "Off"], [true, "On"]] if v is bool else [[v, str(v)]])
-		r = SlabValue.choice(def[0], int(v) if key == &"quality" else v, c)
+		r = SlabValue.choice(def[0], int(v) if key in [&"quality", &"car_view"] else v, c)
 	if r is SlabValue:
 		(r as SlabValue).changed.connect(func(x: Variant) -> void: Settings.set_v(key, x))
 	r.set_meta(&"key", key)

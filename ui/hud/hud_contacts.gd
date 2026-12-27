@@ -3,7 +3,7 @@ extends HudWidget
 ## The scanner list, most urgent first. Empty sky, empty list.
 
 const ROW := 27.0
-const ROWS := 6
+const ROWS := HudRadar.ROWS
 const W := 316.0
 var _rows: Array = []
 var _more := 0
@@ -18,10 +18,8 @@ func place(safe: Rect2) -> void:
 func tick(delta: float) -> void:
 	var rows: Array = []
 	var list := hud.radar.contacts
-	for i in mini(list.size(), ROWS):
-		var c: HudRadar.Contact = list[i]
-		if HudRadar.alive(c.node):
-			rows.append([c.name, c.side, HudInk.metres(snappedf(c.dist, 20.0)), c.node == hud.target()])
+	for c in hud.radar.rows():
+		rows.append([c.name, c.side, HudInk.metres(snappedf(c.dist, 20.0)), c.node == hud.target()])
 	_a = move_toward(_a, 0.0 if rows.is_empty() else 1.0, delta * 4.0)
 	visible = _a > 0.0
 	modulate.a = _a
@@ -50,6 +48,7 @@ func paint() -> void:
 		if r[3]:
 			draw_colored_polygon(HudInk.slant(Rect2(x - 8, y + 1, W - 34, ROW - 3)), Color(col, 0.26))
 			draw_line(Vector2(x - 6, y + 2), Vector2(x - 8, y + ROW - 3), col, 3.0)
-		HudInk.icon(self, HudRadar.side_icon(r[1]), Vector2(x + 7, y + 13), 6.5, col, 0.0, r[1] != HudRadar.Stance.HOSTILE)
-		HudInk.text(self, Vector2(x + 23, y + 19), HudInk.fit(r[0], 16, 178.0), 16, UiKit.TEXT if r[1] != HudRadar.Stance.NEUTRAL else UiKit.TEXT.darkened(0.2), &"body", -1, 0)
+		HudInk.text(self, Vector2(x + 1, y + 18), str(i + 1), 13, UiKit.TEXT if r[3] else UiKit.DIM, &"mono", -1, 0) # the key that locks it
+		HudInk.icon(self, HudRadar.side_icon(r[1]), Vector2(x + 23, y + 13), 6.5, col, 0.0, r[1] != HudRadar.Stance.HOSTILE)
+		HudInk.text(self, Vector2(x + 38, y + 19), HudInk.fit(r[0], 16, 163.0), 16, UiKit.TEXT if r[1] != HudRadar.Stance.NEUTRAL else UiKit.TEXT.darkened(0.2), &"body", -1, 0)
 		HudInk.text(self, Vector2(x + W - 56, y + 19), r[2], 15, col.lerp(Color.WHITE, 0.45), &"mono", 1, 0)

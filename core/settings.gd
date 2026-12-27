@@ -6,7 +6,7 @@ const PATH := "user://settings.cfg"
 const DEFAULTS := {
 	&"quality": 2, &"render_scale": 0.75, &"fullscreen": false, &"vsync": true, &"fov": 75.0, &"shake": 1.0,
 	&"vol_master": 0.8, &"vol_music": 0.6, &"vol_sfx": 0.85, &"vol_voice": 0.9,
-	&"mouse_sens": 1.0, &"invert_y": false, &"subtitles": true, &"callsign": "",
+	&"mouse_sens": 1.0, &"invert_y": false, &"auto_target": true, &"car_view": 0, &"subtitles": true, &"callsign": "",
 }
 var _v: Dictionary = DEFAULTS.duplicate()
 

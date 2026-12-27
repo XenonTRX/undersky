@@ -57,7 +57,7 @@ static func read(p: PlayerController, s: Ship, delta: float) -> void:
 	i.fire = Input.is_action_pressed(&"ship_fire")
 	i.missile = Input.is_action_pressed(&"ship_missile")
 	i.flare = Input.is_action_pressed(&"ship_flare")
-	i.target_id = p.target.entity_id if p.target and is_instance_valid(p.target) else 0
+	i.target_id = p.target.entity_id if p.target and is_instance_valid(p.target) and not p.target is Pickup else 0
 	i.aim_point = _aim(p, s, at)
 
 

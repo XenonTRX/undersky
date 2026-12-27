@@ -8,6 +8,9 @@ enum Stance { HOSTILE, NEUTRAL, FRIEND, LOOT }
 const REACH := 3200.0
 const SCAN_TIME := 0.2
 const LOSE_AFTER := 1.5             ## s out of reach before the lock drops
+const ROWS := 6                      ## lines of the scanner list, and keys that pick one
+const AUTO_REACH := 2400.0          ## m within which an enemy is locked without being asked for
+const AUTO_WAIT := 0.35
 const PICK_RADIUS := 230.0          ## px round the cursor that T prefers
 
 class Contact:
@@ -23,6 +26,8 @@ var hostiles := 0
 var reach := REACH
 var _t := 0.0
 var _lost := 0.0
+var _alone := 0.0                   ## s with enemies about and none of them locked
+var by_hand: Node3D                 ## what the pilot picked themselves; never swapped for something else
 
 
 func tick(p: PlayerController, delta: float, murk: float) -> void:
@@ -88,8 +93,13 @@ static func side_of(theirs: StringName, mine: StringName) -> Stance:
 	return Stance.HOSTILE if Tuning.hostile(theirs, mine, Heat.level) else Stance.NEUTRAL
 
 
+static func stance_of(n: Node3D, mine: StringName) -> Stance:
+	return Stance.LOOT if n is Pickup else side_of(n.faction, mine)
+
+
 static func alive(n: Variant) -> bool:
 	if not is_instance_valid(n) or not (n as Node).is_inside_tree(): return false
+	if n is Pickup: return not n.taken
 	if n is Car: return not n.dead
 	return n.get(&"state") == null or int(n.state) != Ship.State.DEAD
 
@@ -109,6 +119,7 @@ static func side_icon(s: Stance) -> StringName:
 
 
 static func _name_of(n: Node3D) -> String:
+	if n is Pickup: return n.label
 	return String(n.get(&"display_name")) if String(n.get(&"display_name")) != "" else String(n.name)
 
 
@@ -120,7 +131,7 @@ static func _worth_showing(c: Car) -> bool:
 # ------------------------------------------------------------------ choosing
 func pick_near_cursor(p: PlayerController, eye: HudEye, cursor: Vector2) -> void:
 	scan(p)
-	p.set_target(choose(eye, cursor))
+	_pick(p, choose(eye, cursor))
 
 
 ## Whatever sits under the cursor, hostiles first; with nothing there, the most urgent thing around.
@@ -141,9 +152,43 @@ func choose(eye: HudEye, cursor: Vector2) -> Node3D:
 	return null
 
 
+## What the scanner list shows, in its order.
+func rows() -> Array[Contact]:
+	return contacts.slice(0, ROWS).filter(func(c: Contact) -> bool: return alive(c.node))
+
+
+func pick_row(p: PlayerController, i: int) -> void:
+	var list := rows()
+	if i >= 0 and i < list.size(): _pick(p, list[i].node)
+
+
+func _pick(p: PlayerController, n: Node3D) -> void:
+	by_hand = n
+	p.set_target(n)
+
+
+## A fight needs a target. Without one there is no aiming mark and no scanner picture, so take the enemy the pilot is
+## looking at, or the most urgent. A friend or bystander the job locked gives way too. True when it locked something.
+func auto_pick(p: PlayerController, eye: HudEye, delta: float) -> bool:
+	var t: Variant = p.target
+	var open: bool = not alive(t) or (t != by_hand and stance_of(t, p.vehicle.faction) != Stance.HOSTILE)
+	_alone = _alone + delta if open and hostiles > 0 else 0.0
+	if _alone < AUTO_WAIT: return false
+	var best: Node3D = null
+	var least := INF
+	for c in contacts:
+		if c.side != Stance.HOSTILE or c.dist > AUTO_REACH or not alive(c.node): continue
+		var px := eye.at(c.node.global_position).distance_to(eye.centre) if eye.on_screen(c.node.global_position, 0.0) else 600.0
+		var cost := px + c.dist * 0.35 # in view and close by
+		if cost < least: least = cost; best = c.node
+	if best == null: return false
+	p.set_target(best)
+	return true
+
+
 func pick_next(p: PlayerController) -> void:
 	scan(p)
-	p.set_target(after(p.target))
+	_pick(p, after(p.target))
 
 
 ## The next contact down the list, hostiles only while there are any.

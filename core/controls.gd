@@ -15,6 +15,7 @@ const MAP := {
 	&"ship_fire": [MOUSE_BUTTON_LEFT], &"ship_missile": [MOUSE_BUTTON_RIGHT],
 	&"ship_flare": [KEY_G],
 	&"target_nearest": [KEY_T], &"target_next": [KEY_TAB],
+	&"target_row": [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6],   # that line of the scanner list
 	# driving
 	&"car_throttle": [KEY_W, KEY_UP], &"car_brake": [KEY_S, KEY_DOWN],
 	&"car_left": [KEY_A, KEY_LEFT], &"car_right": [KEY_D, KEY_RIGHT],

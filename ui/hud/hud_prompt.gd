@@ -9,6 +9,8 @@ var _a := 0.0
 var _bits: Array = []             ## [[key, words, hold], ...]
 var _done := 0.0
 var _want := false
+var _hint := ""                   ## a key worth knowing, when F has nothing to say
+var _hint_t := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +28,10 @@ func place(safe: Rect2) -> void:
 	position = Vector2(safe.get_center().x - 450.0, safe.end.y - 160.0)
 
 
+func coach(text: String, secs := 9.0) -> void:
+	_hint = text; _hint_t = secs
+
+
 static func parse(text: String) -> Array:
 	var out: Array = []
 	for part in text.split("[", false):
@@ -40,7 +46,11 @@ static func parse(text: String) -> Array:
 
 
 func tick(delta: float) -> void:
-	_a = move_toward(_a, 1.0 if _want else 0.0, delta * 7.0)
+	var hinting := not _want and _hint_t > 0.0 and not hud.cards.busy()
+	if hinting:
+		_hint_t -= delta
+		if _text != _hint: _text = _hint; _bits = parse(_hint); _ratio = 0.0
+	_a = move_toward(_a, 1.0 if _want or hinting else 0.0, delta * 7.0)
 	_done = maxf(_done - delta, 0.0)
 	visible = _a > 0.0
 	modulate.a = _a

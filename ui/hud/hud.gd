@@ -34,6 +34,8 @@ var sight: HudSight
 var notices: HudNotices
 var vignette: HudVignette
 var cards: HudCards
+var prompt: HudPrompt
+var _coached := {}                ## hints given since the game started
 var _groups: Dictionary = {}      ## name -> {node: Control, widgets: Array, a: float}
 var _static_mat: ShaderMaterial
 var _static := 0.0
@@ -89,6 +91,7 @@ func _group(id: StringName, scripts: Array) -> void:
 		elif w is HudNotices: notices = w
 		elif w is HudVignette: vignette = w
 		elif w is HudCards: cards = w
+		elif w is HudPrompt: prompt = w
 	_groups[id] = {node = g, widgets = made, a = 0.0}
 
 
@@ -151,6 +154,10 @@ func _process(delta: float) -> void:
 	_find_objective()
 	if flying or driving:
 		radar.tick(p, delta, murk)
+	if driving and v.speed() > 6.0:
+		coach(&"driving", "[%s] Change camera    [%s] Back on the road" % [Controls.key(&"camera"), Controls.key(&"car_reset")])
+	if flying and Settings.get_v(&"auto_target") and radar.auto_pick(p, eye, delta):
+		coach(&"targets", "[%s] Target under the cursor    [%s] Next    [1] to    [%d] From the list" % [Controls.key(&"target_nearest"), Controls.key(&"target_next"), HudRadar.ROWS])
 	_interfere(delta)
 	_show(&"world", flying or driving, delta)
 	_show(&"flight", flying, delta)
@@ -222,6 +229,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		radar.pick_near_cursor(Game.player, eye, cursor() if flying else eye.centre)
 	elif event.is_action_pressed(&"target_next"):
 		radar.pick_next(Game.player)
+	elif flying and event is InputEventKey and event.is_action_pressed(&"target_row"):
+		radar.pick_row(Game.player, event.physical_keycode - KEY_1)
+
+
+## Keys worth knowing, shown where F's prompt goes the first two times they matter and never again.
+func coach(id: StringName, text: String) -> void:
+	if (Dev.active and not Dev.has("coach")) or _coached.has(id): return
+	_coached[id] = true
+	var seen: Dictionary = Profile.data.get_or_add("coached", {})
+	if int(seen.get(id, 0)) >= 2: return
+	seen[id] = int(seen.get(id, 0)) + 1
+	prompt.coach(text)
 
 
 func _on_damaged(id: int, amount: float, source: int, pos: Vector3) -> void:

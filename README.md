@@ -21,15 +21,15 @@ The game lists them too, under Controls. They cannot be changed yet. A gamepad i
 | A D, R, Ctrl | thrust sideways, up, down | Shift | nitrous |
 | Q E | roll | E | gadget |
 | Shift | afterburner, 145 m/s | C | look back |
-| C | cruise, 300 m/s | R | put the car back on the road |
+| C | cruise, 300 m/s | R | back on the road: any time you are off it |
 | Left, right mouse | guns, missiles | H | horn |
 | G | flares, against missiles | | |
 | X | engine kill: slide one way, aim another | | |
 | H | drift back to your own height | | |
-| T, Tab | target nearest, next | | |
+| T, Tab, 1-6 | target: under the cursor, next, that line of the scanner list | | |
 | Space | free the mouse cursor | | |
 
-Everywhere: **F** land, roll out, load up, pick up. **J** jobs. **M** map. **V** camera. **Z** wingman orders.
+Everywhere: **F** land, roll out, load up, pick up. **J** jobs. **M** map. **V** camera (near, far, hood in a car; the game remembers it). **Z** wingman orders.
 **Enter** chat. **Backspace** skip radio. **Esc** pause.
 
 ## Worth knowing

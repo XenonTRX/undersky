@@ -1,6 +1,7 @@
 class_name HudTargetPanel
 extends HudWidget
-## The locked contact, top right: a turning hologram of it, who it is, and how much of it is left.
+## The locked contact, top right: a hologram of it, turned the way it is turned as seen from here, who it is, and how
+## much of it is left.
 
 const SIZE := Vector2(388, 142)
 var _shown: Node3D
@@ -40,7 +41,7 @@ func _ready() -> void:
 	env.background_color = Color(0, 0, 0, 0)
 	cam.environment = env
 	_view.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.7, 3.0), Vector3.ZERO)
+	cam.look_at_from_position(Vector3(0, 0.75, 3.0), Vector3.ZERO) # a little from above: a ship seen dead level is a line
 	_pivot = Node3D.new()
 	_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_view.add_child(_pivot)
@@ -70,12 +71,12 @@ func tick(delta: float) -> void:
 	modulate.a = _open
 	if t == null or not visible:
 		return
-	_hull = t.hull_ratio() if t.has_method(&"hull_ratio") else (t.armor_ratio() if t.has_method(&"armor_ratio") else 1.0)
+	_hull = t.hull_ratio() if t.has_method(&"hull_ratio") else (t.armor_ratio() if t.has_method(&"armor_ratio") else -1.0)
 	_shield = t.shield_ratio() if t.has_method(&"shield_ratio") and float(t.stats.get("shield", 0.0)) > 0.0 else -1.0
 	_ghost = maxf(_hull, move_toward(_ghost, _hull, delta * 0.5))
 	var v := hud.vehicle()
 	_dist = t.global_position.distance_to(v.global_position) if v else 0.0
-	_side = HudRadar.side_of(t.faction, v.faction if v else &"crew")
+	_side = HudRadar.stance_of(t, v.faction if v else &"crew")
 	_state = ""
 	if t is Ship:
 		if t.is_disabled(): _state = "DISABLED"
@@ -85,10 +86,10 @@ func tick(delta: float) -> void:
 	_render_in -= delta
 	if _render_in <= 0.0: # twenty pictures a second is plenty for a hologram
 		_render_in = 0.05
-		_pivot.rotate_y(0.045)
+		_pivot.basis = Basis(hud.eye.inv.basis * t.global_basis.orthonormalized()).orthonormalized()
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_holo.set_shader_parameter(&"tint", HudRadar.side_color(_side))
-	_holo.set_shader_parameter(&"hurt", 1.0 - _hull)
+	_holo.set_shader_parameter(&"hurt", 1.0 - _hull if _hull >= 0.0 else 0.0)
 	changed([_shown.get_instance_id(), snappedf(_hull, 0.004), snappedf(_shield, 0.004), snappedf(_ghost, 0.01), HudInk.metres(snappedf(_dist, 5.0)), _side, _state])
 
 
@@ -96,17 +97,24 @@ func _adopt(t: Node3D) -> void:
 	_shown = t
 	_ghost = 1.0
 	_name = HudRadar._name_of(t)
-	_who = {Tuning.FACTION_CREW: "Crew", Tuning.FACTION_LAW: "Constabulary", Tuning.FACTION_PIRATE: "Undertow", Tuning.FACTION_CIVIL: "Civilian", Tuning.FACTION_WILD: "Wild"}.get(t.faction, "Unknown")
+	_who = {Tuning.FACTION_CREW: "Crew", Tuning.FACTION_LAW: "Constabulary", Tuning.FACTION_PIRATE: "Undertow", Tuning.FACTION_CIVIL: "Civilian", Tuning.FACTION_WILD: "Wild"}.get(t.get(&"faction"), "Unknown")
+	if t is Pickup: _who = "Adrift"
 	var build: Variant = t.get(&"build")
 	var id := StringName(build.get("id", &"")) if build is Dictionary else &""
-	_cls = String(Db.SHIPS.get(id, Db.CARS.get(id, {})).get("cls", "Creature" if t.get(&"kind") == &"creature" else "Unknown"))
-	for c in _pivot.get_children(): c.queue_free()
+	_cls = String(Db.SHIPS.get(id, Db.CARS.get(id, {})).get("cls", "Creature" if t.get(&"kind") == &"creature" else ("Salvage" if t is Pickup else "Unknown")))
+	for c in _pivot.get_children():
+		_pivot.remove_child(c); c.queue_free()
 	var path := "res://assets/models/%s/%s.glb" % ["cars" if t is Car else "ships", id]
-	if id == &"" or not ResourceLoader.exists(path):
-		return
-	var m := ModelLib.instance(path)
-	for slot: StringName in (Db.KIT_SLOTS if t is Car else Db.SHIP_KIT_SLOTS):
-		ModelLib.set_variant(m, slot, int(build.get("kit", {}).get(slot, 0)))
+	var m: Node3D
+	if t is Pickup and Pickup._mesh:
+		m = Node3D.new()
+		var crate := MeshInstance3D.new(); crate.mesh = Pickup._mesh
+		m.add_child(crate)
+	elif id == &"" or not ResourceLoader.exists(path): return
+	else: m = ModelLib.instance(path)
+	if build is Dictionary:
+		for slot: StringName in (Db.KIT_SLOTS if t is Car else Db.SHIP_KIT_SLOTS):
+			ModelLib.set_variant(m, slot, int(build.get("kit", {}).get(slot, 0)))
 	var box := AABB(); var first := true
 	for mi in ModelLib.meshes(m):
 		mi.material_override = _holo
@@ -134,14 +142,18 @@ func paint() -> void:
 	var big := 20
 	while big > 15 and HudInk.width(_name, big, &"title") > right - x - 24: big -= 1
 	HudInk.text(self, Vector2(x + 22, 31), HudInk.fit(_name, big, right - x - 24, &"title"), big, UiKit.TEXT, &"title", -1, 0)
-	HudInk.text(self, Vector2(x, 53), HudInk.fit("%s  ·  %s" % [_who, _cls], 15, right - x), 15, c.lerp(Color.WHITE, 0.35), &"body", -1, 0)
+	var line := "%s  ·  %s" % [_who, _cls]
+	var small := 15
+	while small > 12 and HudInk.width(line, small) > right - x: small -= 1
+	HudInk.text(self, Vector2(x, 53), HudInk.fit(line, small, right - x), small, c.lerp(Color.WHITE, 0.35), &"body", -1, 0)
 	var y := 66.0
 	if _shield >= 0.0:
 		HudInk.icon(self, &"shield", Vector2(x + 6, y + 5), 6.0, UiKit.COLD)
 		HudInk.bar(self, Rect2(x + 18, y, right - x - 24, 9), _shield, UiKit.COLD)
 		y += 18.0
-	HudInk.icon(self, &"ship", Vector2(x + 6, y + 5), 6.0, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - _hull))
-	HudInk.bar(self, Rect2(x + 18, y, right - x - 24, 9), _hull, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - _hull), _ghost)
+	if _hull >= 0.0:
+		HudInk.icon(self, &"ship", Vector2(x + 6, y + 5), 6.0, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - _hull))
+		HudInk.bar(self, Rect2(x + 18, y, right - x - 24, 9), _hull, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - _hull), _ghost)
 	HudInk.text(self, Vector2(x, 126), HudInk.metres(snappedf(_dist, 5.0)), 22, UiKit.TEXT, &"mono", -1, 0)
 	if _state != "":
 		HudInk.text(self, Vector2(right - 8, 125), _state, 14, UiKit.GOLD, &"mono", 1, 0)

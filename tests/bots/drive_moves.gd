@@ -230,7 +230,7 @@ func run_camera() -> void:
 	gas = 0.6 if c.speed() < 7.0 else 0.0
 	steer = -1.0
 	var leg := int(t / 2.5)          # chase, chase looking back, far, bonnet
-	CarCameraRig.view = [CarCameraRig.View.CHASE, CarCameraRig.View.CHASE, CarCameraRig.View.FAR, CarCameraRig.View.BONNET, CarCameraRig.View.CHASE][mini(leg, 4)]
+	CarCameraRig.view = [CarCameraRig.View.CHASE, CarCameraRig.View.CHASE, CarCameraRig.View.FAR, CarCameraRig.View.HOOD, CarCameraRig.View.CHASE][mini(leg, 4)]
 	if t > 0.2:
 		var q := PhysicsRayQueryParameters3D.create(c.global_position + Vector3.UP * 1.05, Game.player.camera.global_position, Tuning.LAYER_WORLD)
 		mark.frames = mark.get("frames", 0) + 1

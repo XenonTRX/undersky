@@ -129,10 +129,23 @@ func _contact(c: HudRadar.Contact, here: Vector3, locked: bool, may_point: bool 
 		return false
 	var p := hud.eye.rim(pos)
 	var dir := hud.eye.bearing(pos)
-	_arrow(p, dir, 14.0 if locked else 9.0, col, not locked)
-	if locked:
-		HudInk.badge(self, HudRadar.side_icon(c.side), p - dir * 24.0, 6.0, col)
-		HudInk.text(self, p - dir * 48.0 + Vector2(0, 5), HudInk.metres(d), 15, HudRadar.sky_color(c.side), &"mono", 0, 6)
+	if not locked:
+		_arrow(p, dir, 9.0, col, true)
+		return true
+	p.y = minf(p.y, hud.eye.size.y - 232.0) # clear of the prompt and the gauges
+	# The one being hunted: chevrons running the way to turn, its name and how far it is.
+	var run := fmod(Time.get_ticks_msec() / 1000.0 * 1.5, 1.0)
+	var side := dir.orthogonal()
+	for k in 3:
+		var at := p - dir * (22.0 + 15.0 * k)
+		var lit := 0.35 + 0.65 * maxf(1.0 - absf(run * 3.0 - float(2 - k)), 0.0)
+		var v := PackedVector2Array([at + side * 13.0 - dir * 6.0, at + dir * 5.0, at - side * 13.0 - dir * 6.0])
+		draw_polyline(v, Color(UiKit.INK, 0.7 * lit), 8.0); draw_polyline(v, Color(col, lit), 3.6, true)
+	_arrow(p, dir, 21.0, col)
+	var name_w := HudInk.width(c.name, 16)
+	var text := p - dir * (78.0 + absf(dir.x) * name_w * 0.5)
+	HudInk.text(self, text + Vector2(0, -2), c.name, 16, UiKit.TEXT, &"body", 0, 6)
+	HudInk.text(self, text + Vector2(0, 17), HudInk.metres(d), 17, HudRadar.sky_color(c.side), &"mono", 0, 6)
 	return true
 
 
@@ -149,8 +162,8 @@ func _lock(p: Vector2, r: float, col: Color, c: HudRadar.Contact, d: float) -> v
 	var shield: float = c.node.shield_ratio() if c.node.has_method(&"shield_ratio") else 0.0
 	var w := clampf(r * 1.4, 56.0, 120.0)
 	var y := p.y - r - 16.0
-	HudInk.bar(self, Rect2(p.x - w * 0.5, y, w, 5), hull, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - hull))
-	if float(c.node.stats.get("shield", 0.0)) > 0.0:
+	if not c.node is Pickup: HudInk.bar(self, Rect2(p.x - w * 0.5, y, w, 5), hull, UiKit.GOOD.lerp(UiKit.BAD, 1.0 - hull))
+	if shield > 0.0 or (c.node is Ship and float(c.node.stats.get("shield", 0.0)) > 0.0):
 		HudInk.bar(self, Rect2(p.x - w * 0.5 + 1.0, y - 9.0, w, 5), shield, UiKit.COLD)
 	HudInk.text(self, Vector2(p.x, p.y + r + 22), HudInk.metres(d), 17, HudRadar.sky_color(c.side), &"mono", 0, 7)
 

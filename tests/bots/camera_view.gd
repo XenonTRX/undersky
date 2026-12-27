@@ -34,7 +34,7 @@ func _ready() -> void:
 		print("[cam] %-8s %s roof %.2f m, eye %.2f m up %.1f m back, tilted %.1f deg: road in sight from %.0f m ahead of the nose" % [c.build.id, ["near", "far "][v],
 			box.end.y, eye.y, eye.z, rad_to_deg(asin(-cam.global_basis.z.y)), seen])
 		if seen > MOST: bad.append(["near", "far"][v])
-	CarCameraRig.view = CarCameraRig.View.BONNET
+	CarCameraRig.view = CarCameraRig.View.HOOD
 	c.place(spot)
 	await get_tree().create_timer(2.5).timeout
 	await Dev.shot("%s_hood" % c.build.id)

@@ -1,9 +1,9 @@
 class_name CarCameraRig
-## Close and wide, and just high enough to see the road over the roof. The camera follows where the car is GOING more than where it points, so a slide shows its angle; it
-## falls back under acceleration, crowds in under braking, and never goes through a wall.
-## C looks back, V cycles chase / far / bonnet.
+## Close and wide, and just high enough to see the road over the roof. The camera follows where the car is GOING more
+## than where it points, so a slide shows its angle; it falls back under acceleration, crowds in under braking, and never goes through a wall.
+## C looks back, V cycles near / far / hood.
 
-enum View { CHASE, FAR, BONNET }
+enum View { CHASE, FAR, HOOD }
 const DIST := [5.7, 8.2, 0.0]
 const ABOVE := [0.5, 1.1, 0.0]      ## over the roof, whatever the car: the road straight ahead has to stay in sight
 const LOOK := [0.8, 0.8, 0.0]       ## height of the point we look at, as a share of the roof
@@ -41,8 +41,10 @@ static func update(cam: ChaseCamera, c: Car, delta: float) -> void:
 	_t += delta
 	var look_back := false
 	if _listening():
+		view = int(Settings.get_v(&"car_view")) as View # bots set the view themselves
 		if Input.is_action_just_pressed(&"camera"):
-			view = ((view + 1) % 3) as View
+			Settings.set_v(&"car_view", (int(view) + 1) % 3)
+			Events.notify.emit("Camera: %s" % ["near", "far", "hood"][int(Settings.get_v(&"car_view"))], &"info")
 		look_back = Input.is_action_pressed(&"car_look_back")
 	follow(cam, c, delta, look_back)
 
@@ -86,7 +88,7 @@ static func follow(cam: ChaseCamera, c: Car, delta: float, look_back: bool) -> v
 	var car_at := t
 	car_at.origin.y = _y
 	var pose: Transform3D
-	if view == View.BONNET:
+	if view == View.HOOD:
 		var top := CarLook.bounds(c.model)
 		pose = t * Transform3D(Basis(Vector3.UP, PI if look_back else 0.0), Vector3(0, top.end.y * 0.86, top.position.z * (0.42 if not look_back else -0.35)))
 	else:
@@ -108,7 +110,7 @@ static func eye_height(roof: float, i: int) -> float:
 
 
 static func _pose(at: Transform3D, yaw: float) -> Transform3D:
-	var i := 0 if view == View.BONNET else int(view)
+	var i := 0 if view == View.HOOD else int(view)
 	var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var tilt := Basis(dir.cross(Vector3.UP).normalized(), _pitch)
 	var back := tilt * (-dir * (float(DIST[i]) * _near_for_fov() + _stretch) + Vector3.UP * eye_height(_roof, i))
