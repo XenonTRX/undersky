@@ -4,6 +4,7 @@ extends "res://tests/bots/mission_play.gd"
 
 var driver: RaceDriver
 var races := 0
+var hold := 0.0
 
 
 func _ready() -> void:
@@ -31,5 +32,11 @@ func _physics_process(dt: float) -> void:
 			add_child(driver)
 		driver.active = Races.state.phase == "running"
 		return
-	if driver: driver.queue_free(); driver = null
+	if driver:
+		driver.queue_free(); driver = null
+		hold = 7.0
+	if hold > 0.0 and p and p.mode == PlayerController.Mode.DRIVING:   # foot off, brakes on, or it rolls off the island
+		hold -= dt; t += dt; last_change = t
+		DriverInput.drive(p.car, 0.0, 1.0 if p.car.speed() > 2.0 else 0.0, 0.0, false, false, false, dt)
+		return
 	super(dt)
