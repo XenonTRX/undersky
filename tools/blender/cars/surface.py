@@ -86,7 +86,7 @@ def _faces(sp, idx):
     return fs
 
 
-def build(sp, level=2, solve=6, smooth_angle=50):
+def build(sp, level=2, solve=6, smooth_angle=85):
     """Returns the right half (x >= 0) of the smooth skin as a Mesh, tagged 'body', with (station, row) in Q."""
     P, Q, idx = _targets(sp)
     fs = _faces(sp, idx)
