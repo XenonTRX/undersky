@@ -184,6 +184,12 @@ func bank(lip: Vector3, dir: Vector2, a0: float, a1: float) -> void:
 			H[iz * n + ix] = maxf(H[iz * n + ix], lerpf(y0, y1, minf((a - a0) / (a1 - a0), 1.0)) - off * 0.7)
 
 
+## True where the ground was taken away for a tunnel.
+func is_open(x: float, z: float) -> bool:
+	var ix := int((x - org) / CELL); var iz := int((z - org) / CELL)
+	return ix >= 0 and iz >= 0 and ix < n - 1 and iz < n - 1 and hole[iz * n + ix] == 1
+
+
 func height_at(x: float, z: float) -> float:
 	var fx := clampf((x - org) / CELL, 0.0, n - 1.001); var fz := clampf((z - org) / CELL, 0.0, n - 1.001)
 	var ix := int(fx); var iz := int(fz); fx -= ix; fz -= iz

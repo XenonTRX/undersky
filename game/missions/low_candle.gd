@@ -64,6 +64,7 @@ func _ready() -> void:
 			for k in g.randi_range(1, 2):
 				at[2].append(t * Transform3D(Basis.from_scale(Vector3(3.6, 4.4, size.z + 0.6)), Vector3(side * size.x * 0.25, size.y * (0.35 + 0.35 * k) - 1.5, 0)))
 	_many(walls, at[0]); _many(roof, at[1]); _many(pane, at[2])
+	_solid(rock, at[0])
 	# Cooper's Steps: a post on the top of the hill with a light on it.
 	var post := CylinderMesh.new(); post.top_radius = 2.2; post.bottom_radius = 4.0; post.height = 60.0; post.material = wall
 	_many(post, [Transform3D(Basis(), Vector3(0, 52, 0))])
@@ -75,6 +76,23 @@ func _ready() -> void:
 	_lamp = MissionScene.beam(Color("ffcf8a"), 520.0, 5.0) # the lamp on Cooper's Steps
 	add_child(_lamp)
 	_lamp.position.y = 90.0
+
+
+## Something to bump into: the rock as it is drawn, and a block for every house.
+func _solid(rock: MeshInstance3D, houses: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Ground"; body.collision_layer = Tuning.LAYER_WORLD; body.collision_mask = 0
+	if rock.mesh:
+		var faces := rock.transform * rock.mesh.get_faces()
+		var land := ConcavePolygonShape3D.new(); land.backface_collision = true; land.set_faces(faces)
+		var cs := CollisionShape3D.new(); cs.shape = land
+		body.add_child(cs)
+	for t: Transform3D in houses:
+		var box := BoxShape3D.new(); box.size = t.basis.get_scale()
+		var cs := CollisionShape3D.new(); cs.shape = box
+		cs.transform = Transform3D(t.basis.orthonormalized(), t.origin)
+		body.add_child(cs)
+	add_child(body)
 
 
 static func _paint(c: Color, glow: float) -> StandardMaterial3D:

@@ -496,9 +496,22 @@ func _portal(r: RoadNet.Road, s: float, out: float) -> void:
 			var t := Transform3D(Basis.looking_at(r.forward(s)), f.call(s + out * 0.5, u, -3.0))
 			hard.box(t, Vector3(0.9, T + 3.6, 1.6), col.lightened(0.04))
 	var prev := []
-	for q in 6:
-		var at := s - out * q * 5.6
-		var cur := [f.call(at, -W, -4.0), f.call(at, -W, T), f.call(at, W, T), f.call(at, W, -4.0)]
+	# As deep as the hill was opened up: a gentle slope takes a long roof. Past the mouth it lies just over the ground.
+	var deep := 6
+	for q in range(6, 40):
+		var at := s - out * (q - 1) * 5.6
+		if at < r.trim_a or at > r.length - r.trim_b: break
+		for k in 9:
+			var p: Vector3 = f.call(at, lerpf(-h - 3.0, h + 3.0, k / 8.0), 0.0)
+			if land.is_open(p.x, p.z): deep = q + 2; break
+	for q in deep:
+		var at := s - out * q * 5.6; var top := T
+		if q > 5:
+			top = 9.2
+			for k in 5:
+				var p: Vector3 = f.call(at, lerpf(-W, W, k / 4.0), 0.0)
+				top = clampf(land.height_at(p.x, p.z) - p.y + 0.3, top, T)
+		var cur := [f.call(at, -W, -4.0), f.call(at, -W, top), f.call(at, W, top), f.call(at, W, -4.0)]
 		if not prev.is_empty():
 			for k in 3: F.call(cur[k], cur[k + 1], prev[k + 1], prev[k], col.darkened(0.15))
 		prev = cur
