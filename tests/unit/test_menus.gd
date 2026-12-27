@@ -68,3 +68,17 @@ func test_gun_numbers_make_sense() -> Array:
 		var n := HangarScreen.gun_numbers(g)
 		if n.hull <= 0.0 or n.reach <= 0.0 or n.energy <= 0.0: bad.append("%s %s" % [g, n])
 	return bad
+
+
+## Cameras that a screen moves every frame must not be smoothed between physics steps as well: the picture lags, and
+## Godot warns about it for as long as the screen is open.
+func test_preview_cameras_not_smoothed() -> Array:
+	var bad := []
+	for screen: Control in [ShowRoom.new(GarageSet.new()), ShowRoom.new(HangarSet.new()), HudTargetPanel.new()]:
+		add_child(screen)
+		var cams := screen.find_children("*", "Camera3D", true, false)
+		if cams.is_empty(): bad.append("%s has no camera to check" % screen.get_script().get_global_name())
+		for c: Camera3D in cams:
+			if c.is_physics_interpolated(): bad.append("%s: %s is smoothed" % [screen.get_script().get_global_name(), c.get_parent().name])
+		screen.free()
+	return bad

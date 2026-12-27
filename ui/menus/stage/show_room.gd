@@ -43,8 +43,9 @@ func _ready() -> void:
 	mirror = _viewport()
 	mirror.use_hdr_2d = true
 	mirror.msaa_3d = Viewport.MSAA_2X
-	cam = Camera3D.new(); view.add_child(cam)
-	mirror_cam = Camera3D.new(); mirror.add_child(mirror_cam)
+	cam = Camera3D.new(); mirror_cam = Camera3D.new()
+	for c: Camera3D in [cam, mirror_cam]: c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # moved every frame
+	view.add_child(cam); mirror.add_child(mirror_cam)
 	mirror_cam.cull_mask = 0xFFFFF & ~FLOOR_LAYER
 	for c: Camera3D in [cam, mirror_cam]:
 		c.fov = fov; c.near = 0.05; c.far = 400.0; c.current = true

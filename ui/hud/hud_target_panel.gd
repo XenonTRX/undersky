@@ -31,6 +31,7 @@ func _ready() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 1.0
 	cam.near = 0.01; cam.far = 10.0
