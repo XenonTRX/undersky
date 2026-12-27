@@ -19,6 +19,11 @@ var _safe := Transform3D.IDENTITY
 var _safe_t := 0.0
 var _been := Vector3.INF             ## where the car last got anywhere, and how long the driver has been trying since
 var _trying := 0.0
+var off_road := false
+var _been_on_road := false           ## since this car came out: a pad is not a road to fall from
+var _fallen := 0.0                   ## s spent somewhere below the road
+var _over_nothing := false
+const LEDGE := 3.0                   ## m below the road from which one does not simply drive back up
 const RESPAWN_TIME := 4.0
 const TOW_FEE := 250
 
@@ -81,7 +86,7 @@ func _on_spawned(e: Node3D) -> void:
 			_set_mode(Mode.FLYING)
 	elif e is Car:
 		car = e
-		_safe = car.global_transform
+		_safe = car.global_transform; _been_on_road = false; _fallen = 0.0; _safe_t = 0.0
 		_set_mode(Mode.DRIVING)
 
 
@@ -211,7 +216,7 @@ func _interactions(delta: float) -> void:
 					near.used.emit(self)
 			else:
 				_drop_hold()
-	if mode == Mode.DRIVING and prompt == "" and going_nowhere() and not Races.running():
+	if mode == Mode.DRIVING and prompt == "" and (going_nowhere() or (_fallen > 0.4 and _fallen < 15.0)):
 		prompt = "[%s] Back on the road" % Controls.key(&"car_reset")
 	Events.interact_prompt.emit(prompt, ratio)
 
@@ -237,26 +242,58 @@ func _nearest_interactable() -> Interactable:
 	return best
 
 
-## Remember the last good bit of road; come back to it after falling off the island.
+## Remember the last good bit of road; come back to it after going over a ledge or off the island.
 func _track_safe_spot(delta: float) -> void:
-	_safe_t -= delta
-	if car.global_position.distance_to(_been) > 9.0:
-		_been = car.global_position; _trying = 0.0
+	var at := car.global_position
+	if at.distance_to(_been) > 9.0:
+		_been = at; _trying = 0.0
 	elif car.input.throttle > 0.3 or car.input.brake > 0.3 or car.global_basis.y.y < 0.3: _trying += delta
 	else: _trying = maxf(_trying - delta, 0.0)
+	_safe_t -= delta
+	if _safe_t <= 0.0:
+		_safe_t = 0.25
+		_look_for_road(at)
+	if not off_road: _fallen = 0.0
+	elif _fallen > 0.0 or (_been_on_road and _under(at) > LEDGE and car.grounded > 0): _fallen += delta
 	var isl := Game.world.island(last_pad.island_id)
-	if _safe_t <= 0.0 and car.grounded >= 4 and car.global_basis.y.y > 0.8:
-		_safe_t = 1.0
-		var n := isl.roads.nearest(car.global_position, 60.0)
-		if not n.is_empty():
-			_safe = Transform3D(Basis.looking_at(n.dir if n.dir.dot(-car.global_basis.z) > 0 else -n.dir), n.pos + Vector3.UP * 1.0)
-	if car.global_position.y < isl.global_position.y - 330.0:
-		car.place(_safe)
+	if at.y < isl.global_position.y - 330.0 or _over_nothing:
+		car.place(_way_back(at))
+		_over_nothing = false; _fallen = 0.0
 		Profile.earn(-mini(TOW_FEE, Profile.credits()))
 		Events.notify.emit("Rescue drone: -%d cr" % TOW_FEE, &"bad")
-	elif Input.is_action_just_pressed(&"car_reset") and active() and (speed() < 12.0 or going_nowhere()):
-		car.place(_safe)
-		_trying = 0.0
+	elif Input.is_action_just_pressed(&"car_reset") and active() and (off_road or speed() < 12.0 or going_nowhere()) and not (Races.running() and Races.course):
+		var back := _way_back(at)
+		car.place(back)
+		if off_road: car.linear_velocity = -back.basis.z * 7.0 # rolling, so whoever is behind does not catch up at once
+		_trying = 0.0; _fallen = 0.0; _safe_t = 0.0
+
+
+func _look_for_road(at: Vector3) -> void:
+	var n := Game.world.island(last_pad.island_id).roads.nearest(at, 60.0)
+	off_road = true
+	if not n.is_empty():
+		var aside := Vector2(at.x - n.pos.x, at.z - n.pos.z).length()
+		off_road = aside > n.edge.width * 0.5 + 4.0 or absf(at.y - n.pos.y) > 3.0
+		if not off_road and car.grounded >= 4 and car.global_basis.y.y > 0.8: _safe = _on(n); _been_on_road = true
+	_over_nothing = false
+	if car.grounded == 0 and _under(at) > 45.0: # nothing down there but sky: no need to watch all of it
+		var q := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 400.0, Tuning.LAYER_WORLD)
+		_over_nothing = car.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## How far below the last good bit of road.
+func _under(at: Vector3) -> float: return _safe.origin.y - at.y
+
+
+func _on(n: Dictionary) -> Transform3D:
+	return Transform3D(Basis.looking_at(n.dir if n.dir.dot(-car.global_basis.z) > 0 else -n.dir), n.pos + Vector3.UP * 1.0)
+
+
+## Where the car left the road, or the nearest road after a long drive across country.
+func _way_back(at: Vector3) -> Transform3D:
+	if Vector2(at.x - _safe.origin.x, at.z - _safe.origin.z).length() < 220.0: return _safe
+	var n := Game.world.island(last_pad.island_id).roads.nearest(at, 400.0)
+	return _safe if n.is_empty() else _on(n)
 
 
 func set_target(e: Node3D) -> void:

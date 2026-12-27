@@ -43,7 +43,7 @@ func roads() -> void:
 		hub.append(net.node(p.x, p.y, 0.0)); ins.append(net.node(a.x, a.y, y)); outs.append(net.node(b.x, b.y, y)); mids.append(net.node(m.x, m.y, y))
 		ring.append_array([ins[-1], v3(_off(i, rr * 0.4), y), outs[-1]])
 	ring.append(ring[0])
-	net.path(ring, &"bridge", 16.0, {r = 95.0, direct = true, line = true, tunnel = true, gaps = 0.3, bank = 0.06})
+	net.path(ring, &"bridge", 16.0, {r = 95.0, direct = true, line = true, tunnel = true, gaps = 0.12, bank = 0.06})
 	for i in 8: net.path([outs[i], mids[i], ins[i]], &"dirt" if i % 2 else &"street", 12.0, {r = 40.0})
 	var h := hub.duplicate(); h.append(hub[0])
 	net.path(h, &"street", 14.0, {r = 60.0})
@@ -51,7 +51,7 @@ func roads() -> void:
 	var x0 := net.node(-6, 8, 1.0)
 	net.path([hub[0], x0, hub[4]], &"street", 14.0); net.path([hub[2], x0, hub[6]], &"street", 12.0)
 	for i in 8:
-		if i % 2 == 0: net.path([mids[i], hub[i]], &"bridge", 13.0, {direct = true, gaps = 0.4, guard = true}); continue
+		if i % 2 == 0: net.path([mids[i], hub[i]], &"bridge", 13.0, {direct = true, gaps = 0.15, guard = true}); continue
 		# broken: launch from the higher side
 		var down := net.nodes[mids[i]].h >= 0.0; var from: int = mids[i] if down else hub[i]; var to: int = hub[i] if down else mids[i]
 		var p := net.nodes[from].p; var q := net.nodes[to].p; var d := (q - p).normalized(); var span := p.distance_to(q); var drop := absf(net.nodes[from].h - net.nodes[to].h)

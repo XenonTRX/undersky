@@ -156,13 +156,17 @@ func _junction(nd: RoadNet.RNode) -> void:
 				if pass_i == 0: inner.append(p); kh.append(lerpf(A.k, B.k, f)); solid.append(1 if q < K else 0)
 				else: outer.append(p)
 		# the loop appended B's left edge as the curve's last point; the next arm's own left edge repeats it harmlessly
-	if nd.rails:
-		for i in n:
-			if not (_fenced(arms[i], true) and _fenced(arms[(i + 1) % n], false)): continue
-			var line := []
-			for q in range(i * (K + 2) + 1, (i + 1) * (K + 2)):
-				var d := (outer[q] - inner[q]).normalized(); line.append([Vector3(outer[q].x, nd.plane(outer[q]) + kh[q], outer[q].y), Vector3(d.x, 0, d.y)])
-			_corner_rail(arms[i], arms[(i + 1) % n], line)
+	for i in n:
+		var whole := nd.rails and _fenced(arms[i], true) and _fenced(arms[(i + 1) % n], false)
+		var line := []
+		for q in range(i * (K + 2) + 1, (i + 1) * (K + 2)):
+			var d := (outer[q] - inner[q]).normalized(); var at := Vector3(outer[q].x, nd.plane(outer[q]) + kh[q], outer[q].y)
+			if whole or _ledge(outer[q], d, at.y): line.append([at, Vector3(d.x, 0, d.y)])
+			elif not line.is_empty():
+				if line.size() > 1: _rail_line(line)
+				line = []
+		if whole: _corner_rail(arms[i], arms[(i + 1) % n], line)
+		elif line.size() > 1: _rail_line(line)
 	var g := nd.g
 	var up := Vector3(-g.x, 1.0, -g.y).normalized()
 	var road_c := Color(DIRT if dirt else ASPHALT, 0, 0.5); var walk_c := Color(DIRT if dirt else PAVEMENT, 0, 0.5); var side_c := Color(DIRT if dirt else CONCRETE, 0, 0.2)
@@ -199,17 +203,22 @@ func _junction(nd: RoadNet.RNode) -> void:
 func _drops(r: RoadNet.Road, i: int, sgn: float) -> bool:
 	if r.mode[i] == RoadNet.AIR: return true
 	if r.mode[i] == RoadNet.BORE: return false
-	for off: float in [7.0, 15.0]:
-		var p := r.pts[i] + r.side[i] * sgn * (r.half() + off)
-		if land.inside(p.x, p.y) < 1.0 or land.height_at(p.x, p.y) < r.h[i] - 3.0 - off * 0.25: return true
+	return _ledge(r.pts[i] + r.side[i] * sgn * r.half(), r.side[i] * sgn, r.h[i])
+
+
+## Beyond this edge the ground is lower than a car can drive back up from.
+func _ledge(edge: Vector2, out: Vector2, h: float) -> bool:
+	for off: float in [3.0, 6.0, 9.0, 15.0]:
+		var p := edge + out * off
+		if land.inside(p.x, p.y) < 1.0 or land.height_at(p.x, p.y) < h - 1.4 - off * 0.33: return true
 	return false
 
 
 func _rails(r: RoadNet.Road) -> void:
-	var style: StringName = r.opts.get("rail", &"none" if r.kind in [&"alley", &"dirt"] else &"auto")
+	var style: StringName = r.opts.get("rail", &"auto")
 	if style == &"none": return
-	var heavy := r.kind in [&"highway", &"bridge"]
-	var holes: float = r.opts.get("gaps", 0.16); var guard: bool = r.opts.get("guard", false)
+	var heavy := r.kind in [&"highway", &"bridge"] and style != &"low"
+	var holes: float = r.opts.get("gaps", 0.0); var guard: bool = r.opts.get("guard", false)
 	var i0 := ceili(r.trim_a / r.step); var i1 := floori((r.length - r.trim_b) / r.step)
 	for sgn: float in [-1.0, 1.0]:
 		var from := -1

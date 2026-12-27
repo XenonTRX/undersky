@@ -1,7 +1,7 @@
 class_name PlanMirrorlake
 extends IslandPlan
 ## One mountain, one road. The Thread corkscrews off the summit, zigzags down the lake face and ends at a lake
-## a hand deep that you can drift across. The Rimway runs fast around the foot. No guard rails anywhere.
+## a hand deep that you can drift across. The Rimway runs fast around the foot. Low rails, and only where the ground drops away.
 
 const PEAK := Vector2(-210, -290)
 const LAKE := Vector2(300, 470)
@@ -42,24 +42,24 @@ func _node(p: Vector2) -> int: return net.node(p.x, p.y)
 
 
 func roads() -> void:
-	var bare := {rail = &"none"}
+	var bare := {rail = &"low"}
 	# the Rimway
 	var rim := []
 	for a: Array in [[356, 880, -34], [22, 890, -31], [55, 905, -35], [93, 885, -34], [124, 850, -24], [160, 850, -32], [186, 868, -24], [226, 862, -19], [250, 868, -28], [282, 872, -34], [318, 872, -22]]:
 		var p := polar(a[1], a[0]); rim.append(net.node(p.x, p.y, a[2]))
 	var o := rim.duplicate(); o.append(rim[0])
-	net.path(o, &"highway", 18.0, {tunnel = true, direct = true, smooth = 130.0, lift = 7.0, rail = &"none"})
+	net.path(o, &"highway", 18.0, {tunnel = true, direct = true, smooth = 130.0, lift = 7.0, rail = &"low"})
 	# lakeside street, inner shore
 	var l1 := _node(_shore(-52)); var l2 := _node(_shore(-84)); var l3 := _node(_shore(-150)); var l4 := _node(_shore(166))
-	net.path([rim[1], _shore(-24), l1, l2, _shore(-116), l3, l4, _shore(132), rim[3]], &"street", 15.0, {r = 60.0, rail = &"none"})
+	net.path([rim[1], _shore(-24), l1, l2, _shore(-116), l3, l4, _shore(132), rim[3]], &"street", 15.0, {r = 60.0, rail = &"low"})
 	# the Thread: a turn around the summit, one full spiral, then four traverses
 	var top := []
 	for i in 4: top.append(_node(_on(60.0 + i * 90.0, 46.0)))
-	net.path([top[0], top[1], top[2], top[3], top[0]], &"street", 11.0, {r = 34.0, rail = &"none", lamps = 30.0})
+	net.path([top[0], top[1], top[2], top[3], top[0]], &"street", 11.0, {r = 34.0, rail = &"low", lamps = 30.0})
 	var t1 := _node(_on(40, 236)); var t2 := _node(_on(70, 262)); var t3 := _node(_on(74, 356)); var t5 := _node(_on(68, 466))
 	net.path([top[0], _on(84, 92), _on(130, 112), _on(180, 132), _on(230, 154), _on(280, 178), _on(328, 202), _on(6, 220), t1, t2, _on(102, 282),
 		_on(111, 308), _on(104, 336), t3, _on(46, 368), _on(26, 384), _on(17, 409), _on(25, 436), _on(44, 450), t5, _on(88, 480), _on(101, 492), _on(107, 517), _on(100, 541), Vector2(-150, 266), l3],
-		&"street", 14.0, {r = 25.0, marks = THREAD, bank = 0.1, bank_r = 34.0, smooth = 95.0, vr = 130.0, grade = 0.2, walk = 1.6, rail = &"none", lamps = 0.0, line = false, blend = 34.0, lift = 14.0})
+		&"street", 14.0, {r = 25.0, marks = THREAD, bank = 0.1, bank_r = 34.0, smooth = 95.0, vr = 130.0, grade = 0.2, walk = 1.6, rail = &"low", lamps = 0.0, line = false, blend = 34.0, lift = 14.0})
 	# a dirt cut between the first two traverses
 	net.path([t1, _on(31, 279), _on(48, 300), _on(66, 312), t3], &"dirt", 9.0, {grade = 0.27, vr = 60.0})
 	# the village between the lake and the rim
@@ -70,7 +70,7 @@ func roads() -> void:
 	net.path([l2, Vector2(410, 70), v[4], v[5], Vector2(680, -190), rim[10]], &"street", 14.0, bare)
 	# forest roads back to the western rim
 	var f := net.node(-330, 496)
-	net.path([l4, Vector2(-170, 470), f, Vector2(-440, 640), rim[4]], &"street", 13.0, {rail = &"none"})
+	net.path([l4, Vector2(-170, 470), f, Vector2(-440, 640), rim[4]], &"street", 13.0, {rail = &"low"})
 	net.path([f, Vector2(-450, 335), Vector2(-620, 330), rim[5]], &"dirt", 11.0, {r = 40.0})
 	# off the third traverse and over the fourth; and a kicker straight onto the lake
 	jump_road(t5, [], _on(64, 524), 6.0, 11.0, 120.0)
@@ -162,7 +162,7 @@ func _observatory(c: IslandCity, m: RoadMesher) -> void:
 	c.beams.append([Transform3D(Basis(Vector3.FORWARD, 0.35).scaled_local(Vector3(30, 700, 30)), t * Vector3(0, 20, 0)), Color(key, 0.5), 5.0])
 
 
-## Reflector posts and lanterns instead of rails, both sides of the Thread.
+## Reflector posts and lanterns, both sides of the Thread.
 func _lanterns(c: IslandCity, m: RoadMesher) -> void:
 	var warm := Color(1.0, 0.65, 0.42)
 	for rd in net.roads:
