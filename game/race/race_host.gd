@@ -246,12 +246,13 @@ func _stretch_band() -> void:
 	for e: Entrant in humans():
 		if not e.out: best = maxf(best, e.run)
 	if best == -INF: return
-	var ease := {1: 0.075, 2: 0.05, 3: 0.03}[int(spec.tier)] as float
+	var ease := {1: 0.075, 2: 0.06, 3: 0.06}[int(spec.tier)] as float
+	var chase := {1: 0.015, 2: 0.03, 3: 0.035}[int(spec.tier)] as float
 	var usual := float(RaceRivals.TIER_PACE[int(spec.tier)])
 	for e in entrants:
 		if e.driver == null: continue
 		var d := clampf((e.run - best) / BAND, -1.0, 1.0)
-		e.driver.pace = usual - d * ease if d > 0.0 else usual - d * 0.035
+		e.driver.pace = usual - d * ease if d > 0.0 else usual - d * chase
 
 
 func _share_table(sure: bool) -> void:

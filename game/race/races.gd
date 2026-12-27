@@ -15,7 +15,7 @@ signal crew_finished(peer: int, result: Dictionary)
 
 const JOIN_RADIUS := 140.0          ## crew this close to the gate race too
 const SHOW_RESULTS := 9.0
-const MEDALS := {gold = 1.05, silver = 1.16, bronze = 1.32}   ## times par
+const MEDALS := {gold = 0.97, silver = 1.07, bronze = 1.22}   ## times par
 
 var state: Dictionary = {phase = "idle"}
 var course: RaceCourse              ## what the local player is racing on, null when not racing

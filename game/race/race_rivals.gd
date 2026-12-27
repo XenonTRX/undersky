@@ -30,7 +30,7 @@ const CAST := {
 }
 ## Added to skill, share of their speed they use, and the upgrade stage everybody turns up with.
 const TIER_SKILL := {1: -0.1, 2: 0.05, 3: 0.14}
-const TIER_PACE := {1: 0.955, 2: 0.985, 3: 1.0}
+const TIER_PACE := {1: 0.925, 2: 0.98, 3: 1.0}
 const TIER_STAGE := {1: 0, 2: 1, 3: 2}
 
 
@@ -48,7 +48,7 @@ static func field(spec: Dictionary, count: int) -> Array:
 ## {id, name, build, color, skill, aggression, flair} for one rival at one tier.
 static func entry(id: StringName, tier: int) -> Dictionary:
 	var r: Dictionary = CAST[id]
-	var stage := int(TIER_STAGE[tier])
+	var stage := int(TIER_STAGE[tier]) if r.car != &"seraph" else 0   # as it comes, that one is already a class above
 	var b: Dictionary = Db.default_car_build(r.car)
 	b.paint = Color(r.paint); b.paint2 = Color(r.paint2); b.neon = Color(r.neon)
 	b.finish = r.finish; b.decal = r.decal; b.rim = r.rim; b.rim_color = Color(r.paint2).lerp(Color.WHITE, 0.4)

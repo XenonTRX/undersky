@@ -197,6 +197,7 @@ func _drift_entry(dt: float, s: float, sp: float) -> bool:
 
 
 func _use_nitro(s: float, sp: float, err: float) -> bool:
+	if pace < 0.93: return false     # ahead of a beginner: save it for when it is needed
 	if skill < 0.25 or absf(err) > 0.12 or car.grounded < 3: return false
 	var held := car.nitro_active
 	if car.nitro_ratio() < (0.02 if held else lerpf(0.85, 0.4, skill)): return false
