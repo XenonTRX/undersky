@@ -1,0 +1,23 @@
+UNDERSKY @VERSION@
+
+STARTING IT
+
+Windows   Unpack the zip, then open UNDERSKY.exe. If Windows says it protected your PC, click "More info", then
+          "Run anyway". It says so because the game is not signed with a paid certificate.
+
+macOS     Unpack the zip and open UNDERSKY. The first time, macOS refuses, for the same reason. Close the message, open
+          System Settings, Privacy & Security, scroll down and click "Open Anyway".
+
+Linux     Unpack the zip and run undersky.x86_64. If it does not start: chmod +x undersky.x86_64
+
+It needs a graphics card with Vulkan (Windows, Linux) or Metal (macOS). If the picture stutters, lower "Render scale" and
+"Detail" under Settings.
+
+The keys are listed in the game under Controls. To play together, one of you hosts and the others join with that
+computer's IP address.
+
+LICENCE
+
+Copyright (C) 2026 XenonTRX. Free software under the GNU General Public License, version 3 or later: see LICENSE.txt.
+The source is at https://github.com/XenonTRX/undersky (tag v@VERSION@ for this version).
+Made with Godot Engine: see GODOT LICENSE.txt and GODOT COPYRIGHT.txt.

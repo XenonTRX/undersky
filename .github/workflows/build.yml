@@ -1,0 +1,143 @@
+# Tests the game, packages it for Windows, Linux and macOS, and starts each package on its own system.
+# Runs when a version is tagged (v0.1.0), which also puts the zips on the Releases page, or by hand from the Actions tab,
+# which only builds: the zips are then under "Artifacts" of that run.
+name: Build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8"
+  # From SHA512-SUMS.txt of the Godot release; change them together with the version.
+  GODOT_SHA: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+  TEMPLATES_SHA: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          v=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$v" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but project.godot says $v"; exit 1
+          fi
+
+      - name: Godot from the last build
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-1
+
+      - name: Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o godot.zip "${base}_linux.x86_64.zip" &
+          curl -fsSL --retry 3 -o templates.zip "${base}_export_templates.tpz" &
+          wait
+          echo "$GODOT_SHA  godot.zip" | sha512sum -c
+          echo "$TEMPLATES_SHA  templates.zip" | sha512sum -c
+          mkdir -p ~/godot
+          unzip -q -j godot.zip -d ~/godot && mv ~/godot/Godot_v* ~/godot/godot && chmod +x ~/godot/godot
+          to=~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          mkdir -p "$to"
+          unzip -q -j templates.zip templates/version.txt templates/windows_release_x86_64.exe \
+            templates/linux_release.x86_64 templates/macos.zip -d "$to"
+          rm godot.zip templates.zip
+
+      - name: Tests
+        run: GODOT=~/godot/godot tools/check.sh
+
+      - name: Package
+        run: |
+          export_for() { mkdir -p "build/$2"; ~/godot/godot --path . --headless --export-release "$1" "build/$2/$3" 2>&1 | tee "$RUNNER_TEMP/$2.log" | grep -E "ERROR|WARNING|rror:" || true; [ -s "build/$2/$3" ]; }
+          export_for Windows windows UNDERSKY.exe
+          export_for Linux linux undersky.x86_64
+          export_for macOS macos UNDERSKY.zip
+          chmod +x build/linux/undersky.x86_64
+
+      - name: Zip, with the licences
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p build/papers build/out
+          cp LICENSE build/papers/LICENSE.txt
+          sed "s/@VERSION@/$VERSION/g" "tools/release/READ ME FIRST.txt" > "build/papers/READ ME FIRST.txt"
+          for f in LICENSE COPYRIGHT; do
+            curl -fsSL --retry 3 -o "build/papers/GODOT $f.txt" "https://raw.githubusercontent.com/godotengine/godot/$GODOT_VERSION-stable/$f.txt"
+          done
+          mv build/macos/UNDERSKY.zip "build/out/undersky-$VERSION-macos.zip"   # Godot has zipped the app already
+          (cd build/papers && zip -q "../out/undersky-$VERSION-macos.zip" *)
+          cp build/papers/* build/windows/ && (cd build/windows && zip -q -r "../out/undersky-$VERSION-windows-x64.zip" .)
+          cp build/papers/* build/linux/ && (cd build/linux && zip -q -r "../out/undersky-$VERSION-linux-x64.zip" .)
+          ls -lh build/out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: undersky
+          path: build/out/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  try:
+    name: Try on ${{ matrix.name }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, os: windows-2025, zip: windows-x64, exe: UNDERSKY.exe}
+          - {name: Linux, os: ubuntu-24.04, zip: linux-x64, exe: undersky.x86_64}
+          - {name: macOS, os: macos-15, zip: macos, exe: UNDERSKY.app/Contents/MacOS/UNDERSKY}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: undersky
+          path: zips
+      - name: Unpack
+        run: unzip -q zips/undersky-*-${{ matrix.zip }}.zip -d game && ls -l game
+      - name: Is the app signed well enough to start
+        if: matrix.name == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 game/UNDERSKY.app && lipo -archs game/UNDERSKY.app/Contents/MacOS/UNDERSKY
+      - name: Start it, build the world, open every file
+        run: tests/export_check.sh "$PWD/game/${{ matrix.exe }}"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, try]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: undersky
+          path: zips
+      - name: Put the zips on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" zips/*.zip --verify-tag --title "UNDERSKY ${GITHUB_REF_NAME#v}" --notes-file tools/release/notes.md --generate-notes
