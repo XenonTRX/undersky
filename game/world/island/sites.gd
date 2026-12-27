@@ -6,12 +6,12 @@ extends RefCounted
 ## w along the road, d away from it, focus = distance from the road's edge to the point of interest.
 const LOTS := {
 	&"pad": {w = 54.0, d = 84.0, focus = 56.0, slope = 0.035},
-	&"garage": {w = 26.0, d = 27.0, focus = 8.0, slope = 0.06},
+	&"garage": {w = 32.0, d = 34.0, focus = 8.0, slope = 0.06},
 	&"jobs": {w = 22.0, d = 24.0, focus = 7.0, slope = 0.07},
 	&"race_start": {w = 18.0, d = 11.0, focus = 5.0, slope = 0.07},
 	&"hideout": {w = 24.0, d = 26.0, focus = 14.0, slope = 0.09},
-	&"police": {w = 44.0, d = 38.0, focus = 9.0, slope = 0.06},
-	&"vault": {w = 38.0, d = 38.0, focus = 10.0, slope = 0.06},
+	&"police": {w = 42.0, d = 39.0, focus = 9.0, slope = 0.06},
+	&"vault": {w = 40.0, d = 48.0, focus = 11.0, slope = 0.06},
 	&"terminal": {w = 12.0, d = 11.0, focus = 5.0, slope = 0.09},
 	&"stash": {w = 13.0, d = 15.0, focus = 8.0, slope = 0.1},
 	&"truck_depot": {w = 56.0, d = 46.0, focus = 14.0, slope = 0.05},
@@ -21,6 +21,7 @@ const LOTS := {
 var net: RoadNet
 var land: IslandLand
 var lots: Array[Dictionary] = []
+var keep_clear: Array[Dictionary] = [] ## landing strips and landmark ground no lot may take
 var missing: PackedStringArray = []
 
 
@@ -55,6 +56,7 @@ func place(kind: StringName, near: Vector2, opts: Dictionary = {}) -> Dictionary
 			if lot.is_empty(): continue
 			lot.focus = opts.get("focus", L.focus)
 			lots.append(lot)
+			if lot.has("clear"): keep_clear.append(lot.clear)
 			return lot
 	missing.append("%s near %s" % [kind, near])
 	return {}
@@ -68,7 +70,7 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 		# clear air ahead of the nose: the coast has to come soon and nothing may rise beyond it
 		if side.dot(front - land.mass_at(front.x, front.y).c) <= 0.0: return {}
 		var tip := front + side * (d + 25.0)
-		if land.inside(tip.x, tip.y) > 6.0: return {}
+		if land.inside(tip.x, tip.y) > 60.0: return {}
 		for q in range(1, 6):
 			var p := front + side * (d + 60.0 * q)
 			if land.inside(p.x, p.y) > 0.0: return {}
@@ -84,6 +86,12 @@ func _try(r: RoadNet.Road, s: float, sgn: float, w: float, d: float, kind: Strin
 	var lot := {kind = kind, road = r, s = s, sgn = sgn, w = w, d = d, c = c, front = front, right = right, back = side}
 	for o in lots:
 		if overlap(lot, o, 3.0): return {}
+	for o in keep_clear:
+		if overlap(lot, o, 1.0): return {}
+	if opts.get("out", pad): # the glide path over what is left of the shore
+		lot.clear = {c = front + side * (d + 55.0), right = right, back = side, w = w - 8.0, d = 110.0}
+		for o in lots:
+			if overlap(lot.clear, o, 1.0): return {}
 	lot.h = r.height_at(s, sgn * r.half()) + RoadNet.KERB
 	lot.low = minf(lot.h, minf(r.height_at(s - w * 0.5, sgn * r.half()), r.height_at(s + w * 0.5, sgn * r.half())))
 	return lot
