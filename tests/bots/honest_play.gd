@@ -1,0 +1,175 @@
+extends "res://tests/bots/mission_play.gd"
+## Plays a job the way a person has to: takes off, flies there, fights what shoots, lands, drives the streets, holds F,
+## runs from the police and drives back. No teleporting, no free damage, no cleared heat. Everything is switched on.
+##   HEADLESS=1 tools/run.sh --bot=res://tests/bots/honest_play.gd --mission=smash_and_grab --story=1 --fast=4 --max=170
+##   --fast=N the same physics N times quicker than real time (headless only)    --aid: hull and armour never run out
+
+const HOVER := 70.0
+var ai: AirPilot
+var gunner: AirAverage
+var driver: RoadDriver
+var goal := Vector3.INF           ## where the current vehicle is heading
+var replan := 0.0
+var slow := 0.0
+var look_in := 0.0
+var _dt := 0.0
+var stats := {air = 0.0, road = 0.0, fight = 0.0, chase = 0.0, deaths = 0, busts = 0, resets = 0, top_heat = 0}
+var stuck := 0.0
+
+
+func _ready() -> void:
+	if Dev.has("fast"):
+		var k := int(Dev.opt("fast"))
+		Engine.physics_ticks_per_second = 60 * k; Engine.time_scale = k; Engine.max_physics_steps_per_frame = 8 * k
+	Events.entity_destroyed.connect(func(eid: int, _k: int) -> void:
+		if Game.player and Game.player.vehicle and is_instance_valid(Game.player.vehicle) and Game.player.vehicle.entity_id == eid: stats.deaths += 1)
+	Events.busted.connect(func() -> void: stats.busts += 1; say("BUSTED"))
+	super()
+
+
+func _on_done(m: Dictionary, pay: int) -> void:
+	say("SUMMARY %s: %.0f s, air %.0f, road %.0f, fighting %.0f, chased %.0f, deaths %d, busts %d, resets %d, top heat %d" % [m.id, t, stats.air, stats.road, stats.fight, stats.chase, stats.deaths, stats.busts, stats.resets, stats.top_heat])
+	super(m, pay)
+
+
+func _physics_process(dt: float) -> void:
+	_dt = dt
+	super(dt)
+	var p := Game.player
+	if over or p == null or p.vehicle == null or not is_instance_valid(p.vehicle): return
+	stats.top_heat = maxi(stats.top_heat, Heat.level)
+	if Heat.level > 0: stats.chase += dt
+	if Dev.has("aid"):
+		if p.ship and p.ship.state == Ship.State.FLYING: p.ship.hull = p.ship.stats.hull
+		if p.car: p.car.armor = p.car.stats.armor
+	if p.mode == PlayerController.Mode.FLYING: stats.air += dt; _pilot(p.ship, dt)
+	elif p.mode == PlayerController.Mode.DRIVING: stats.road += dt; _drive(p.car, dt)
+
+
+# ------------------------------------------------------------------ hands on the stick
+func _enemies(s: Ship, reach: float) -> Array:
+	return get_tree().get_nodes_in_group(&"ships").filter(func(o: Node) -> bool:
+		return o is Ship and o != s and o.state == Ship.State.FLYING and o.owner_peer == 0 and o.global_position.distance_to(s.global_position) < reach and _hostile(o))
+
+
+func _hostile(o: Ship) -> bool:
+	if o.entity_id == int(Missions.objective.get("entity", 0)) and Missions.objective.get("kind", &"") in [&"destroy", &"disable"]: return true
+	return o.faction == Tuning.FACTION_PIRATE or (o.faction == Tuning.FACTION_LAW and Heat.level > 0)
+
+
+func _pilot(s: Ship, dt: float) -> void:
+	if s.state != Ship.State.FLYING: return
+	if ai == null or ai.ship != s:
+		ai = AirPilot.new(s, AirDirector.instance)
+		gunner = AirAverage.new(s, AirDirector.instance)
+		gunner.foes = func() -> Array: return _enemies(s, 1500.0)
+	var foes := _enemies(s, 1100.0)
+	var hunting: bool = Missions.objective.get("kind", &"") in [&"destroy", &"disable"]
+	if not foes.is_empty() and (hunting or Heat.level == 0):
+		s.input.cruise = false
+		gunner.tick(dt); stats.fight += dt
+		return
+	var i := s.input
+	i.fire = false; i.missile = false; i.strafe = Vector2.ZERO; i.boost = false
+	if goal == Vector3.INF: i.throttle = 0.0; i.cruise = false; return
+	var e := goal - s.global_position
+	var d := e.length()
+	ai.clock += dt
+	ai.want = e.normalized()
+	look_in -= dt
+	if look_in <= 0.0: look_in = 0.15; ai.look_ahead()
+	i.cruise = d > (1200.0 if i.cruise else 2200.0) and foes.is_empty()
+	ai.set_speed(d * 0.35 if d > 12.0 else 0.0, Heat.level > 0 and s.energy_ratio() > 0.3)
+	if ai.brake_now and not i.cruise: i.throttle = minf(i.throttle, 0.4)
+	ai.steer_to(ai.detour if ai.clock < ai.detour_until else ai.want)
+	if d < 90.0: # the last bit on thrusters
+		i.strafe = Vector2(e.dot(s.global_basis.x), e.y).limit_length(30.0) / 30.0
+
+
+# ------------------------------------------------------------------ hands on the wheel
+func _drive(c: Car, dt: float) -> void:
+	if goal == Vector3.INF: c.input.throttle = 0.0; c.input.brake = 1.0; return
+	if driver == null or driver.car != c:
+		driver = RoadDriver.new(c, RoadNav.of(Game.world.island(Db.island_at(c.global_position)).roads)); replan = 0.0
+	replan -= dt
+	var d := c.global_position.distance_to(goal)
+	if d > 45.0:
+		if replan <= 0.0 or driver.lost: replan = 6.0; driver.go(goal, 8.0)
+		if driver.finished: driver.steer_at(goal, 12.0, dt)
+		else: driver.tick(dt)
+	else:
+		driver.steer_at(goal, clampf((d - 3.0) * 0.8, 0.0, 16.0), dt)
+	stuck = stuck + dt if c.speed() < 1.5 and d > 12.0 else maxf(stuck - dt * 2.0, 0.0)
+	if stuck > 7.0: # the player has a key for this
+		stuck = 0.0; stats.resets += 1; replan = 0.0
+		say("reset at %s, %.0f m to go" % [c.global_position.round(), d])
+		if Game.player.has_method(&"reset_car"): Game.player.call(&"reset_car")
+		else:
+			var r: Dictionary = driver.nav.graph.nearest(c.global_position, 400.0)
+			if not r.is_empty(): c.place(Transform3D(Basis.looking_at(r.dir), r.pos + Vector3.UP * 0.8))
+
+
+# ------------------------------------------------------------------ what to do next
+func hop(_s: Ship, to: Vector3) -> void: goal = to
+
+
+func land(p: PlayerController, isl: StringName) -> void:
+	if p.mode == PlayerController.Mode.LANDED and p.last_pad.island_id == isl: goal = Vector3.INF; return
+	if not fly(p): return
+	var pad := Game.world.island(isl).free_pad()
+	goal = pad.global_position + Vector3(0, HOVER, 0)
+	if p.landing_candidate() and p.ship.global_position.distance_to(goal) < 110.0: press(0.0)
+
+
+func load_up(p: PlayerController) -> void:
+	goal = p.ship.global_position if p.car.global_position.distance_to(p.last_pad.car_spawn().origin) < 25.0 else p.last_pad.car_spawn().origin
+	if p.can_load_up(): press(0.0)
+
+
+func _escape_by_car(p: PlayerController, isl: StringName) -> void:
+	var best := Vector3.INF
+	for h: Transform3D in Game.world.island(isl).places(&"hideout"):
+		if best == Vector3.INF or p.car.global_position.distance_to(h.origin) < p.car.global_position.distance_to(best): best = h.origin
+	goal = best
+
+
+func _play(p: PlayerController, o: Dictionary, raw: Dictionary) -> void:
+	match raw.aim:
+		&"none":
+			if raw.kind == &"escape":
+				if p.mode == PlayerController.Mode.DRIVING: _escape_by_car(p, raw.island)
+				elif fly(p):
+					var c: Vector3 = Db.ISLANDS[raw.island].pos
+					goal = c + ((p.ship.global_position - c) * Vector3(1, 0, 1)).normalized() * 7000.0 + Vector3.UP * 60.0
+			elif raw.text.begins_with("Take off") or raw.kind == &"goto": fly(p)
+		&"pad": land(p, raw.island)
+		&"targets": _target(p, raw)
+		&"group", &"entity":
+			var e := Entities.get_entity(int(o.entity)) if int(o.get("entity", 0)) else null
+			var at: Variant = e.global_position if e else o.get("pos")
+			if e is Car:
+				if drive(p, raw.island): goal = e.global_position; replan = minf(replan, 1.0); if p.car.global_position.distance_to(goal) < 40.0: driver.steer_at(goal + e.linear_velocity * 0.4, 45.0, _dt)
+			elif at is Vector3 and fly(p): goal = at + Vector3(0, 20, 0)
+		&"extract":
+			if p.mode == PlayerController.Mode.DRIVING: load_up(p)
+			elif fly(p):
+				var c: Vector3 = Db.ISLANDS[raw.island].pos
+				goal = c + ((p.ship.global_position - c) * Vector3(1, 0, 1)).normalized() * (float(Db.ISLANDS[raw.island].radius) + 1600.0) + Vector3.UP * 60.0
+
+
+func _target(p: PlayerController, raw: Dictionary) -> void:
+	var here := p.vehicle.global_position
+	var best: Dictionary = {}
+	for m: Dictionary in Missions.view.markers:
+		if not m.done and (best.is_empty() or here.distance_to(m.pos) < here.distance_to(best.pos)): best = m
+	if best.is_empty(): return
+	if raw.air:
+		if not fly(p): return
+		var act := _act(best.key)
+		if act and not act.enabled: act = _relic()
+		goal = best.pos + Vector3(10, 0, 0)
+		if act and act.usable_by(p): press(act.hold_time)
+	else:
+		if not drive(p, raw.island): return
+		goal = best.pos
+		if here.distance_to(best.pos) < best.radius - 0.5 and best.prompt != "" and p.car.speed() < 6.0: press(best.hold)
