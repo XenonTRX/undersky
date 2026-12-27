@@ -157,7 +157,10 @@ _rig = []
 def light(kind):
     global _rig
     for o in _rig:
-        bpy.data.objects.remove(o)
+        try:
+            bpy.data.objects.remove(o)
+        except ReferenceError:      # the scene was rebuilt for the next car
+            pass
     _rig = []
     sc = bpy.context.scene
     w = sc.world or bpy.data.worlds.new("w")

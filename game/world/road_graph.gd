@@ -113,6 +113,18 @@ func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 		for k in range(1, pts.size()): out.append(pts[k])
 	_append_partial(out, g.edge, g.seg, best[best.size() - 1], false)
 	out.append(g.pos)
+	return _spaced(out)
+
+
+## Junctions are the end of one road and the start of the next. Whoever measures bends along a path must not
+## meet the same point twice, so points closer than 1.5 m to the one before are dropped; both ends stay.
+static func _spaced(path: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array([path[0]])
+	for i in range(1, path.size()):
+		if path[i].distance_squared_to(out[-1]) >= 2.25: out.append(path[i])
+		elif i == path.size() - 1:
+			if out.size() > 1: out[-1] = path[i]
+			else: out.append(path[i])
 	return out
 
 

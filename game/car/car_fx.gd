@@ -244,7 +244,7 @@ func _sirens() -> void:
 		var on := car.siren and (ph < 0.12 or (ph > 0.2 and ph < 0.36))
 		for e: Array in _siren_mats:
 			if e[2] == (i == 0):
-				(e[0] as MeshInstance3D).set_surface_override_material(e[1], CarLook.glow(_siren_color(i == 0), 14.0 if on else 0.25))
+				(e[0] as MeshInstance3D).set_surface_override_material(e[1], CarLook.glow(_siren_color(i == 0), 4.5 if on else 0.25))
 		if i < _siren_lights.size():
 			_siren_lights[i].light_energy = 9.0 if on else 0.0
 

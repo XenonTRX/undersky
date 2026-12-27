@@ -67,7 +67,7 @@ def front(car, base, i):
         out.append(ring_lamp(p + Vector((-.02, -.02, 0)), .045, (.25, 1, 0), seg=14))
         out.append(blade(plan(ray, .20, 1.80, 90, 4, 12), .185, .012, .08, .02, "Trim"))
         # Bright blade bumper.
-        out.append(sweep([ray.front(x, .455) + Vector((0, .008, 0)) for x in (0, .2, .4, .56, .68)] + [ray.near(Vector((x, y, .455))) + Vector((.006, .004, 0)) for x, y in ((.80, 2.28), (.86, 2.18), (.90, 2.02))], slab(.035, .035, .008), m="Metal"))
+        out.append(sweep([p + d * .008 for p, d in plan(ray, .455, 1.70, 90, 14, 9)] + [ray.side(1.98, .455) - Vector((.03, 0, 0))], slab(.035, .035, .008), m="Metal"))
     elif i == 1:
         out.append(lattice(ray, mr, .05, .04, .008))
         out.append(blade(plan(ray, .195, 1.80, 90, 4, 14), .150, lambda t: .06 + .02 * bump(t, .6, .5), .12, .02, "Trim"))
@@ -109,7 +109,7 @@ def rear(car, base, i):
     y1 = diffuser(car, node, ray, dif, [[0, .22], [0, .14, .28], [0, .13, .26, .39]][i], -1.92, .165, (0, .02, .06)[i], .165 - .015 * i)
     if i == 0:
         # Chrome blade and a pair of square-shouldered tips.
-        out.append(sweep([ray.back(x, .435) + Vector((0, -.008, 0)) for x in (0, .2, .4, .6, .74)] + [ray.near(Vector((x, y, .435))) + Vector((.006, -.004, 0)) for x, y in ((.86, -2.34), (.92, -2.24), (.955, -2.08))], slab(.035, .035, .008), m="Metal"))
+        out.append(sweep([p + d * .008 for p, d in plan(ray, .435, -1.75, -90, -14, 9)] + [ray.side(-2.03, .435) - Vector((.03, 0, 0))], slab(.035, .035, .008), m="Metal"))
         out.append(exhaust((.58, -2.41, .275), .062, .24, ry=.042))
     elif i == 1:
         out += [exhaust((x, -2.45, .285), .050, .24) for x in (.555, .67)]
@@ -150,7 +150,7 @@ def skirt(car, base, i):
             ps = [ray.side(y, max(z, .21)) for y in (.86, .5, 0, -.5, -.86)]
             path = [Vector((p.x + o * .3, p.y, z + .01)) if q == 0 else Vector((p.x + o * .55, p.y, z)) for q, p in enumerate(ps)]
             path.append(Vector((path[-1].x + .035, -.955, z)))
-            out.append(tube(path[:-1], r, 10, "Metal"))
+            out.append(tube(path[:-1], r, 8, "Metal"))
             tip = exhaust((0, 0, 0), r * 1.12, .16, seg=12)
             tip.xform(Matrix.Rotation(math.radians(28), 4, "Z"))
             out.append(tip.shift(path[-2].x + .045, -.945, z))
@@ -178,7 +178,6 @@ def hood(car, base, i):
         # Cowl-induction dome: opens toward the windscreen.
         v.move(lambda p: (0, 0, .062 * (1 - smooth(.24, .33, abs(p.x))) * smooth(2.05, 1.35, p.y) * smooth(.70, .78, p.y)))
         ray = Ray(v)
-        out.append(slats(ray, [(0, .2), (.01, .2), (.01, .21), (0, .21)], [], 0))
         for x in (.09, .17):        # stripes of louvres on the dome
             for q in range(5):
                 y = 1.05 + q * .075
@@ -246,6 +245,7 @@ def spoiler(car, i):
 
 def build():
     car = Car("magnate", spec(), AX, (.838, .865), arch=.385)
+    car.diet = (.0009, 5.5)
     car.flare(0, .022, .18)
     car.flare(1, .030, .22)
     car.freeze()
@@ -266,7 +266,7 @@ def build():
         (rounded([(8.68, 5.14), (9.70, 5.17), (9.25, 5.78), (8.80, 5.84)], [.04, .04, .05, .05]), cab),
     ])
     # Black B-post panel makes the side glass read as one hardtop opening.
-    s.imprint([(8.44, 5.10), (8.74, 5.10), (8.86, 5.90), (8.56, 5.90)], CAGE, cab, "post", "Trim")
+    s.imprint([(8.44, 5.145), (8.76, 5.145), (8.86, 5.835), (8.56, 5.838)], CAGE, cab, "post", "Trim")
     door = rounded([(.60, .345), (.62, .60), (.61, .87), (.40, .882), (-.80, .915), (-.84, .60), (-.76, .345)], [.05, .3, .03, 0, .04, .3, .05], 4)
     car.groove(door, SIDE, side)
     car.line([(11.10, 8.6), (11.10, 5.9), (11.30, 5.60), (12.90, 5.60), (12.97, 5.8), (12.97, 8.6)], CAGE, lambda f: body(f) and s.normal(f).z > .4)
@@ -306,7 +306,7 @@ def build():
         s.imprint(rounded(hx(.074), .006, 1), TAIL, lf, "bar")
         s.imprint(hx(.055), TAIL, lambda f: f.t == "bar", "lampfloor")
         s.imprint(hx(.030), TAIL, lf, "bar")
-    emboss(s, "bar", .030, .003, "LightRear", "LightRear")
+    emboss(s, "bar", .013, .003, "LightRear", "LightRear")
     yb = car.ray.back(.02, .765).y
     car.add("Body", box((0, yb + .034, .765), (.36, .03, .12), .008, "Trim"), whole=True)
     car.add("Body", crown(lambda u, w, d: (u, yb + .012 + d, .765 + w), 1.15))
@@ -318,7 +318,7 @@ def build():
     car.add("Body", lathe([(.052, -.004), (.050, .006), (.040, .008), (.036, .004), (0, .005)], car.ray.side(-1.66, .775), (1, 0, .05), 14, "Metal", 30))
     car.wells(.46)
     car.floor(inner=.46)
-    car.cabin(.36, -1.02, ((-.40, .38),), z_floor=.28, shelf=-1.72, rear_bench=-.92)
+    car.cabin(.36, -1.02, ((-.40, .38),), z_floor=.28, shelf=-1.86, rear_bench=-.92)
     neon(car, .135)
     for i in range(3):
         front(car, parts["front"], i)
