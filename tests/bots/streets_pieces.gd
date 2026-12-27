@@ -172,7 +172,7 @@ func _emp(_dt: float, me: Car) -> void:
 		step = 1; mark = t
 	if ground.pursuit._emp_unit and not got.has("called"): got.called = t; say("EMP announced by %s at %.0f m" % [ground.pursuit._emp_unit.car.display_name, ground.pursuit._emp_unit.dist])
 	if me.disabled(): _end(got.has("called"), "knocked out %.1f s after the warning, %.0f s into the chase" % [t - float(got.get("called", t)), t - mark])
-	elif got.has("called") and ground.pursuit._emp_unit == null and not me.disabled() and t - float(got.called) > 2.0:
+	elif got.has("called") and ground.pursuit._emp_unit == null and not me.disabled() and t - float(got.called) > 3.2:
 		notes.append("(one missed)"); got.erase("called"); ground.pursuit._emp_t = 0.0
 
 
