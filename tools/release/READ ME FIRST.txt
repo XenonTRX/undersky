@@ -10,6 +10,8 @@ macOS     Unpack the zip and open UNDERSKY. The first time, macOS refuses, for t
 
 Linux     Unpack the zip and run undersky.x86_64. If it does not start: chmod +x undersky.x86_64
 
+The first start takes up to a minute while the game prepares itself for your graphics card. After that it takes seconds.
+
 It needs a graphics card with Vulkan (Windows, Linux) or Metal (macOS). If the picture stutters, lower "Render scale" and
 "Detail" under Settings.
 

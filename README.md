@@ -11,6 +11,7 @@ version has been released. The game is not signed with a paid certificate, so th
 - **Windows** says it protected your PC: click *More info*, then *Run anyway*.
 - **macOS** refuses to open it: go to System Settings, Privacy & Security, scroll down and click *Open Anyway*.
 
+The first start takes up to a minute while the game prepares itself for your graphics card; after that it takes seconds.
 It needs a graphics card with Vulkan, or Metal on a Mac.
 
 To run it from the source instead, get Godot 4.8 and start `tools/play.sh`. If Godot is not where `tools/env.sh` expects
