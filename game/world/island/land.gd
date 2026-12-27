@@ -170,6 +170,20 @@ func _open_tunnels(net: RoadNet) -> void:
 				if lo < r.h[s] + 9.0 and hi > r.h[s] + 0.2: hole[i] = 1
 
 
+## Turns the steep far bank below a jump into a ramp, from distance a0 to a1 beyond the lip, so that a car which falls
+## short lands in front of a slope it can drive up.
+func bank(lip: Vector3, dir: Vector2, a0: float, a1: float) -> void:
+	const W := 13.0
+	var o := Vector2(lip.x, lip.z); var foot := o + dir * a0; var head := o + dir * a1
+	var y0 := height_at(foot.x, foot.y); var y1 := height_at(head.x, head.y)
+	for iz in n:
+		for ix in n:
+			var p := Vector2(org + ix * CELL, org + iz * CELL) - o
+			var a := p.dot(dir); var off := maxf(absf(p.dot(dir.orthogonal())) - W, 0.0)
+			if a < a0 or a > a1 + CELL or off > 24.0: continue
+			H[iz * n + ix] = maxf(H[iz * n + ix], lerpf(y0, y1, minf((a - a0) / (a1 - a0), 1.0)) - off * 0.7)
+
+
 func height_at(x: float, z: float) -> float:
 	var fx := clampf((x - org) / CELL, 0.0, n - 1.001); var fz := clampf((z - org) / CELL, 0.0, n - 1.001)
 	var ix := int(fx); var iz := int(fz); fx -= ix; fz -= iz

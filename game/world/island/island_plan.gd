@@ -87,6 +87,8 @@ func jump_road(from: int, bend: Array, lip: Vector2, up: float, width: float, ga
 	var o := {ghost = true, curl = 2.2, rail = &"none", lift = 3.0, lamps = 0.0, marks = 0.0, suspended = false}
 	o.merge(opts, true)
 	jumps.append({road = _stub(from, bend, lip, up, width, kind, o), gap = gap})
+	if opts.has("run_out"): jumps[-1].run_out = opts.run_out # metres beyond the lip to keep free of buildings
+	if opts.has("far_bank"): jumps[-1].bank = opts.far_bank # [from, to] metres beyond the lip: see IslandLand.bank
 
 
 ## The far half of a broken bridge: a deck that reaches out and stops.
@@ -114,6 +116,7 @@ func finish_jumps() -> void:
 		var d2 := Vector2(j.dir.x, j.dir.z).normalized()
 		j.clear = IslandCity.rect_at(r.at(r.length) + d2 * (float(j.gap) * 0.5 + 45.0), d2, r.width + 16.0, float(j.gap) + 100.0)
 		sites.keep_clear.append(j.clear)
+		if j.has("run_out"): j.strip = IslandCity.rect_at(r.at(r.length) + d2 * float(j.run_out) * 0.5, d2, 32.0, j.run_out)
 
 
 static func v3(p: Vector2, h: float) -> Vector3: return Vector3(p.x, p.y, h)
