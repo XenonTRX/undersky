@@ -395,7 +395,7 @@ def emboss(mesh, tag, height, bevel=0.003, mat=None, wall=None):
     if mat:
         top.paint(mat)
     m = mat or next(iter(top.F.values())).m
-    top.copy().rim([(0, 0, 0), (bevel, bevel, 45, m), (bevel, height, 90, wall or m)], None, None, m, tag, top)
+    top.copy().rim([(0, 0, 0), (bevel, bevel, 45, m), (bevel, height, 90, wall or m)], None, None, m, tag + "_e", top)
     mesh.add(top)
     return top
 
@@ -542,7 +542,7 @@ def plate(y, z, rear=True, w=0.44, h=0.12):
     return merge(box((0, y, z), (w, 0.012, h), 0.004, "Trim"), box((0, y + s * 0.006, z), (w - 0.03, 0.008, h - 0.03), 0.003, "Metal"))
 
 
-def exhaust(p, r=0.045, length=0.16, m="Metal", ry=None, seg=16, flare_=1.0, tilt=0.0):
+def exhaust(p, r=0.045, length=0.16, m="Metal", ry=None, seg=13, flare_=1.0, tilt=0.0):
     """Tip pointing backwards (-Y) with a dark bore. p is the rear lip centre."""
     o = lathe([(r * 0.82, -length), (r * 0.9, -length * 0.5), (r * flare_, -0.012), (r * flare_, -0.004), (r * flare_ - 0.004, 0.0), (r * flare_ - 0.009, -0.004), (r * 0.80, -0.03), (r * 0.76, -length * 0.9, "Trim"), (0.0, -length * 0.9, "Trim")],
               (0, 0, 0), (0, -1, 0), seg, m)

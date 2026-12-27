@@ -34,7 +34,7 @@ def slim(mesh, tol=0.0006, turn=5.0, min_faces=120):
     dead = set()
     gone = [[] for _ in T]        # removed points (position, normal) each triangle answers for
     # Lips and returns are millimetres wide and swing through 90 degrees, so only their outline matters.
-    loose = [math.cos(math.radians(32 if t in ("edge", "wall", "rim", "seal", "line") else turn)) for t in tags]
+    loose = [math.cos(math.radians(32 if t in ("edge", "wall", "rim", "seal", "line") or t.endswith("_e") else turn)) for t in tags]
     cos1 = math.cos(math.radians(1.5))
 
     def corner(ti, v):
@@ -54,7 +54,7 @@ def slim(mesh, tol=0.0006, turn=5.0, min_faces=120):
                 feat.append(u)
                 continue
             a, b = ts
-            if M[a] != M[b] or corner(a, v).dot(corner(b, v)) < cos1 or corner(a, u).dot(corner(b, u)) < cos1:
+            if M[a] != M[b] or tags[a] != tags[b] or corner(a, v).dot(corner(b, v)) < cos1 or corner(a, u).dot(corner(b, u)) < cos1:
                 feat.append(u)
         if not feat:
             return list(edges), None

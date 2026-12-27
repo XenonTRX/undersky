@@ -21,7 +21,7 @@ def seamless(m):
 def overfender(car, axle, out, width, rivet=True, m="Paint", edge="Trim", a0=-22, a1=202, lip=0.0):
     """Bolt-on arch: a band hugging the body around the wheel, standing proud by out at the lip."""
     cy, r = car.axles[axle], car.arch
-    n = 18
+    n = 15
     rings, heads = [], []
     for i in range(n + 1):
         a = math.radians(lerp(a0, a1, i / n))
@@ -44,7 +44,7 @@ def overfender(car, axle, out, width, rivet=True, m="Paint", edge="Trim", a0=-22
     f = loft(rings, m, True, True, 38)
     out_ = [f]
     for h in heads:
-        out_.append(lathe([(0.009, -0.004), (0.009, 0.003), (0.006, 0.006), (0, 0.006)], h, (1, 0, 0.0), 6, "Metal", 30))
+        out_.append(lathe([(0.009, -0.004), (0.007, 0.005), (0, 0.005)], h, (1, 0, 0.0), 5, "Metal", 30))
     return out_
 
 
@@ -175,6 +175,15 @@ def main(build):
                     review.shot(v, p)
                     cells.append(p)
             review.sheet(cells, 3, base + "_kits.png")
+        elif sh == "small":               # one cheap look: stock and full kit
+            review.setup((560, 350))
+            review.light("studio")
+            cells = []
+            for k, v in ((0, "rear34"), (0, "front34"), (2, "rear34"), (2, "front34hi")):
+                show_kit(K(k))
+                cells.append("%s_s%d%s.png" % (base, k, v))
+                review.shot(v, cells[-1])
+            review.sheet(cells, 2, base + "_small.png")
         elif sh.startswith("one:"):       # one:<view>:<kit>:<light>
             _, v, k, l = sh.split(":")
             show_kit(K(int(k)))
