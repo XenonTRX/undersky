@@ -78,13 +78,23 @@ func despawn(id: int) -> void:
 ## Any peer: the shooter decides a hit happened, the target's authority decides what it costs.
 func damage(target_id: int, info: Dictionary) -> void:
 	var e := get_entity(target_id)
-	if e == null:
+	if e == null or same_crew(get_entity(int(info.get("source", 0))), e):
 		return
 	var auth := e.get_multiplayer_authority()
 	if auth == Net.my_id():
 		_rpc_damage(target_id, info)
 	else:
 		_rpc_damage.rpc_id(auth, target_id, info)
+
+
+## Two different players' vehicles. Crewmates cannot hurt each other, by gun, blast or bumper.
+func same_crew(a: Node, b: Node) -> bool:
+	return a != b and _player_of(a) > 0 and _player_of(b) > 0 and _player_of(a) != _player_of(b)
+
+
+func _player_of(e: Node) -> int:
+	var p: Variant = e.get("owner_peer") if e else null
+	return p if p is int else 0
 
 
 ## Authority calls this after applying damage so every HUD can react.
