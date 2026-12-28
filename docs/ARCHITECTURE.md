@@ -32,7 +32,7 @@ Autoloads (`project.godot`): `Events` signal bus, `Db` data, `Settings`, `Contro
 - `Db` ids are a contract. Add data if you must; do not rename.
 
 ## Model contract (.glb, from scripts in tools/blender so they can be regenerated)
-Materials are found **by name**: `Paint` (primary), `Paint2` (secondary), `Trim` (dark plastic/metal), `Glass`, `LightFront`, `LightRear`, `Glow` (emissive accent, neon), `Metal`, `Rubber`.
+Materials are found **by name**: `Paint` (primary), `Paint2` (secondary), `Trim` (dark plastic/metal), `Glass`, `LightFront`, `LightRear`, `Glow` (emissive accent, neon), `Metal`, `Rubber`. Cars also have `Plate`, the face of a number plate: `game/car/car_plate.gd` writes on it from `build.plate` (the text, 8 characters) and `build.issue` (whose plate, so its colours and top line).
 Game code replaces Paint/Paint2/Glow at runtime. Flat/bevelled geometry with vertex normals; UVs only where a decal needs them.
 - **Cars** `assets/models/cars/<Db id>.glb`: origin on the ground at the wheelbase centre. ~4.3 m long. Body nodes, plus empties
   `wheel_fl wheel_fr wheel_rl wheel_rr` at hub centres (+ custom property-free; radius ~0.34), `light_f_l light_f_r light_r_l light_r_r`, `exhaust_0..1`.

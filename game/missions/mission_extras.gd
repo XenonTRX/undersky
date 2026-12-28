@@ -184,6 +184,8 @@ func _car(id: StringName, path: PackedVector3Array, name: String, faction: Strin
 	var at := path[0] + dir.cross(Vector3.UP).normalized() * lane + Vector3.UP * 1.2
 	var b := Db.default_car_build(id)
 	if id == &"seraph": b.paint = Color("dff2ff"); b.paint2 = Color("7fb8ff"); b.neon = Color("bfe6ff"); b.finish = &"pearl"; b.upgrades.tires = 2
+	if id == &"armored": b.issue = &"bond"; b.plate = "VAULT %d" % randi_range(1, 19)
+	else: b.issue = &"mirrorlake"; b.plate = CarPlate.clean(name.get_slice(" ", 0))
 	var c := Entities.spawn(&"car", {build = b, name = name, faction = faction, xform = Transform3D(Basis.looking_at(dir.normalized()), at)}) as Car
 	_mine.append(c.entity_id)
 	return c

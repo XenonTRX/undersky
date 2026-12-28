@@ -115,10 +115,14 @@ func launch() -> void:
 		Events.launched.emit(last_pad.island_id)
 
 
+## The car as it leaves the garage: what was bought, plus plates with the driver's name.
+func _my_car() -> Dictionary: return Profile.car_build().duplicate(true).merged(CarPlate.mine(), true)
+
+
 func roll_out() -> void:
 	if mode != Mode.LANDED:
 		return
-	Entities.request_spawn(&"car", {build = Profile.car_build().duplicate(true), owner_peer = Net.my_id(),
+	Entities.request_spawn(&"car", {build = _my_car(), owner_peer = Net.my_id(),
 		name = Net.callsign(Net.my_id()), faction = Tuning.FACTION_CREW, xform = last_pad.car_spawn()})
 
 
@@ -342,11 +346,11 @@ func _on_loadout_changed() -> void:
 		Entities.despawn(s.entity_id)
 		last_pad.occupied_by = 0
 		spawn_ship(last_pad)
-	elif mode == Mode.DRIVING and car and car.build.hash() != Profile.car_build().hash():
+	elif mode == Mode.DRIVING and car and car.build.hash() != _my_car().hash():
 		var at := car.global_transform
 		var c := car; car = null; vehicle = null; mode = Mode.NONE
 		Entities.despawn(c.entity_id)
-		Entities.request_spawn(&"car", {build = Profile.car_build().duplicate(true), owner_peer = Net.my_id(),
+		Entities.request_spawn(&"car", {build = _my_car(), owner_peer = Net.my_id(),
 			name = Net.callsign(Net.my_id()), faction = Tuning.FACTION_CREW, xform = at.translated(Vector3.UP * 0.5)})
 
 

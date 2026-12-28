@@ -61,6 +61,7 @@ func _init(d: GroundDirector, island: StringName, from: Vector3, to: Vector3, op
 func _paint() -> Dictionary:
 	var b := Db.default_car_build(&"armored")
 	b.paint = Color("3c4048"); b.paint2 = Color("d9a520"); b.neon_on = false
+	b.issue = &"bond"; b.plate = "VAULT %d" % randi_range(1, 19)
 	return b
 
 

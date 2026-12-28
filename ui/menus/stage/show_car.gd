@@ -13,4 +13,4 @@ func show_build(build: Dictionary) -> void:
 		if model: model.free()
 		model = ModelLib.instance("res://assets/models/cars/%s.glb" % id)
 		add_child(model)
-	CarLook.apply(model, build)
+	CarLook.apply(model, build.merged(CarPlate.mine())) # for sale or not, it is yours in the mirror

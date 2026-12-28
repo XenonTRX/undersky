@@ -48,6 +48,7 @@ static func apply(root: Node3D, build: Dictionary) -> void:
 					mi.set_instance_shader_parameter(&"part_offset", offset.origin)
 				"Glass": mi.set_surface_override_material(s, glass(float(build.get("tint", 0.6))))
 				"Glow": mi.set_surface_override_material(s, glow(build.get("neon", Color.CYAN), 5.0 if build.get("neon_on", false) else 0.0))
+				"Plate": CarPlate.write(mi, s, build)
 				"LightRear": rear.append([mi, s])
 				"LightFront": front.append([mi, s])
 	root.set_meta(&"rear_lights", rear)

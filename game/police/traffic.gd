@@ -169,6 +169,8 @@ func _try_spawn() -> void:
 	var b := Db.default_car_build(id)
 	b.paint = Color("f2b824") if id == &"taxi" else PAINTS[randi() % PAINTS.size()]
 	b.paint2 = Color("0c0c0e") if id == &"taxi" else b.paint.darkened(0.25); b.neon_on = false; b.tint = randf_range(0.2, 0.7)
+	b.merge(CarPlate.issue(v.island), true)
+	if id == &"taxi": b.plate = "TAXI %03d" % randi_range(1, 299)
 	add(id, b, v.nav, spot, float(style[2]) * randf_range(0.88, 1.14))
 
 

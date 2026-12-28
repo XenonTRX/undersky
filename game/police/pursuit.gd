@@ -439,6 +439,7 @@ func spawn(id: StringName, island: StringName, nav: RoadNav, hop: int, s: float,
 	b.upgrades.tires = clampi(int(look.tires) + (1 if Heat.level >= 4 else 0), 0, 3)
 	if id == &"cruiser" and Heat.level >= 4: b.gadget = &"emp"
 	_numbers += 1
+	b.issue = &"law"; b.plate = "UNIT %02d" % (_numbers % 40 + 1)
 	var h := _make(b, nav, hop, s, rolling, Tuning.FACTION_LAW, "%s %d" % ["Bastion" if id == &"bastion" else "Unit", _numbers % 40 + 1], xform)
 	h.number = _numbers % 40 + 1
 	return h
@@ -717,6 +718,7 @@ func _ambush(s: Suspect) -> bool:
 		var b := Db.default_car_build([&"ronin", &"magnate", &"stray"][randi() % 3])
 		b.paint = [Color("26301a"), Color("3a2419"), Color("1c1c20")][randi() % 3]; b.paint2 = Color("b6ff3d"); b.neon = Color("b6ff3d"); b.finish = &"matte"; b.decal = &"tribal"
 		b.kit = {front = randi() % 3, rear = randi() % 3, skirt = randi() % 3, hood = randi() % 3, spoiler = randi() % 4}
+		b.issue = &"undertow"; b.plate = ["UNDERTOW", "GIVE IT", "PULL OVR", "2 FAST U", "BOO"][randi() % 5]
 		var h := _make(b, s.nav, spot.hop, spot.s, 14.0, Tuning.FACTION_PIRATE, "Undertow runner")
 		h.gang = true; h.target = s
 		h.role = [Hunter.Role.CHASER, Hunter.Role.FLANKER, Hunter.Role.BLOCKER][i]

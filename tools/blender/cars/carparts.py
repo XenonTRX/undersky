@@ -565,8 +565,13 @@ def wing(stations, m="Paint", angle=50):
 
 
 def plate(y, z, rear=True, w=0.44, h=0.12):
+    """Number plate in its frame. The face is the material Plate, which the game writes on (game/car/car_plate.gd)."""
     s = -1 if rear else 1
-    return merge(box((0, y, z), (w, 0.012, h), 0.004, "Trim"), box((0, y + s * 0.006, z), (w - 0.03, 0.008, h - 0.03), 0.003, "Metal"))
+    face = box((0, y + s * 0.006, z), (w - 0.03, 0.008, h - 0.03), 0.003, "Metal")
+    for f in face.F.values():
+        if face.normal(f).y * s > 0.99:
+            f.m = "Plate"
+    return merge(box((0, y, z), (w, 0.012, h), 0.004, "Trim"), face)
 
 
 def exhaust(p, r=0.045, length=0.16, m="Metal", ry=None, seg=13, flare_=1.0, tilt=0.0):

@@ -7,7 +7,7 @@ from mathutils import Vector, Matrix, Euler
 
 COL = {
     "Paint": ((0.16, 0.02, 0.42), 0.35, 0.28), "Paint2": ((0.02, 0.62, 0.85), 0.2, 0.3), "Trim": ((0.012, 0.012, 0.015), 0.0, 0.5),
-    "Glass": ((0.02, 0.025, 0.035), 0.0, 0.03), "Metal": ((0.62, 0.63, 0.66), 1.0, 0.25), "Rubber": ((0.02, 0.02, 0.022), 0.0, 0.8),
+    "Glass": ((0.02, 0.025, 0.035), 0.0, 0.03), "Metal": ((0.62, 0.63, 0.66), 1.0, 0.25), "Plate": ((0.8, 0.8, 0.78), 0.0, 0.45), "Rubber": ((0.02, 0.02, 0.022), 0.0, 0.8),
 }
 EMIT = {"LightFront": ((0.85, 0.93, 1.0), 9), "LightRear": ((1.0, 0.02, 0.03), 2.2), "Glow": ((0.05, 0.85, 1.0), 6),
         "SirenRed": ((1.0, 0.02, 0.03), 8), "SirenBlue": ((0.03, 0.15, 1.0), 8)}
@@ -82,6 +82,16 @@ def triangulate(ps):
     return out
 
 
+def plate_uv(ps, i):
+    """Both ways in plate heights, so lettering keeps its shape on any plate: u is 0 in the middle and grows to the
+    right as you read it, v runs 0..1 from the bottom."""
+    zs = [p.z for p in ps]
+    h = max(zs) - min(zs)
+    behind = (ps[1] - ps[0]).cross(ps[2] - ps[0]).y < 0      # faces -Y: read from behind the car
+    x = ps[i].x - sum(p.x for p in ps) / len(ps)
+    return ((x if behind else -x) / h, (ps[i].z - min(zs)) / h)
+
+
 def to_object(name, mesh, uv=None, coll=None):
     """uv(P, N) -> (u, v) for Paint and Paint2 corners."""
     vs, idx, tris, mats, nor, uvs, slots = [], {}, [], [], [], [], []
@@ -102,7 +112,7 @@ def to_object(name, mesh, uv=None, coll=None):
                     vs.append(tuple(mesh.P[vi]))
                 tri.append(idx[vi])
                 nor.append(tuple(f.n[i]))
-                uvs.append(uv(mesh.P[vi], f.n[i]) if uv and f.m.startswith("Paint") else (0.0, 0.0))
+                uvs.append(plate_uv(ps, i) if f.m == "Plate" else uv(mesh.P[vi], f.n[i]) if uv and f.m.startswith("Paint") else (0.0, 0.0))
             tris.append(tri)
             mats.append(si)
     me = bpy.data.meshes.new(name)
